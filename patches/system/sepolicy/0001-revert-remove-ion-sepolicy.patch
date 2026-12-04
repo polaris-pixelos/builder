@@ -1,4 +1,4 @@
-From 3e45d3ac33fa681fbde8fc5d8fcd53091fb62f42 Mon Sep 17 00:00:00 2001
+From 4ee7247c1af3eb281917750479e8ba5a22d6b977 Mon Sep 17 00:00:00 2001
 From: Nolen Johnson <johnsonnolen@gmail.com>
 Date: Thu, 25 Jun 2026 16:53:05 -0400
 Subject: [PATCH] Revert "Remove ION sepolicy"
@@ -16,7 +16,6 @@ Change-Id: I62a35545378f12ac133eb57cd025ad069e17f1a8
  private/bootanim.te                      | 3 +++
  private/bufferhubd.te                    | 2 ++
  private/cameraserver.te                  | 1 +
- private/compat/202604/202604.cil         | 4 ----
  private/dumpstate.te                     | 3 +++
  private/file_contexts                    | 1 +
  private/fingerprintd.te                  | 2 ++
@@ -46,17 +45,15 @@ Change-Id: I62a35545378f12ac133eb57cd025ad069e17f1a8
  private/system_server.te                 | 4 ++++
  private/virtual_camera.te                | 3 ++-
  private/zygote.te                        | 1 +
- public/device.te                         | 2 --
- public/file.te                           | 2 --
  vendor/hal_hwcrypto_default.te           | 1 +
  vendor/hal_sensors_default.te            | 1 +
  vendor/hal_tv_tuner_default.te           | 2 ++
  vendor/mediacodec.te                     | 1 +
  vendor/tee.te                            | 1 +
- 45 files changed, 73 insertions(+), 11 deletions(-)
+ 42 files changed, 73 insertions(+), 3 deletions(-)
 
 diff --git a/contexts/file_contexts_test_data b/contexts/file_contexts_test_data
-index 999976f710..c0bea10493 100644
+index 999976f..c0bea10 100644
 --- a/contexts/file_contexts_test_data
 +++ b/contexts/file_contexts_test_data
 @@ -160,6 +160,7 @@
@@ -68,7 +65,7 @@ index 999976f710..c0bea10493 100644
  /dev/loop-control                                                 loop_control_device
  /dev/modem                                                        radio_device
 diff --git a/microdroid/system/private/genfs_contexts b/microdroid/system/private/genfs_contexts
-index 725150282a..cebf99b7ba 100644
+index 7251502..cebf99b 100644
 --- a/microdroid/system/private/genfs_contexts
 +++ b/microdroid/system/private/genfs_contexts
 @@ -157,6 +157,7 @@ genfscon sysfs /power/wake_lock u:object_r:sysfs_wake_lock:s0
@@ -90,7 +87,7 @@ index 725150282a..cebf99b7ba 100644
  genfscon tracefs /events/oom/oom_score_adj_update/                       u:object_r:debugfs_tracing:s0
  genfscon tracefs /events/oom/mark_victim/                                u:object_r:debugfs_tracing:s0
 diff --git a/microdroid/system/public/file.te b/microdroid/system/public/file.te
-index 65b436bc07..2065e23355 100644
+index 65b436b..2065e23 100644
 --- a/microdroid/system/public/file.te
 +++ b/microdroid/system/public/file.te
 @@ -168,9 +168,7 @@ type sysfs_fs_f2fs, fs_type, sysfs_type;
@@ -104,7 +101,7 @@ index 65b436bc07..2065e23355 100644
  type sysfs_kernel_notes, fs_type, sysfs_type;
  type sysfs_leds, fs_type, sysfs_type;
 diff --git a/private/adbd.te b/private/adbd.te
-index 85ac0b5bd6..5f631e3a60 100644
+index 85ac0b5..5f631e3 100644
 --- a/private/adbd.te
 +++ b/private/adbd.te
 @@ -106,6 +106,7 @@ binder_call(adbd, surfaceflinger)
@@ -116,7 +113,7 @@ index 85ac0b5bd6..5f631e3a60 100644
  
  # Needed for various screenshots
 diff --git a/private/app.te b/private/app.te
-index a8a3c04373..9433912d02 100644
+index a8a3c04..9433912 100644
 --- a/private/app.te
 +++ b/private/app.te
 @@ -486,6 +486,7 @@ allow appdomain console_device:chr_file { read write };
@@ -128,7 +125,7 @@ index a8a3c04373..9433912d02 100644
  allow { appdomain -isolated_app_all } dmabuf_system_secure_heap_device:chr_file r_file_perms;
  
 diff --git a/private/bootanim.te b/private/bootanim.te
-index 419b28c14e..8428f0fda4 100644
+index 419b28c..8428f0f 100644
 --- a/private/bootanim.te
 +++ b/private/bootanim.te
 @@ -45,6 +45,9 @@ allow bootanim audioserver_service:service_manager find;
@@ -142,7 +139,7 @@ index 419b28c14e..8428f0fda4 100644
  allow bootanim dmabuf_system_heap_device:chr_file r_file_perms;
  
 diff --git a/private/bufferhubd.te b/private/bufferhubd.te
-index ede406bf8a..1c5945f9ec 100644
+index ede406b..1c5945f 100644
 --- a/private/bufferhubd.te
 +++ b/private/bufferhubd.te
 @@ -10,6 +10,8 @@ pdx_client(bufferhubd, performance_client)
@@ -155,7 +152,7 @@ index ede406bf8a..1c5945f9ec 100644
  # Receive sync fence FDs from hal_omx_server. Note that hal_omx_server never directly
  # connects to bufferhubd via PDX. Instead, a VR app acts as a bridge between
 diff --git a/private/cameraserver.te b/private/cameraserver.te
-index 21e9519bc9..43c85453fb 100644
+index 21e9519..43c8545 100644
 --- a/private/cameraserver.te
 +++ b/private/cameraserver.te
 @@ -16,6 +16,7 @@ hal_client_domain(cameraserver, hal_camera)
@@ -166,20 +163,8 @@ index 21e9519bc9..43c85453fb 100644
  allow cameraserver dmabuf_system_heap_device:chr_file r_file_perms;
  
  # Talk with graphics composer fences
-diff --git a/private/compat/202604/202604.cil b/private/compat/202604/202604.cil
-index 2e92711726..9e06465401 100644
---- a/private/compat/202604/202604.cil
-+++ b/private/compat/202604/202604.cil
-@@ -1,7 +1,3 @@
--;; types removed from current policy
--(type ion_device)
--(type sysfs_ion)
--
- ;; mapping information from ToT policy's types to 202604 policy's types.
- (expandtypeattribute (DockObserver_service_202604) true)
- (expandtypeattribute (IProxyService_service_202604) true)
 diff --git a/private/dumpstate.te b/private/dumpstate.te
-index ff88fe935e..3f17507736 100644
+index ff88fe9..3f17507 100644
 --- a/private/dumpstate.te
 +++ b/private/dumpstate.te
 @@ -524,6 +524,9 @@ allow dumpstate proc_zoneinfo:file r_file_perms;
@@ -193,7 +178,7 @@ index ff88fe935e..3f17507736 100644
  allow dumpstate proc_stat:file r_file_perms;
  
 diff --git a/private/file_contexts b/private/file_contexts
-index 56977a1e95..e560903bdf 100644
+index 56977a1..e560903 100644
 --- a/private/file_contexts
 +++ b/private/file_contexts
 @@ -134,6 +134,7 @@
@@ -205,7 +190,7 @@ index 56977a1e95..e560903bdf 100644
  /dev/loop-control	u:object_r:loop_control_device:s0
  /dev/modem.*		u:object_r:radio_device:s0
 diff --git a/private/fingerprintd.te b/private/fingerprintd.te
-index c0f39a7817..949f9ea0e6 100644
+index c0f39a7..949f9ea 100644
 --- a/private/fingerprintd.te
 +++ b/private/fingerprintd.te
 @@ -23,3 +23,5 @@ allow fingerprintd keystore:keystore2 { add_auth };
@@ -215,7 +200,7 @@ index c0f39a7817..949f9ea0e6 100644
 +
 +allow fingerprintd ion_device:chr_file r_file_perms;
 diff --git a/private/fwk_bufferhub.te b/private/fwk_bufferhub.te
-index 62792b5d8e..5286f3e565 100644
+index 62792b5..5286f3e 100644
 --- a/private/fwk_bufferhub.te
 +++ b/private/fwk_bufferhub.te
 @@ -2,5 +2,6 @@ type fwk_bufferhub, domain, coredomain;
@@ -226,7 +211,7 @@ index 62792b5d8e..5286f3e565 100644
  
  init_daemon_domain(fwk_bufferhub)
 diff --git a/private/gatekeeperd.te b/private/gatekeeperd.te
-index 47c7417268..045294f92f 100644
+index 47c7417..045294f 100644
 --- a/private/gatekeeperd.te
 +++ b/private/gatekeeperd.te
 @@ -11,6 +11,7 @@ binder_use(gatekeeperd)
@@ -238,7 +223,7 @@ index 47c7417268..045294f92f 100644
  allow gatekeeperd system_file:dir r_dir_perms;
  ###
 diff --git a/private/genfs_contexts b/private/genfs_contexts
-index 8bbbfd8b48..3177a52744 100644
+index 8bbbfd8..3177a52 100644
 --- a/private/genfs_contexts
 +++ b/private/genfs_contexts
 @@ -179,6 +179,7 @@ genfscon sysfs /power/wake_unlock u:object_r:sysfs_wake_lock:s0
@@ -261,7 +246,7 @@ index 8bbbfd8b48..3177a52744 100644
  genfscon tracefs /events/oom/oom_score_adj_update/                       u:object_r:debugfs_tracing:s0
  genfscon tracefs /events/oom/mark_victim/                                u:object_r:debugfs_tracing:s0
 diff --git a/private/gpuservice.te b/private/gpuservice.te
-index 0b7e50386d..8a57e37c11 100644
+index 0b7e503..8a57e37 100644
 --- a/private/gpuservice.te
 +++ b/private/gpuservice.te
 @@ -17,6 +17,7 @@ gpu_sphal_use(gpuservice)
@@ -273,7 +258,7 @@ index 0b7e50386d..8a57e37c11 100644
  hwbinder_use(gpuservice)
  
 diff --git a/private/hal_audio.te b/private/hal_audio.te
-index 97bab603e0..33c6b21344 100644
+index 97bab60..33c6b21 100644
 --- a/private/hal_audio.te
 +++ b/private/hal_audio.te
 @@ -5,6 +5,8 @@ binder_call(hal_audio_server, hal_audio_client)
@@ -286,7 +271,7 @@ index 97bab603e0..33c6b21344 100644
  
  r_dir_file(hal_audio, proc)
 diff --git a/private/hal_authgraph.te b/private/hal_authgraph.te
-index 543786f586..f053cb08ed 100644
+index 543786f..f053cb0 100644
 --- a/private/hal_authgraph.te
 +++ b/private/hal_authgraph.te
 @@ -4,3 +4,4 @@ hal_attribute_service(hal_authgraph, hal_authgraph_service)
@@ -295,7 +280,7 @@ index 543786f586..f053cb08ed 100644
  allow hal_authgraph_server tee_device:chr_file rw_file_perms;
 +allow hal_authgraph_server ion_device:chr_file r_file_perms;
 diff --git a/private/hal_camera.te b/private/hal_camera.te
-index ea8d30fb54..df70ab6743 100644
+index ea8d30f..df70ab6 100644
 --- a/private/hal_camera.te
 +++ b/private/hal_camera.te
 @@ -12,6 +12,7 @@ allow hal_camera device:dir r_dir_perms;
@@ -307,7 +292,7 @@ index ea8d30fb54..df70ab6743 100644
  
  # Both the client and the server need to use the graphics allocator
 diff --git a/private/hal_cas.te b/private/hal_cas.te
-index 75d158a030..056b4c998c 100644
+index 75d158a..056b4c9 100644
 --- a/private/hal_cas.te
 +++ b/private/hal_cas.te
 @@ -25,6 +25,8 @@ r_dir_file(hal_cas, cgroup_v2)
@@ -320,7 +305,7 @@ index 75d158a030..056b4c998c 100644
  
  allow hal_cas tee_device:chr_file rw_file_perms;
 diff --git a/private/hal_codec2.te b/private/hal_codec2.te
-index 63dcadce16..df36ff8f2a 100644
+index 63dcadc..df36ff8 100644
 --- a/private/hal_codec2.te
 +++ b/private/hal_codec2.te
 @@ -15,12 +15,17 @@ hal_attribute_service(hal_codec2, hal_codec2_service)
@@ -342,7 +327,7 @@ index 63dcadce16..df36ff8f2a 100644
  
  # codec2 aidl graphic buffer allocation waitable object
 diff --git a/private/hal_drm.te b/private/hal_drm.te
-index d08abe10d5..d47e600055 100644
+index d08abe1..d47e600 100644
 --- a/private/hal_drm.te
 +++ b/private/hal_drm.te
 @@ -34,6 +34,8 @@ allow hal_drm cgroup_v2:file w_file_perms;
@@ -355,7 +340,7 @@ index d08abe10d5..d47e600055 100644
  
  # Allow access to hidl_memory allocation service
 diff --git a/private/hal_face.te b/private/hal_face.te
-index 068c26b2d5..5e4395354c 100644
+index 068c26b..5e43953 100644
 --- a/private/hal_face.te
 +++ b/private/hal_face.te
 @@ -7,6 +7,9 @@ hal_attribute_service(hal_face, hal_face_service)
@@ -369,7 +354,7 @@ index 068c26b2d5..5e4395354c 100644
  allow {hal_face -coredomain} face_vendor_data_file:file create_file_perms;
  allow {hal_face -coredomain} face_vendor_data_file:dir rw_dir_perms;
 diff --git a/private/hal_fingerprint.te b/private/hal_fingerprint.te
-index 07a0a65dc0..3295cc7fb0 100644
+index 07a0a65..3295cc7 100644
 --- a/private/hal_fingerprint.te
 +++ b/private/hal_fingerprint.te
 @@ -7,6 +7,9 @@ hal_attribute_service(hal_fingerprint, hal_fingerprint_service)
@@ -383,7 +368,7 @@ index 07a0a65dc0..3295cc7fb0 100644
  allow { hal_fingerprint -coredomain } fingerprint_vendor_data_file:dir rw_dir_perms;
  
 diff --git a/private/hal_gatekeeper.te b/private/hal_gatekeeper.te
-index 8fa931b34a..fc23e64929 100644
+index 8fa931b..fc23e64 100644
 --- a/private/hal_gatekeeper.te
 +++ b/private/hal_gatekeeper.te
 @@ -6,3 +6,4 @@ binder_call(hal_gatekeeper_server, servicemanager)
@@ -392,7 +377,7 @@ index 8fa931b34a..fc23e64929 100644
  allow hal_gatekeeper tee_device:chr_file rw_file_perms;
 +allow hal_gatekeeper ion_device:chr_file r_file_perms;
 diff --git a/private/hal_graphics_allocator.te b/private/hal_graphics_allocator.te
-index 72a3a97f5d..8141a05095 100644
+index 72a3a97..8141a05 100644
 --- a/private/hal_graphics_allocator.te
 +++ b/private/hal_graphics_allocator.te
 @@ -7,6 +7,7 @@ allow hal_graphics_allocator_client hal_graphics_mapper_service:service_manager
@@ -404,7 +389,7 @@ index 72a3a97f5d..8141a05095 100644
  
  # Access the secure heap
 diff --git a/private/hal_graphics_composer.te b/private/hal_graphics_composer.te
-index 8fb31ad45d..a4a3bfccd2 100644
+index 8fb31ad..a4a3bfc 100644
 --- a/private/hal_graphics_composer.te
 +++ b/private/hal_graphics_composer.te
 @@ -12,6 +12,7 @@ hal_attribute_hwservice(hal_graphics_composer, hal_graphics_composer_hwservice)
@@ -416,7 +401,7 @@ index 8fb31ad45d..a4a3bfccd2 100644
  allow hal_graphics_composer hal_graphics_allocator:fd use;
  
 diff --git a/private/hal_keymaster.te b/private/hal_keymaster.te
-index 51c218f473..3e164ade94 100644
+index 51c218f..3e164ad 100644
 --- a/private/hal_keymaster.te
 +++ b/private/hal_keymaster.te
 @@ -4,3 +4,4 @@ binder_call(hal_keymaster_client, hal_keymaster_server)
@@ -425,7 +410,7 @@ index 51c218f473..3e164ade94 100644
  allow hal_keymaster tee_device:chr_file rw_file_perms;
 +allow hal_keymaster ion_device:chr_file r_file_perms;
 diff --git a/private/hal_keymint.te b/private/hal_keymint.te
-index 19b1d06bd0..ea4ac4c31a 100644
+index 19b1d06..ea4ac4c 100644
 --- a/private/hal_keymint.te
 +++ b/private/hal_keymint.te
 @@ -6,3 +6,4 @@ hal_attribute_service(hal_keymint, hal_remotelyprovisionedcomponent_service)
@@ -434,7 +419,7 @@ index 19b1d06bd0..ea4ac4c31a 100644
  allow { hal_keymint_server -coredomain } tee_device:chr_file rw_file_perms;
 +allow { hal_keymint_server -coredomain } ion_device:chr_file r_file_perms;
 diff --git a/private/hal_neuralnetworks.te b/private/hal_neuralnetworks.te
-index b0cd0a9793..97200935d6 100644
+index b0cd0a9..9720093 100644
 --- a/private/hal_neuralnetworks.te
 +++ b/private/hal_neuralnetworks.te
 @@ -15,6 +15,9 @@ allow hal_neuralnetworks_server privapp_data_file:file { read write getattr map
@@ -448,7 +433,7 @@ index b0cd0a9793..97200935d6 100644
  allow hal_neuralnetworks_server storage_file:file { getattr map read };
  
 diff --git a/private/hal_omx.te b/private/hal_omx.te
-index 4a2df081cf..2611dcd303 100644
+index 4a2df08..2611dcd 100644
 --- a/private/hal_omx.te
 +++ b/private/hal_omx.te
 @@ -7,6 +7,7 @@ binder_call(hal_omx_server, { appdomain -isolated_app })
@@ -460,7 +445,7 @@ index 4a2df081cf..2611dcd303 100644
  
  crash_dump_fallback(hal_omx_server)
 diff --git a/private/mediaserver.te b/private/mediaserver.te
-index b08b65e4a9..c0f2790f90 100644
+index b08b65e..c0f2790 100644
 --- a/private/mediaserver.te
 +++ b/private/mediaserver.te
 @@ -167,6 +167,7 @@ allow mediaserver media_rw_data_file:file create_file_perms;
@@ -472,7 +457,7 @@ index b08b65e4a9..c0f2790f90 100644
  allow mediaserver dmabuf_system_secure_heap_device:chr_file r_file_perms;
  allow mediaserver hal_graphics_allocator:fd use;
 diff --git a/private/rs.te b/private/rs.te
-index 77e63d39e4..c6fab4330e 100644
+index 77e63d3..c6fab43 100644
 --- a/private/rs.te
 +++ b/private/rs.te
 @@ -26,6 +26,7 @@ allow rs vendor_apex_metadata_file:dir { getattr search };
@@ -484,7 +469,7 @@ index 77e63d39e4..c6fab4330e 100644
  
  # File descriptors passed from app to renderscript
 diff --git a/private/shell.te b/private/shell.te
-index 5d3cabc398..db3cdd753b 100644
+index 5d3cabc..db3cdd7 100644
 --- a/private/shell.te
 +++ b/private/shell.te
 @@ -491,6 +491,9 @@ userdebug_or_eng(`
@@ -498,7 +483,7 @@ index 5d3cabc398..db3cdd753b 100644
  # filesystem test for insecure chr_file's is done
  # via a host side test
 diff --git a/private/surfaceflinger.te b/private/surfaceflinger.te
-index 3ddad9ec53..929c57efc1 100644
+index 3ddad9e..929c57e 100644
 --- a/private/surfaceflinger.te
 +++ b/private/surfaceflinger.te
 @@ -124,6 +124,7 @@ r_dir_file(surfaceflinger, system_file)
@@ -510,7 +495,7 @@ index 3ddad9ec53..929c57efc1 100644
  
  # pdx IPC
 diff --git a/private/system_server.te b/private/system_server.te
-index 355e5b9a21..767e154a9e 100644
+index 355e5b9..767e154 100644
 --- a/private/system_server.te
 +++ b/private/system_server.te
 @@ -253,6 +253,9 @@ no_debugfs_restriction(`
@@ -532,7 +517,7 @@ index 355e5b9a21..767e154a9e 100644
  # Access to /dev/dma_heap/system
  allow system_server dmabuf_system_heap_device:chr_file r_file_perms;
 diff --git a/private/virtual_camera.te b/private/virtual_camera.te
-index dc5eef3844..0f82c8fba9 100644
+index dc5eef3..0f82c8f 100644
 --- a/private/virtual_camera.te
 +++ b/private/virtual_camera.te
 @@ -39,7 +39,8 @@ hal_client_domain(virtual_camera, hal_graphics_allocator)
@@ -546,7 +531,7 @@ index dc5eef3844..0f82c8fba9 100644
  
  # Allow virtual camera to use graphics composer fd-s (fences).
 diff --git a/private/zygote.te b/private/zygote.te
-index 197198c10e..014fe54857 100644
+index 197198c..014fe54 100644
 --- a/private/zygote.te
 +++ b/private/zygote.te
 @@ -198,6 +198,7 @@ userdebug_or_eng(`
@@ -557,36 +542,8 @@ index 197198c10e..014fe54857 100644
  allow zygote tmpfs:dir r_dir_perms;
  
  allow zygote same_process_hal_file:file { execute read open getattr map };
-diff --git a/public/device.te b/public/device.te
-index da209f801a..dd877bd25a 100644
---- a/public/device.te
-+++ b/public/device.te
-@@ -48,9 +48,7 @@ type video_device, dev_type;
- type zero_device, dev_type, mlstrustedobject;
- type fuse_device, dev_type, mlstrustedobject;
- type iio_device, dev_type;
--until_board_api(202704, `
- type ion_device, dev_type, mlstrustedobject, isolated_compute_allowed_device;
--')
- type dmabuf_heap_device, dmabuf_heap_device_type, dev_type, mlstrustedobject;
- type dmabuf_system_heap_device, dmabuf_heap_device_type, dev_type, mlstrustedobject, isolated_compute_allowed_device;
- type dmabuf_system_secure_heap_device, dmabuf_heap_device_type, dev_type, mlstrustedobject;
-diff --git a/public/file.te b/public/file.te
-index 0c822d8d0d..9a03be83bd 100644
---- a/public/file.te
-+++ b/public/file.te
-@@ -110,9 +110,7 @@ type sysfs_dma_heap, fs_type, sysfs_type;
- type sysfs_dmabuf_stats, fs_type, sysfs_type;
- type sysfs_dt_firmware_android, fs_type, sysfs_type;
- type sysfs_extcon, fs_type, sysfs_type;
--until_board_api(202704, `
- type sysfs_ion, fs_type, sysfs_type;
--')
- type sysfs_ipv4, fs_type, sysfs_type;
- type sysfs_kernel_notes, fs_type, sysfs_type, mlstrustedobject;
- type sysfs_leds, fs_type, sysfs_type;
 diff --git a/vendor/hal_hwcrypto_default.te b/vendor/hal_hwcrypto_default.te
-index cf48cb2e03..7cb2eef949 100644
+index cf48cb2..7cb2eef 100644
 --- a/vendor/hal_hwcrypto_default.te
 +++ b/vendor/hal_hwcrypto_default.te
 @@ -5,6 +5,7 @@ type hal_hwcrypto_default_exec, exec_type, vendor_file_type, file_type;
@@ -598,7 +555,7 @@ index cf48cb2e03..7cb2eef949 100644
  binder_call(hal_hwcrypto_client, hal_hwcrypto_server);
  hal_attribute_service(hal_hwcrypto, hal_hwcrypto_service);
 diff --git a/vendor/hal_sensors_default.te b/vendor/hal_sensors_default.te
-index eb3069425c..8752364343 100644
+index eb30694..8752364 100644
 --- a/vendor/hal_sensors_default.te
 +++ b/vendor/hal_sensors_default.te
 @@ -12,6 +12,7 @@ allow hal_sensors_default input_device:chr_file r_file_perms;
@@ -610,7 +567,7 @@ index eb3069425c..8752364343 100644
  
  # allow sensor hal to use lock for keeping system awake for wake up
 diff --git a/vendor/hal_tv_tuner_default.te b/vendor/hal_tv_tuner_default.te
-index 976379b8dc..5e149a6744 100644
+index 976379b..5e149a6 100644
 --- a/vendor/hal_tv_tuner_default.te
 +++ b/vendor/hal_tv_tuner_default.te
 @@ -4,6 +4,8 @@ hal_server_domain(hal_tv_tuner_default, hal_tv_tuner)
@@ -623,7 +580,7 @@ index 976379b8dc..5e149a6744 100644
  allow hal_tv_tuner_default dmabuf_system_heap_device:chr_file r_file_perms;
  
 diff --git a/vendor/mediacodec.te b/vendor/mediacodec.te
-index 861031e0df..b241aad0cf 100644
+index 861031e..b241aad 100644
 --- a/vendor/mediacodec.te
 +++ b/vendor/mediacodec.te
 @@ -17,6 +17,7 @@ hal_client_domain(mediacodec, hal_allocator)
@@ -635,7 +592,7 @@ index 861031e0df..b241aad0cf 100644
  allow mediacodec video_device:chr_file rw_file_perms;
  allow mediacodec video_device:dir search;
 diff --git a/vendor/tee.te b/vendor/tee.te
-index 76d2240a5b..323c7e8422 100644
+index 76d2240..323c7e8 100644
 --- a/vendor/tee.te
 +++ b/vendor/tee.te
 @@ -10,6 +10,7 @@ allow tee tee_data_file:dir create_dir_perms;
@@ -646,3 +603,6 @@ index 76d2240a5b..323c7e8422 100644
  r_dir_file(tee, sysfs_type)
  
  allow tee system_data_file:file { getattr read };
+-- 
+2.53.0
+
