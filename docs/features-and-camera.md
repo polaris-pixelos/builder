@@ -27,15 +27,16 @@
 - **不移植** 耦合 `frameworks/base` 的第三方 `GameSpace`，完整保留 Pixel 原生 **游戏信息中心（Game Dashboard）**。
 - 所有设备级硬件增强全部收口在 **`trees/device/xiaomi/sdm845-common/parts/`（`XiaomiParts`）**：
 
-### `XiaomiParts` 迭代路线
+### `XiaomiParts` 已实现模块
 
-1. **充电控制（优先级最高）**
-   - 对接 `arisvia/kernel-builder@sdm845` 已修复的 `/sys/class/power_supply/battery/charging_enabled`（不断开 VBUS，不触发 `input_suspend` 假离线）。
-   - 因为 PixelOS `seventeen` 的 `vendor/lineage` 默认关闭了 `LineageParts` (`TARGET_DISABLE_LINEAGE_SDK = true`)，在 `XiaomiParts` 中独立提供 **充电上限（如 80% 停充 / 恢复阈值）与旁路充电开关**，不依赖 `lineage-sdk`。
-2. **按应用性能 / 温控配置（Thermal Profiles）**
-   - 利用 `sdm845-common` 现有的高通 `thermal` / `powerhint` 节点，为指定应用自动切换 `Default / Benchmark / Gaming / Battery` 档位。
-3. **屏幕色彩微调（KCAL）与触控增强**
-   - 保持轻量独立设置页和快捷磁贴，不入侵 `SystemUI` 与 `Settings` 主框架。
+1. **充电控制与旁路供电快捷磁贴（`charging/`）**
+   - 通过 `vendor.lineage.health.IChargingControl/default` 对接 `arisvia/kernel-builder@sdm845` 已修复的 `/sys/class/power_supply/battery/charging_enabled`（不断开 VBUS，不触发 `input_suspend` 假离线）。
+   - 因为 PixelOS `seventeen` 的 `vendor/lineage` 默认关闭了 `LineageParts`（`TARGET_DISABLE_LINEAGE_SDK = true`），在 `XiaomiParts` 中独立提供 **充电上限（60%–95% 停充，低于上限 5% 恢复）**、**旁路充电开关** 与状态栏 **旁路充电 Quick Settings 磁贴**，不依赖 `lineage-sdk`。
+2. **按应用性能 / 温控配置（`thermal/`）**
+   - 利用 `/sys/class/thermal/thermal_message/sconfig`，为指定应用自动切换 `Default / Benchmark / Browser / Camera / Dialer / Gaming / Streaming` 档位（与 Pixel 原生 Game Dashboard 互补）。
+3. **高通 SDM 屏幕色彩调节（`display/`）**
+   - 通过 `vendor.lineage.livedisplay-service.sdm`（`IDisplayModes` 与 `IPictureAdjustment`）在 `XiaomiParts` 提供色彩配置切换（如 `Standard` / `sRGB`）与 HSIC（色调 / 饱和度 / 明度 / 对比度）调节与重启恢复。
+   - **说明（未引入 KCAL）**：经核对 `arisvia/kernel-builder@sdm845` 内核源码，未集成内核 KCAL 驱动，因此统一复用高通 SDM 原生硬件调色管线。
 
 ---
 
