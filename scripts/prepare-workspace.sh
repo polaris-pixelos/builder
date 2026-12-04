@@ -67,7 +67,8 @@ fi
 mkdir -p "${LOCAL_MANIFESTS_DIR}"
 
 # 2. Inspect leftover device/vendor/kernel dirs from other devices
-KEEP_REGEX='^(device/(common|generic|google|lineage|qcom|custom)|vendor/(aosp|custom|custom-preference|crowdin|lineage|lineage-priv|pixel|qcom)|kernel/(configs|prebuilts|tests)|device/xiaomi/(polaris|sdm845-common)|vendor/xiaomi/(polaris|sdm845-common)|kernel/xiaomi/sdm845)$'
+# find -mindepth 2 -maxdepth 2 checks depth-2 paths like device/lineage/sepolicy or vendor/pixel/gms
+KEEP_REGEX='^(device/(common|generic|google|lineage|qcom|custom)|vendor/(aosp|apn|custom|custom-preference|crowdin|lineage|lineage-priv|pixel|qcom)|kernel/(configs|prebuilts|tests))(/.*)?$|^(device|vendor)/xiaomi/(polaris|sdm845-common)$|^kernel/xiaomi/sdm845$'
 
 echo "[*] Scanning for leftover non-polaris device/vendor/kernel directories..."
 LEFTOVERS=()
@@ -76,10 +77,6 @@ for base in device vendor kernel; do
   while IFS= read -r -d '' subdir; do
     rel="${subdir#${AOSP_DIR}/}"
     if [[ "${rel}" =~ ${KEEP_REGEX} ]]; then
-      continue
-    fi
-    # Check 2nd-level vendor/device directories (e.g., device/oneplus/enchilada)
-    if [[ "${rel}" == "${base}/xiaomi" || "${rel}" == "${base}/google" || "${rel}" == "${base}/qcom" ]]; then
       continue
     fi
     LEFTOVERS+=("${rel}")
