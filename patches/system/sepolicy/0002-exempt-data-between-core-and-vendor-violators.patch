@@ -1,0 +1,33 @@
+From 7677fc7badf366c5f631cd583ed7368858f29b53 Mon Sep 17 00:00:00 2001
+From: Michael Bestas <mkbestas@lineageos.org>
+Date: Wed, 14 Feb 2024 15:04:35 +0200
+Subject: [PATCH] Exempt data_between_core_and_vendor_violators from vold
+ neverallow
+
+Commit 9a5992336e888533ac3f6536f7ad9a70eb861396 changed the label of
+/data/vendor_de. Unfortunately some devices with very old tz applets
+store fingerprint configuration directly in /data/vendor_de.
+
+Since we do not have source code access and we cannot modify/hex patch
+the tz applet because it is signed, use the existing
+data_between_core_and_vendor_violators attribute to make fingerprint
+work again on these devices.
+
+Test: m
+Change-Id: Ibb78f837ff808fc5e15c4b790105c07f4501a08b
+---
+ private/vold.te | 1 +
+ 1 file changed, 1 insertion(+)
+
+diff --git a/private/vold.te b/private/vold.te
+index 4ee1936ce5..8a919bc790 100644
+--- a/private/vold.te
++++ b/private/vold.te
+@@ -405,6 +405,7 @@ neverallow {
+     domain
+     -vold
+     -casefolding_remover
++    -data_between_core_and_vendor_violators
+ } {
+     media_userdir_file
+     system_userdir_file
