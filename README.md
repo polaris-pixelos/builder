@@ -36,7 +36,7 @@ rom-builder/
 经核对 `PixelOS-AOSP` `seventeen` 源码：
 - **原滋原味保留**：Pixel Launcher、ThemePicker、Pixel 游戏信息中心（Game Dashboard）、Play Integrity 覆写支持、`ParanoidSense` 人脸解锁。
 - **状态栏与交互**：`Settings` 已内置 **网速显示（Network Traffic）** 与 **双击息屏（Double tap to sleep）** 等常用开关；如在 17 上游有遗漏项，后续再以最小 `.patch` 补充，避免大改 `frameworks/base`。
-- **相机**：PixelOS `seventeen` 默认已携带 **LineageOS `Aperture`**（非老旧 AOSP `Camera2`）；洁净开源扩展相机详见 [docs/features-and-camera.md](docs/features-and-camera.md)。
+- **相机**：不编译自带的 AOSP `Camera2` 与 LineageOS `Aperture`（通过 `XiaomiParts` `overrides: ["Camera2", "Aperture"]` 排除），并在 `vendor.prop` 的 `vendor.camera.aux.packagelist` 放行常用 GCam 包名以支持手动安装 GCam 调用副摄。详见 [docs/features-and-camera.md](docs/features-and-camera.md)。
 - **设备增强**：保留 `XiaomiParts` 作为唯一设备增强入口（后续迭代充电控制与性能/温控配置），与 Pixel 原生游戏信息中心互补不打架。
 
 ---

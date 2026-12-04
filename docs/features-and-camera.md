@@ -2,22 +2,25 @@
 
 ---
 
-## 1. 洁净开源相机调研与选型
+## 1. 相机策略（不内置系统相机，保留 GCam AUX 副摄支持）
 
-先说清楚 **Google Camera (GCam)** 的现实边界：
-- 网上流传的 BSG / AGC / LMC / Shamim 等 GCam 全部是基于闭源 Google Camera APK 的反编译 `smali` 修改版，**没有源码**，因此无法彻底保证无弹窗、不向 `/sdcard` 根路径写日志或遥测。
-- 如果你想从源码自行编译、彻底可控、零垃圾日志与弹窗，目前社区可用的开源方案如下：
+### 当前决策
+- **不将自带相机编入 ROM**：无论是 AOSP `Camera2` 还是 LineageOS `Aperture` 均不随刷机包内置，减少镜像体积并避免多相机图标冲突。
+  - 实现方式：在 `trees/device/xiaomi/sdm845-common/parts/Android.bp` 的 `XiaomiParts` 模块配置 `overrides: ["Camera2", "Aperture"]`，同时移除 `polaris/overlay-lineage/` 下已无用的 `Aperture` overlay。
+  - 保留底层相机 HAL（`cameraserver`、`android.hardware.camera.provider@2.4` 等）完整不动，用户刷机后自行安装 Google Camera (GCam)。
+- **GCam 副摄（2x 长焦）白名单**：已在 `trees/device/xiaomi/sdm845-common/vendor.prop` 设置：
+  `vendor.camera.aux.packagelist=org.codeaurora.snapcam,com.google.android.GoogleCamera,com.google.android.GoogleCameraEng`
+  （89 字节，符合 Android 91 字节属性上限；安装 GCam 时优先选用 `org.codeaurora.snapcam` 或上述 GoogleCamera 包名版本即可正常切换副摄）。
+
+### 补充说明：GCam 与开源相机参考对比
+- 网上流传的 BSG / AGC / LMC / Shamim 等 GCam 均基于闭源 Google Camera APK 的反编译 `smali` 修改版，无完整源码，需自行甄别来源与配置；如未来某天希望改回全源码可控的内置相机，可参考下表候选：
 
 | 项目 | 开源协议 | 特点与定位 | 对 `polaris`（IMX363）的适用性 |
 | :--- | :--- | :--- | :--- |
-| **`LineageOS Aperture`**（PixelOS `seventeen` 已内置） | Apache-2.0 | 基于 CameraX；干净、稳定、原生支持双摄/扫码/QR/电子防抖 | **开箱即用**，适合作为默认系统相机，后续可只用 RRO overlay 替换图标/细节配置 |
-| **[`bjzhou/PhotonCamera`](https://github.com/bjzhou/PhotonCamera)** | Apache-2.0 | 在原版 PhotonCamera 基础上持续活跃维护；支持多帧合成降噪、超分、自定义 `.cube`/`.png`/`.xmp` 胶片 LUT、RAW/DNG 与小米多摄适配 | **最接近“开源版 GCam”的计算摄影选择**，全源码可控，可自行删掉多余存储权限或写日志逻辑后打包预装 |
+| **`LineageOS Aperture`** | Apache-2.0 | 基于 CameraX；干净、稳定、原生支持双摄/扫码/QR/电子防抖 | 已通过 `overrides` 排除，如需恢复可移除 `Aperture` 覆盖项 |
+| **[`bjzhou/PhotonCamera`](https://github.com/bjzhou/PhotonCamera)** | Apache-2.0 | 在原版 PhotonCamera 基础上持续活跃维护；支持多帧合成降噪、超分、自定义 `.cube`/`.png`/`.xmp` 胶片 LUT、RAW/DNG 与小米多摄适配 | 若未来需要纯开源内置计算摄影，可从此源码裁剪编译 |
 | **[`eszdman/PhotonCamera`](https://github.com/eszdman/PhotonCamera)** | GPL-3.0 | PhotonCamera 原作者主仓，偏重底层算法与试验性功能 | 算法参考价值高，但 GPL-3.0 预装需留意协议边界 |
 | **[`GrapheneOS/Camera`](https://github.com/GrapheneOS/Camera)** | MIT | 极简隐私相机，无多余权限与后台行为，CameraX/Camera2 实现 | 极度干净，但无多帧 HDR+ 算法增强 |
-
-### 推荐做法
-1. 保留 PixelOS 内置的 **`Aperture`** 作为系统基础相机（确保锁屏快捷启动、第三方调用与视频录制 100% 稳定）；
-2. 拉取 **`bjzhou/PhotonCamera`** 源码自行审计裁剪（移除不需要的外部根目录日志路径与遥测），编译 APK 后作为独立 prebuilt 应用放进设备树（例如仅授予自身沙盒目录存储权限，日常拍照用 PhotonCamera、日常扫码/视频用 Aperture）。
 
 ---
 
