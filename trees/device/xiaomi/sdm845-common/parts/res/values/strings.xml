@@ -68,4 +68,39 @@
     <string name="thermal_dialer">Dialer</string>
     <string name="thermal_gaming">Gaming</string>
     <string name="thermal_streaming">Streaming</string>
+
+    <!-- Charging control -->
+    <string name="charging_control_title">Charging control</string>
+    <string name="charging_control_summary">Limit charging level or enable bypass power</string>
+    <string name="charging_control_enable">Enable charging control</string>
+    <string name="charging_control_bypass_title">Bypass charging</string>
+    <string name="charging_control_bypass_summary">Power the device from USB without charging the battery</string>
+    <string name="charging_control_bypass_unsupported">Bypass mode is not reported by the charging HAL</string>
+    <string name="charging_control_limit_title">Charging limit</string>
+    <string name="charging_control_limit_summary">Stop charging at %1$d%%, resume below %2$d%%</string>
+    <string name="charging_control_status_title">Current status</string>
+    <string name="charging_control_status_unavailable">Charging control HAL is unavailable</string>
+    <string name="charging_control_status_disabled">Charging control is disabled (charging normally)</string>
+    <string name="charging_control_status_bypass">Bypass mode active: battery charging paused</string>
+    <string name="charging_control_status_paused">Target %1$d%% reached: battery charging paused</string>
+    <string name="charging_control_status_active">Monitoring battery level (limit %1$d%%)</string>
+    <string name="bypass_charging_tile_label">Bypass charging</string>
+    <string name="bypass_charging_tile_on">Active</string>
+    <string name="bypass_charging_tile_off">Off</string>
+
+    <!-- SDM Display color -->
+    <string name="display_color_title">Display color</string>
+    <string name="display_color_summary">Adjust SDM color profile and picture tuning</string>
+    <string name="display_color_status_unavailable">LiveDisplay SDM HAL is unavailable</string>
+    <string name="display_color_mode_category">Color profile</string>
+    <string name="display_color_mode_title">Display mode</string>
+    <string name="display_color_mode_standard">Standard</string>
+    <string name="display_color_mode_srgb">sRGB</string>
+    <string name="display_color_pa_category">Picture adjustment (HSIC)</string>
+    <string name="display_pa_hue_title">Hue</string>
+    <string name="display_pa_saturation_title">Saturation</string>
+    <string name="display_pa_intensity_title">Intensity</string>
+    <string name="display_pa_contrast_title">Contrast</string>
+    <string name="display_pa_reset_title">Reset picture adjustment</string>
+    <string name="display_pa_reset_summary">Restore hardware default HSIC values</string>
 </resources>

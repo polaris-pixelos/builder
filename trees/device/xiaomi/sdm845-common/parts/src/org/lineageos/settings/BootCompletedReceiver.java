@@ -22,7 +22,9 @@ import android.content.Context;
 import android.content.Intent;
 import android.util.Log;
 
+import org.lineageos.settings.charging.ChargingControlUtils;
 import org.lineageos.settings.dirac.DiracUtils;
+import org.lineageos.settings.display.DisplayColorUtils;
 import org.lineageos.settings.doze.DozeUtils;
 import org.lineageos.settings.thermal.ThermalUtils;
 
@@ -37,5 +39,7 @@ public class BootCompletedReceiver extends BroadcastReceiver {
         DiracUtils.initialize();
         DozeUtils.checkDozeService(context);
         ThermalUtils.startService(context);
+        ChargingControlUtils.startService(context);
+        DisplayColorUtils.restore(context);
     }
 }
