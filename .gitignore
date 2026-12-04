@@ -1,0 +1,8 @@
+.cache/
+keys/
+out/
+*.zip
+*.img
+*.tar.*
+.DS_Store
+Thumbs.db

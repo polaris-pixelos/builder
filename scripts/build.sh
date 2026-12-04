@@ -1,0 +1,156 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+ROM_BUILDER_DIR="$(cd "${SCRIPT_DIR}/.." && pwd)"
+
+AOSP_DIR="${AOSP_DIR:-}"
+VARIANT="userdebug"
+INSTALLCLEAN=0
+KEYS_DIR="${KEYS_DIR:-}"
+UPDATE_OTA=0
+RELEASE_TAG="${RELEASE_TAG:-}"
+GITHUB_REPO="${GITHUB_REPO:-arisvia/rom-builder}"
+
+usage() {
+  cat <<'EOF'
+Usage: build.sh --aosp-dir <path> [options]
+
+Build PixelOS seventeen for Xiaomi Mi MIX 2S (polaris):
+  - Checks total RAM + Swap (recommends >= 48 GB total on 32 GB machines)
+  - Configures ccache and _JAVA_OPTIONS=-Xmx16g
+  - Verifies vendor/xiaomi/{polaris,sdm845-common} and device trees are present
+  - Runs breakfast polaris <variant> && m pixelos
+  - Prints output zip path, size, and SHA256 (optionally updates ota/polaris.json)
+
+Options:
+  --aosp-dir <path>      Path to PixelOS seventeen source root (or set AOSP_DIR env)
+  --variant <v>          Build variant: userdebug (default), user, or eng
+  --installclean         Run 'm installclean' before building
+  --keys-dir <path>      Optional signing keys directory (sets PRODUCT_DEFAULT_DEV_CERTIFICATE)
+  --update-ota           Update ota/polaris.json with output artifact metadata
+  --release-tag <tag>    GitHub release tag used in OTA download URL
+  --github-repo <o/r>    GitHub owner/repo for OTA URL (default: arisvia/rom-builder)
+  -h, --help             Show this help
+EOF
+}
+
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    --aosp-dir) AOSP_DIR="$2"; shift 2 ;;
+    --variant) VARIANT="$2"; shift 2 ;;
+    --installclean) INSTALLCLEAN=1; shift ;;
+    --keys-dir) KEYS_DIR="$2"; shift 2 ;;
+    --update-ota) UPDATE_OTA=1; shift ;;
+    --release-tag) RELEASE_TAG="$2"; shift 2 ;;
+    --github-repo) GITHUB_REPO="$2"; shift 2 ;;
+    -h|--help) usage; exit 0 ;;
+    *) echo "Unknown option: $1" >&2; usage; exit 1 ;;
+  esac
+done
+
+if [[ -z "${AOSP_DIR}" || ! -f "${AOSP_DIR}/build/envsetup.sh" ]]; then
+  echo "Error: AOSP_DIR ('${AOSP_DIR}') does not look like an Android source tree." >&2
+  exit 1
+fi
+
+# 1. Memory + Swap sanity check (critical for 32 GB RAM machines building Android 17)
+if [[ -r /proc/meminfo ]]; then
+  RAM_KB=$(awk '/^MemTotal:/ {print $2}' /proc/meminfo)
+  SWAP_KB=$(awk '/^SwapTotal:/ {print $2}' /proc/meminfo)
+  TOTAL_GB=$(( (RAM_KB + SWAP_KB) / 1024 / 1024 ))
+  RAM_GB=$(( RAM_KB / 1024 / 1024 ))
+  SWAP_GB=$(( SWAP_KB / 1024 / 1024 ))
+  echo "[*] Memory check: RAM=${RAM_GB} GB, Swap=${SWAP_GB} GB, Total=${TOTAL_GB} GB"
+  if [[ ${TOTAL_GB} -lt 48 ]]; then
+    echo "[!] WARNING: Total RAM+Swap (${TOTAL_GB} GB) < 48 GB. R8/Soong may OOM on Android 17!" >&2
+    echo "    Recommended fix:" >&2
+    echo "      sudo fallocate -l 32G /swapfile && sudo chmod 600 /swapfile && sudo mkswap /swapfile && sudo swapon /swapfile" >&2
+  fi
+fi
+
+# 2. Verify required device/vendor trees exist
+for req in \
+  "${AOSP_DIR}/device/xiaomi/polaris/custom_polaris.mk" \
+  "${AOSP_DIR}/device/xiaomi/sdm845-common/BoardConfigCommon.mk" \
+  "${AOSP_DIR}/vendor/xiaomi/polaris/BoardConfigVendor.mk" \
+  "${AOSP_DIR}/vendor/xiaomi/sdm845-common/BoardConfigVendor.mk"; do
+  if [[ ! -f "${req}" ]]; then
+    echo "Error: Missing required file: ${req}" >&2
+    echo "       Run sync-trees.sh and extract proprietary blobs into vendor/xiaomi/ first." >&2
+    exit 1
+  fi
+done
+
+# 3. Configure ccache & JVM heap
+export USE_CCACHE=1
+if command -v ccache >/dev/null 2>&1; then
+  export CCACHE_EXEC="$(command -v ccache)"
+fi
+export _JAVA_OPTIONS="${_JAVA_OPTIONS:--Xmx16g}"
+
+if [[ -n "${KEYS_DIR}" ]]; then
+  if [[ ! -f "${KEYS_DIR}/releasekey.pk8" ]]; then
+    echo "Error: KEYS_DIR ('${KEYS_DIR}') does not contain releasekey.pk8" >&2
+    exit 1
+  fi
+  export PRODUCT_DEFAULT_DEV_CERTIFICATE="${KEYS_DIR}/releasekey"
+  echo "[*] Using release signing key: ${PRODUCT_DEFAULT_DEV_CERTIFICATE}"
+fi
+
+cd "${AOSP_DIR}"
+
+# 4. Initialize build environment (envsetup.sh uses unbound vars, so relax -u temporarily)
+set +u
+# shellcheck source=/dev/null
+source build/envsetup.sh
+breakfast polaris "${VARIANT}"
+set -u
+
+if [[ ${INSTALLCLEAN} -eq 1 ]]; then
+  echo "[*] Running m installclean..."
+  m installclean
+fi
+
+echo "[*] Starting PixelOS seventeen build for polaris (${VARIANT})..."
+m pixelos
+
+OUT_DIR_TARGET="${AOSP_DIR}/out/target/product/polaris"
+ZIP_FILE="$(ls -1t "${OUT_DIR_TARGET}"/PixelOS_*.zip 2>/dev/null | head -n 1 || true)"
+if [[ -z "${ZIP_FILE}" || ! -f "${ZIP_FILE}" ]]; then
+  echo "Error: Build finished but no PixelOS_*.zip found in ${OUT_DIR_TARGET}" >&2
+  exit 1
+fi
+
+ZIP_NAME="$(basename "${ZIP_FILE}")"
+ZIP_SIZE="$(stat -c %s "${ZIP_FILE}")"
+ZIP_SHA256="$(sha256sum "${ZIP_FILE}" | awk '{print $1}')"
+ZIP_MD5="$(md5sum "${ZIP_FILE}" | awk '{print $1}')"
+
+echo "[+] Build succeeded!"
+echo "    Artifact : ${ZIP_FILE}"
+echo "    Size     : ${ZIP_SIZE} bytes"
+echo "    SHA256   : ${ZIP_SHA256}"
+
+if [[ ${UPDATE_OTA} -eq 1 ]]; then
+  OTA_FILE="${ROM_BUILDER_DIR}/ota/polaris.json"
+  TAG="${RELEASE_TAG:-$(date +%Y%m%d)}"
+  NOW_TS="$(date +%s)"
+  cat > "${OTA_FILE}" <<EOF
+{
+  "response": [
+    {
+      "datetime": ${NOW_TS},
+      "filename": "${ZIP_NAME}",
+      "id": "${ZIP_SHA256}",
+      "md5": "${ZIP_MD5}",
+      "romtype": "UNOFFICIAL",
+      "size": ${ZIP_SIZE},
+      "url": "https://github.com/${GITHUB_REPO}/releases/download/${TAG}/${ZIP_NAME}",
+      "version": "17"
+    }
+  ]
+}
+EOF
+  echo "[+] Updated ${OTA_FILE} (tag=${TAG})"
+fi

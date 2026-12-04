@@ -1,0 +1,64 @@
+# rom-builder
+
+个人自维护 Android 17（**PixelOS `seventeen`**）刷机包编排仓库，当前主目标机型为 **小米 MIX 2S (`polaris`)**，内核对接 [`arisvia/kernel-builder`](https://github.com/arisvia/kernel-builder)（`sdm845` 分支，Linux `4.19.325`）。
+
+---
+
+## 目录结构
+
+```text
+rom-builder/
+├── manifests/
+│   └── polaris-17.xml          # PixelOS seventeen 补充 local_manifest（hardware/xiaomi、sdm845 HAL、4.19 内核）
+├── trees/
+│   └── device/xiaomi/
+│       ├── polaris/            # 机型设备树（custom_polaris、EROFS fstab、4.19 defconfig）
+│       └── sdm845-common/      # 公共设备树（EROFS 动态分区、XiaomiParts、product.prop）
+├── patches/
+│   ├── README.md               # Android 17 + 4.19 补丁说明
+│   └── system/sepolicy/        # ION sepolicy 回退与 vold neverallow 豁免
+├── scripts/
+│   ├── prepare-workspace.sh    # 清理旧机型残留、安装 local_manifest 并增量同步
+│   ├── sync-trees.sh           # rsync 正/反向同步设备树（避免 out-of-tree 软链接问题）
+│   ├── apply-patches.sh        # 幂等打入 / 检查 / 回退 patches/
+│   └── build.sh                # 内存/Swap 体检、ccache、breakfast polaris && m pixelos
+├── ota/
+│   └── polaris.json            # 个人 OTA / Release 元数据模板
+└── docs/
+    ├── build-guide.md          # Linux 构建机（如 R7 7700X 32G）完整带机与打包指南
+    └── features-and-camera.md  # PixelOS 原生特性核对、开源相机集成与 XiaomiParts 规划
+```
+
+---
+
+## PixelOS `seventeen` 核心特性状态
+
+经核对 `PixelOS-AOSP` `seventeen` 源码：
+- **原滋原味保留**：Pixel Launcher、ThemePicker、Pixel 游戏信息中心（Game Dashboard）、Play Integrity 覆写支持、`ParanoidSense` 人脸解锁。
+- **状态栏与交互**：`Settings` 已内置 **网速显示（Network Traffic）** 与 **双击息屏（Double tap to sleep）** 等常用开关；如在 17 上游有遗漏项，后续再以最小 `.patch` 补充，避免大改 `frameworks/base`。
+- **相机**：PixelOS `seventeen` 默认已携带 **LineageOS `Aperture`**（非老旧 AOSP `Camera2`）；洁净开源扩展相机详见 [docs/features-and-camera.md](docs/features-and-camera.md)。
+- **设备增强**：保留 `XiaomiParts` 作为唯一设备增强入口（后续迭代充电控制与性能/温控配置），与 Pixel 原生游戏信息中心互补不打架。
+
+---
+
+## 快速使用（Linux 构建机）
+
+详细步骤（含 Swap 配置、剥离其他机型残留、`vendor` blobs 提取与自签名）请先阅读：
+- [docs/build-guide.md](docs/build-guide.md)
+- [docs/features-and-camera.md](docs/features-and-camera.md)
+
+```bash
+export AOSP_DIR=/path/to/pixelos-seventeen
+
+# 1. 安装 polaris local_manifest 并同步依赖（可加 --clean-other-devices 清理旧机型）
+./scripts/prepare-workspace.sh --aosp-dir "$AOSP_DIR"
+
+# 2. 同步设备树与 qcom-caf/sdm845 Android.bp 映射
+./scripts/sync-trees.sh --aosp-dir "$AOSP_DIR"
+
+# 3. 检查并合入 4.19 兼容补丁
+./scripts/apply-patches.sh --aosp-dir "$AOSP_DIR" --apply
+
+# 4. 开始编译（需先按 build-guide.md 备好 vendor/xiaomi/{polaris,sdm845-common}）
+./scripts/build.sh --aosp-dir "$AOSP_DIR"
+```

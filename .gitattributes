@@ -1,0 +1,18 @@
+# Enforce Unix LF line endings for all Linux/AOSP build files
+* text=auto eol=lf
+
+*.sh eol=lf
+*.mk eol=lf
+*.bp eol=lf
+*.xml eol=lf
+*.patch eol=lf
+*.rc eol=lf
+*.te eol=lf
+*.prop eol=lf
+*.py eol=lf
+*.json eol=lf
+*.md eol=lf
+*.txt eol=lf
+*.conf eol=lf
+*.flags eol=lf
+fstab.* eol=lf
