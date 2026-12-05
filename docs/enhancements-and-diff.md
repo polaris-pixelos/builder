@@ -13,12 +13,23 @@
 - 未引入第三方侵入式 `GameSpace` 或框架层状态栏魔改（状态栏网速显示与双击息屏由 PixelOS 上游内置提供）。
 
 ### 1.2 必须进行的“4.19 / SDM845 / `polaris` 兼容层”（与硬件代差有关，非功能魔改）
-- **SELinux 兼容补丁**（[patches/system/sepolicy/](../patches/system/sepolicy/)）：仅 `2` 枚最小补丁，负责 `/dev/ion` 策略回退与旧小米/高通组件 `vold` `neverallow` 豁免。
+- **上游最小补丁**（[patches/](../patches/)，共 `4` 枚）：
+  - `system/sepolicy/`（2 枚）：`/dev/ion` 策略回退与旧小米/高通组件 `vold` `neverallow` 豁免。
+  - `build/soong/`（1 枚）：[0001-ui-forward-SOONG_GOGC-and-SOONG_GOMEMLIMIT-to-soong_.patch](../patches/build/soong/0001-ui-forward-SOONG_GOGC-and-SOONG_GOMEMLIMIT-to-soong_.patch)，将 `SOONG_GOGC` / `SOONG_GOMEMLIMIT` 透传给 `soong_build`（配合 [scripts/build.sh](../scripts/build.sh) 按总内存自动设 `SOONG_GOGC=25` / `SOONG_GOMEMLIMIT=34GiB`）。
+  - `hardware/lineage/compat/`（1 枚）：[0001-libwfdservice_shim-adapt-for-Android-17-libaudiobase.patch](../patches/hardware/lineage/compat/0001-libwfdservice_shim-adapt-for-Android-17-libaudiobase.patch)，为 `libwfdservice_shim` 链接 `libaudiobase` 并提供 `AudioSystem::setDeviceConnectionState()` 三参数兼容封装。
 - **eBPF 版本欺骗**（[product.prop](../trees/device/xiaomi/sdm845-common/product.prop)）：设置 `ro.bpf.kver_override=5.10.239`，配合内核侧 backport 的 5.10 BPF 特性原生通过 Android 17 `bpfloader` 检查。
-- **SDM845 CAF HAL 与 VINTF 预适配**：
+- **SDM845 CAF HAL、ION ABI 与 V4L2 适配**：
   - [manifests/polaris-17.xml](../manifests/polaris-17.xml) 指向 `polaris-pixelos/hardware_qcom_{audio,display,media}@seventeen`（继承自 `lineage-23.2-caf-sdm845`）与 `polaris-pixelos/vendor_xiaomi_{polaris,sdm845-common}@seventeen`。
   - [BoardConfigCommon.mk](../trees/device/xiaomi/sdm845-common/BoardConfigCommon.mk) 显式锁定 `QCOM_SOONG_NAMESPACE := hardware/qcom-caf/sdm845`（防止 `lineage-24.0` 上游 `qcom_defs.mk` 将 `4.19` 下的 `sdm845` 误切到 `sm8250`）。
-  - [manifest.xml](../trees/device/xiaomi/sdm845-common/manifest.xml) 升级至 `target-level="7"` 并新增 [framework_compatibility_matrix.xml](../trees/device/xiaomi/sdm845-common/framework_compatibility_matrix.xml) 与 [sdm845.mk](../trees/device/xiaomi/sdm845-common/sdm845.mk) `emulated_storage.mk`。
+  - **ION 与视频 HAL**：[sdm845.mk](../trees/device/xiaomi/sdm845-common/sdm845.mk) 启用 `soong_config_set_bool,libion,legacy_impl,true` 与 `lineage_health` 布尔变量修复、移除已废弃的 `disable_configstore`；`hardware/qcom-caf/sdm845/{display,media}` 适配 `TARGET_ION_ABI_VERSION >= 2`，并在 `libgralloccore`、`libOmxVdec`、`libOmxVenc` 的 `Android.bp` 添加 `include_dirs: ["system/memory/libion/kernel-headers"]`；`omx_vdec_v4l2.cpp` 改用 `V4L2_BUF_FLAG_DATA_CORRUPT`。
+- **闭源 Blobs、VINTF 与 SELinux Android 17 适配**：
+  - **WFD 闭源库 ELF 依赖修复**（`vendor/xiaomi/sdm845-common` 与 [extract-files.py](../trees/device/xiaomi/sdm845-common/extract-files.py)）：`libwfdcommonutils.so` 移除 `libheif.so`；`libwfdservice.so` 将音频类型依赖更新为 `android.media.audio.common.types-V5-cpp.so` 并补充 `libwfdservice_shim.so`；`libwfdmmsrc_system.so` 补充 `libaudiobase.so`。
+  - **VINTF 与 UFFD GC**：[manifest.xml](../trees/device/xiaomi/sdm845-common/manifest.xml) 升级至 `target-level="7"` 并保留 [framework_compatibility_matrix.xml](../trees/device/xiaomi/sdm845-common/framework_compatibility_matrix.xml)；因 `polaris` 为 API 26 出厂且非 GKI `4.19.325` 缺少 FCM level 7 强制要求的 `KFENCE`/`HAVE_MOVE_PMD`/`HAVE_MOVE_PUD`/`CFI_CLANG` 以及 `MREMAP_DONTUNMAP`，在 [sdm845.mk](../trees/device/xiaomi/sdm845-common/sdm845.mk) 显式设置 `PRODUCT_OTA_ENFORCE_VINTF_KERNEL_REQUIREMENTS := false` 与 `PRODUCT_ENABLE_UFFD_GC := false`（防止 `<unknown-kernel>` 触发 UFFD GC 默认开启）。
+  - **SELinux 与 Treble 标签**：[sepolicy/vendor/](../trees/device/xiaomi/sdm845-common/sepolicy/vendor/) 从 `legacy` 前缀全面迁移至 `generic`/`qva` `vendor_*` 类型（含 `hal_bluetooth_default` 替换、`hal_client_domain(radio, vendor_hal_{datafactory,iwlanservice}_qti)` 替换及移除重复 `persist_audio_file`）；[xiaomiparts_app.te](../trees/device/xiaomi/sdm845-common/sepolicy/private/xiaomiparts_app.te) 添加 `coredomain` 通过 `treble_labeling_tests`。
+  - **Doze 资源与树同步**：补充 `doze_settings_help_{title,text}` 中英双语字符串；[scripts/sync-trees.sh](../scripts/sync-trees.sh) 用 `cmp -s` 保护 `hardware/qcom-caf/sdm845/Android.bp` 时间戳。
+- **Linux `4.19.325` 内核工具链与 UAPI 兼容**（`polaris-pixelos/kernel_xiaomi_sdm845@seventeen`）：
+  - `Makefile` 与 `init/Kconfig`：在仅传递 `LLVM=1 LLVM_IAS=1`（无 `CROSS_COMPILE`）时正确生成 Clang `--target` 三元组并导出 `CONFIG_AS_IS_LLVM`；`polaris_defconfig` 启用 `CONFIG_RD_LZ4=y`、`CONFIG_HIDRAW=y`、`CONFIG_SCHED_DEBUG=y`。
+  - UAPI 头文件：`include/uapi/linux/sched/types.h` 将 `struct sched_param` 收敛于 `#ifdef __KERNEL__`；`include/uapi/media/msm_vidc.h` 去重改用 `<linux/v4l2-controls.h>` 与 `<media/msm_media_info.h>`。
 - **EROFS 只读分区压缩**（[BoardConfigCommon.mk](../trees/device/xiaomi/sdm845-common/BoardConfigCommon.mk)、[fstab.qcom](../trees/device/xiaomi/polaris/init/fstab.qcom)）：为在 `polaris` 约 `4.81 GiB`（`5,163,188,224` 字节）Super 动态分区内完整容纳 PixelOS GMS，启用 `erofs` + `lz4hc`（`pcluster=262144`），并将 `fstab.qcom` 优先挂载条目设为 `erofs`（保留 `ext4` 回退）。
 
 ---
@@ -64,6 +75,7 @@
 
 | 日期 | 层级 | 改动摘要 | 涉及仓库 / 关键文件 / 提交 | 验证状态 |
 | :--- | :--- | :--- | :--- | :--- |
+| 2026-12-06 | Android 17 Bring-up 全量编通 | 修复 Soong 内存透传、SELinux `vendor_*` / `coredomain` 迁移、ION ABI v2 与头文件序、4.19 `LLVM_IAS` / UAPI 去重、WFD `libaudiobase` shim 封装及 prebuilt ELF 依赖、关闭非 GKI 4.19 内核 VINTF 强检与 `PRODUCT_ENABLE_UFFD_GC`、补全 Doze 帮助文案 | `polaris-pixelos/builder`（[scripts/](../scripts/)、[patches/](../patches/)、[trees/device/xiaomi/sdm845-common/](../trees/device/xiaomi/sdm845-common/)）、`kernel/xiaomi/sdm845` (`fed20a21d`, `be2a2a9c1`)、`hardware/qcom-caf/sdm845/display` (`110b6e8`)、`hardware/qcom-caf/sdm845/media` (`b6ca67c`)、`vendor/xiaomi/sdm845-common` (`87cda49`)、`build/soong` (`500e497`)、`hardware/lineage/compat` (`4d6801e`) | `apply-patches.sh --check`、SELinux / `check_vintf` / 分区容量校验全通过；`./scripts/build.sh` 成功产出 `PixelOS_polaris-17.0-20261205-1704.zip`（`testkey`，待个人密钥与实机刷机验证） |
 | 2026-12-05 | 组织与构建编排 | 迁移整合为 `polaris-pixelos/builder` 与 6 个组织源码仓；脚本支持自动识别 `~/polaris-pixelos/`；锁定 `QCOM_SOONG_NAMESPACE := hardware/qcom-caf/sdm845` | `polaris-pixelos/builder` (`cc4b97f`, `1c6f52a`)、[manifests/polaris-17.xml](../manifests/polaris-17.xml)、[BoardConfigCommon.mk](../trees/device/xiaomi/sdm845-common/BoardConfigCommon.mk) | Kernel CI Run `47476068786` 通过；`repo sync` 与 `breakfast polaris userdebug` 通过 |
 | 2026-12-04 | 相机与属性 | 排除 `Camera2` 与 `Aperture` 内置；保留底层相机 HAL 并在 `vendor.prop` 放行 3 个 GCam 包名以使用 AUX 副摄 | `polaris-pixelos/builder` (`281be9b`)、[parts/Android.bp](../trees/device/xiaomi/sdm845-common/parts/Android.bp)、[vendor.prop](../trees/device/xiaomi/sdm845-common/vendor.prop) | 待整包实机开机验证 |
 | 2026-12-04 | `XiaomiParts` 增强 | 新增不依赖 `lineage-sdk` 的充电限制/旁路供电（含 QS 磁贴）与高通 SDM DisplayColor（模式 + HSIC）模块，补充 `xiaomiparts_app` sepolicy | `polaris-pixelos/builder` (`748f4fe`, `c519867`)、[parts/](../trees/device/xiaomi/sdm845-common/parts/)、[sepolicy/private/xiaomiparts_app.te](../trees/device/xiaomi/sdm845-common/sepolicy/private/xiaomiparts_app.te) | 待整包编译与实机验证 |

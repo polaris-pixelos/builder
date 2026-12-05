@@ -8,6 +8,8 @@
 | :--- | :--- | :--- | :--- |
 | `system/sepolicy` | `0001-revert-remove-ion-sepolicy.patch` | `xiaomi-msm8998-devs/android_system_sepolicy@3e45d3ac33` (Nolen Johnson) | Android 17 上游移除了 `/dev/ion` 与 `ion_device` SELinux 策略；`sdm845` 仍启用 `TARGET_USES_ION := true`，实测 PixelOS `seventeen` 未合入此回退，必须保留（已针对 17 上游上下文适配）。 |
 | `system/sepolicy` | `0002-exempt-data-between-core-and-vendor-violators.patch` | `xiaomi-msm8998-devs/android_system_sepolicy@7677fc7bad` (Michael Bestas) | 允许旧高通/小米 TZ 指纹等组件豁免 `vold` `neverallow` 校验；实测 PixelOS `seventeen` 尚未包含。 |
+| `build/soong` | `0001-ui-forward-SOONG_GOGC-and-SOONG_GOMEMLIMIT-to-soong_.patch` | 本地适配 (`polaris-pixelos`) | 在 `ui/build/soong.go` 将 `SOONG_GOGC` 与 `SOONG_GOMEMLIMIT` 环境变量透传给 `soong_build`，配合 `scripts/build.sh` 控制 Soong 分析阶段内存峰值以防 32 GB 内存环境 OOM。 |
+| `hardware/lineage/compat` | `0001-libwfdservice_shim-adapt-for-Android-17-libaudiobase.patch` | 本地适配 (`polaris-pixelos`) | Android 17 将 `AudioSystem` 从 `libaudioclient` 拆出至 `libaudiobase` 且 `setDeviceConnectionState()` 新增尾部 `deviceSwitch` 参数；为预编译 WFD 库补充 `libaudiobase` 链接及 3 参数兼容封装。 |
 
 ## 为什么没有把 `system/bpf` / `Connectivity` / `system/core` 的旧补丁全搬过来？
 
