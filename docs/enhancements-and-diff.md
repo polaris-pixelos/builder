@@ -1,0 +1,70 @@
+# PixelOS `seventeen` (`polaris`) 定制增强与原生差异追踪台账
+
+> **维护约定（必读）**：为保证始终清晰掌握当前固件与**原滋原味 PixelOS `seventeen`** 之间的每一处差异、确保所有改动可回溯与可剥离，**今后每次新增、修改或删除系统补丁、设备树特调、`XiaomiParts` 模块、内核特性或属性配置时，必须在同一次提交中同步更新本文档**（先更新上方“当前差异总览”，再在下方“增量变更台账”追加一条记录）。
+
+---
+
+## 1. 与原滋原味 PixelOS `seventeen` 的边界划分
+
+### 1.1 保持“原滋原味”的组件（零代码魔改）
+以下模块直接跟踪上游 `PixelOS-AOSP` `seventeen`，**未打任何功能性修改补丁**：
+- `frameworks/base`、`packages/apps/Settings`、`vendor/custom`、`system/core`、`system/vold`、`packages/modules/Connectivity`、`system/bpf`
+- Pixel 原生体验完整保留：Pixel Launcher、ThemePicker、Pixel 游戏信息中心（Game Dashboard）、Play Integrity 原生覆写机制、`ParanoidSense` 人脸解锁（在 [custom_polaris.mk](../trees/device/xiaomi/polaris/custom_polaris.mk) 启用 `TARGET_FACE_UNLOCK_SUPPORTED := true` 并继承 `vendor/custom/config/common_full_phone.mk`）。
+- 未引入第三方侵入式 `GameSpace` 或框架层状态栏魔改（状态栏网速显示与双击息屏由 PixelOS 上游内置提供）。
+
+### 1.2 必须进行的“4.19 / SDM845 / `polaris` 兼容层”（与硬件代差有关，非功能魔改）
+- **SELinux 兼容补丁**（[patches/system/sepolicy/](../patches/system/sepolicy/)）：仅 `2` 枚最小补丁，负责 `/dev/ion` 策略回退与旧小米/高通组件 `vold` `neverallow` 豁免。
+- **eBPF 版本欺骗**（[product.prop](../trees/device/xiaomi/sdm845-common/product.prop)）：设置 `ro.bpf.kver_override=5.10.239`，配合内核侧 backport 的 5.10 BPF 特性原生通过 Android 17 `bpfloader` 检查。
+- **SDM845 CAF HAL 与 VINTF 预适配**：
+  - [manifests/polaris-17.xml](../manifests/polaris-17.xml) 指向 `polaris-pixelos/hardware_qcom_{audio,display,media}@seventeen`（继承自 `lineage-23.2-caf-sdm845`）与 `polaris-pixelos/vendor_xiaomi_{polaris,sdm845-common}@seventeen`。
+  - [BoardConfigCommon.mk](../trees/device/xiaomi/sdm845-common/BoardConfigCommon.mk) 显式锁定 `QCOM_SOONG_NAMESPACE := hardware/qcom-caf/sdm845`（防止 `lineage-24.0` 上游 `qcom_defs.mk` 将 `4.19` 下的 `sdm845` 误切到 `sm8250`）。
+  - [manifest.xml](../trees/device/xiaomi/sdm845-common/manifest.xml) 升级至 `target-level="7"` 并新增 [framework_compatibility_matrix.xml](../trees/device/xiaomi/sdm845-common/framework_compatibility_matrix.xml) 与 [sdm845.mk](../trees/device/xiaomi/sdm845-common/sdm845.mk) `emulated_storage.mk`。
+- **EROFS 只读分区压缩**（[BoardConfigCommon.mk](../trees/device/xiaomi/sdm845-common/BoardConfigCommon.mk)、[fstab.qcom](../trees/device/xiaomi/polaris/init/fstab.qcom)）：为在 `polaris` 约 `4.81 GiB`（`5,163,188,224` 字节）Super 动态分区内完整容纳 PixelOS GMS，启用 `erofs` + `lz4hc`（`pcluster=262144`），并将 `fstab.qcom` 优先挂载条目设为 `erofs`（保留 `ext4` 回退）。
+
+---
+
+## 2. 当前已集成的所有主动增强清单（超出原生 PixelOS 的部分）
+
+### 2.1 设备增强 App：`XiaomiParts`（[trees/device/xiaomi/sdm845-common/parts/](../trees/device/xiaomi/sdm845-common/parts/)）
+所有设备侧交互功能均收口于特权系统应用 `XiaomiParts`（`package="org.lineageos.settings"`，不依赖 `lineage-sdk`）：
+
+| 模块 | 目录 / 核心文件 | 实现功能 | 底层接口 / 依赖 |
+| :--- | :--- | :--- | :--- |
+| **充电控制与旁路供电** | `parts/.../charging/`（含 `BypassChargingTileService`、`ChargingControlFragment`、`ChargingControlService`） | 充电上限控制（停充/复充）、旁路供电开关及状态栏快捷磁贴 | `vendor.lineage.health-service.default` (`IChargingControl/default`) -> `/sys/class/power_supply/battery/charging_enabled` |
+| **按应用性能/温控调度** | `parts/.../thermal/`（`ThermalService`、`ThermalSettingsFragment`） | 按应用包名自动切换 `Default / Benchmark / Browser / Camera / Dialer / Gaming / Streaming` | `/sys/class/thermal/thermal_message/sconfig` |
+| **高通 SDM 屏幕色彩调节** | `parts/.../display/`（`DisplayColorFragment`、`DisplayColorUtils`） | 色彩模式切换（如 Standard/sRGB）、HSIC（色调/饱和度/明度/对比度）调节与开机恢复 | `vendor.lineage.livedisplay-service.sdm`（`IDisplayModes` / `IPictureAdjustment`，未用 KCAL） |
+| **Ambient Display / 息屏手势** | `parts/.../doze/`（`PickupSensor`、`ProximitySensor`） | 抬手亮屏、挥手感知、口袋状态联动（继承自通用设备树） | 系统传感与 Doze `com.android.systemui.doze.pulse` |
+| **米音音效增强（Dirac）** | `parts/.../dirac/`（`DiracActivity`、`DiracSound`） | 耳机场景音效开关与预设均衡（继承自通用设备树） | `DiracSound` AudioEffect |
+
+### 2.2 相机精简与 GCam AUX 策略
+- **移除默认内置相机**：在 [parts/Android.bp](../trees/device/xiaomi/sdm845-common/parts/Android.bp) 对 `XiaomiParts` 配置 `overrides: ["Camera2", "Aperture"]`，不编入 AOSP `Camera2` 与 LineageOS `Aperture`，同时移除无用的 `Aperture` overlay；底层相机 HAL 完整保留。
+- **放行 GCam 副摄（2x 长焦）**：在 [trees/device/xiaomi/sdm845-common/vendor.prop](../trees/device/xiaomi/sdm845-common/vendor.prop) 设置 `vendor.camera.aux.packagelist=org.codeaurora.snapcam,com.google.android.GoogleCamera,com.google.android.GoogleCameraEng`。
+
+### 2.3 Linux `4.19.325` 内核与性能调优（`polaris-pixelos/kernel_xiaomi_sdm845@seventeen`）
+当前内核相对原生 SDM845 Linux `4.19` 的核心增强（详见 [kernel-polaris.md](kernel-polaris.md)）：
+1. **现代 Android 运行时特性移植**：
+   - eBPF：`BPF_MAP_TYPE_SK_STORAGE`、`BPF_MAP_TYPE_RINGBUF`、`BPF_F_MMAPABLE`、`BPF_PROG_BIND_MAP`、`BPF_PROG_TYPE_CGROUP_SOCKOPT`、`BPF_CGROUP_INET_SOCK_RELEASE`、`PTR_TO_MEM` verifier、eBPF 原子指令与 ARM64 JIT。
+   - 系统调用：`process_mrelease()` (`448`)、`faccessat2()` (`439`)、`close_range()` (`436`)。
+   - 构建与文件系统：`fs/unicode` 修复、`Clang 21` / `BoringSSL` / `qcacld` 编译适配、`CONFIG_EROFS_FS_PCPU_KTHREAD=y`、`CONFIG_KALLSYMS_ALL=y`。
+2. **关键硬件修复**：
+   - `drivers/mailbox/msm_qmp.c`（`c91cc70e3`）：放行 `-ENOENT` 回退 `qmp_parse_ipc()`，修复 SLPI 传感器离线。
+   - `drivers/power/supply/qcom/qpnp-smb2.c`（`e832b1708`）：暴露可写 `POWER_SUPPLY_PROP_CHARGING_ENABLED` 并启用 `CONFIG_QPNP_QNOVO5=y`，实现不切断 VBUS 的真旁路/停充控制。
+3. **调度、网络与内存优化**：
+   - 网络：启用 `CONFIG_TCP_CONG_BBR=y`、`CONFIG_NET_SCH_FQ=y`（`CONFIG_DEFAULT_NET_SCH="fq"`）及 TCP Fast Open 客户端+服务端。
+   - I/O 与 CPU 调度：`CONFIG_DEFAULT_DEADLINE=y` 且移除 `CONFIG_IOSCHED_CFQ`；`schedutil` `up_rate_limit_us` 默认 `500us`。
+   - 内存：`CONFIG_LRU_GEN=y` / `CONFIG_LRU_GEN_ENABLED=y`（Google MGLRU）与 `CONFIG_CRYPTO_LZ4=y` / `CONFIG_CRYPTO_ZSTD=y`。
+4. **独立内核 CI 的可选 Root 支持**（[.github/workflows/build-kernel.yml](../.github/workflows/build-kernel.yml)）：
+   - 整包本地编译直接使用干净的 `kernel/xiaomi/sdm845`；独立内核 CI 支持按需注入 `bakasu` / `sukisu` / `ksu_next` / `ksu` / `none`，打包 `AnyKernel3` 卡刷包与 Fastboot `boot.img`。
+
+---
+
+## 3. 增量变更台账（Changelog）
+
+> 每次修改差异项时按时间倒序追加在表头下方：
+
+| 日期 | 层级 | 改动摘要 | 涉及仓库 / 关键文件 / 提交 | 验证状态 |
+| :--- | :--- | :--- | :--- | :--- |
+| 2026-12-05 | 组织与构建编排 | 迁移整合为 `polaris-pixelos/builder` 与 6 个组织源码仓；脚本支持自动识别 `~/polaris-pixelos/`；锁定 `QCOM_SOONG_NAMESPACE := hardware/qcom-caf/sdm845` | `polaris-pixelos/builder` (`cc4b97f`, `1c6f52a`)、[manifests/polaris-17.xml](../manifests/polaris-17.xml)、[BoardConfigCommon.mk](../trees/device/xiaomi/sdm845-common/BoardConfigCommon.mk) | Kernel CI Run `47476068786` 通过；`repo sync` 与 `breakfast polaris userdebug` 通过 |
+| 2026-12-04 | 相机与属性 | 排除 `Camera2` 与 `Aperture` 内置；保留底层相机 HAL 并在 `vendor.prop` 放行 3 个 GCam 包名以使用 AUX 副摄 | `polaris-pixelos/builder` (`281be9b`)、[parts/Android.bp](../trees/device/xiaomi/sdm845-common/parts/Android.bp)、[vendor.prop](../trees/device/xiaomi/sdm845-common/vendor.prop) | 待整包实机开机验证 |
+| 2026-12-04 | `XiaomiParts` 增强 | 新增不依赖 `lineage-sdk` 的充电限制/旁路供电（含 QS 磁贴）与高通 SDM DisplayColor（模式 + HSIC）模块，补充 `xiaomiparts_app` sepolicy | `polaris-pixelos/builder` (`748f4fe`, `c519867`)、[parts/](../trees/device/xiaomi/sdm845-common/parts/)、[sepolicy/private/xiaomiparts_app.te](../trees/device/xiaomi/sdm845-common/sepolicy/private/xiaomiparts_app.te) | 待整包编译与实机验证 |
+| 2026-12-04 | 系统补丁与设备树基底 | 适配 `system/sepolicy` ION 回退及 `vold` 豁免补丁（rebase 至 PixelOS `seventeen`）；启用 EROFS + `lz4hc`、FCM `target-level="7"`、Face Unlock 与 `ro.bpf.kver_override=5.10.239` | `polaris-pixelos/builder` (`5974086`, `9e2432f`, `236116d`)、[patches/](../patches/)、[fstab.qcom](../trees/device/xiaomi/polaris/init/fstab.qcom) | `apply-patches.sh --check` 与 `breakfast polaris userdebug` 通过 |

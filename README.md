@@ -68,6 +68,7 @@ builder/
 └── docs/
     ├── build-guide.md          # Linux 构建机（如 R7 7700X 32G）完整带机与打包指南
     ├── features-and-camera.md  # PixelOS 原生特性核对、开源相机集成与 XiaomiParts 规划
+    ├── enhancements-and-diff.md # 与原滋原味 PixelOS 的差异与主动增强追踪台账（每次改动必更）
     └── kernel-polaris.md       # Linux 4.19.325 适配详情与独立内核 CI 说明
 ```
 
@@ -79,7 +80,7 @@ builder/
 - **原滋原味保留**：Pixel Launcher、ThemePicker、Pixel 游戏信息中心（Game Dashboard）、Play Integrity 覆写支持、`ParanoidSense` 人脸解锁。
 - **状态栏与交互**：`Settings` 已内置 **网速显示（Network Traffic）** 与 **双击息屏（Double tap to sleep）** 等常用开关；如在 17 上游有遗漏项，后续再以最小 `.patch` 补充，避免大改 `frameworks/base`。
 - **相机**：不编译自带的 AOSP `Camera2` 与 LineageOS `Aperture`（通过 `XiaomiParts` `overrides: ["Camera2", "Aperture"]` 排除），并在 `vendor.prop` 的 `vendor.camera.aux.packagelist` 放行常用 GCam 包名以支持手动安装 GCam 调用副摄。详见 [docs/features-and-camera.md](docs/features-and-camera.md)。
-- **设备增强**：保留 `XiaomiParts` 作为唯一设备增强入口（后续迭代充电控制与性能/温控配置），与 Pixel 原生游戏信息中心互补不打架。
+- **设备增强**：保留 `XiaomiParts` 作为唯一设备增强入口，与 Pixel 原生游戏信息中心互补不打架；与原生 PixelOS 的全部差异与改动台账统一记录在 [docs/enhancements-and-diff.md](docs/enhancements-and-diff.md)（后续每次新增增强代码需同步更新）。
 
 ---
 
@@ -88,6 +89,7 @@ builder/
 详细步骤（含 Swap 配置、剥离其他机型残留、`vendor` blobs 提取与自签名）请先阅读：
 - [docs/build-guide.md](docs/build-guide.md)
 - [docs/features-and-camera.md](docs/features-and-camera.md)
+- [docs/enhancements-and-diff.md](docs/enhancements-and-diff.md)
 - [docs/kernel-polaris.md](docs/kernel-polaris.md)
 
 ```bash
