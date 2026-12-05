@@ -27,12 +27,13 @@ ccache -M 50G
 
 ## 2. 剥离现有 PixelOS 源码中的其他机型并准备环境
 
-克隆本仓库到构建机（建议放在 AOSP 目录外，例如 `~/builder`）：
+建议将组织全部源码与构建目录统一收敛到 `~/polaris-pixelos/` 下（例如 `~/polaris-pixelos/builder` 与 `~/polaris-pixelos/pixelos`），此时所有 `scripts/*.sh` 会自动识别 `../pixelos`、`../ccache` 与 `../keys`：
 
 ```bash
-git clone https://github.com/polaris-pixelos/builder.git ~/builder
-cd ~/builder
-export AOSP_DIR=/path/to/pixelos-seventeen
+mkdir -p ~/polaris-pixelos
+git clone https://github.com/polaris-pixelos/builder.git ~/polaris-pixelos/builder
+cd ~/polaris-pixelos/builder
+export AOSP_DIR=~/polaris-pixelos/pixelos
 ```
 
 ### 2.1 先扫描再清理旧机型残留
@@ -86,8 +87,8 @@ export AOSP_DIR=/path/to/pixelos-seventeen
 切勿用公开 `test-keys` 发自己日常使用的包。生成一次私有密钥，离线妥善备份（**绝对不要提交到任何 Git 仓库**）：
 
 ```bash
-mkdir -p ~/android-keys
-cd ~/android-keys
+mkdir -p ~/polaris-pixelos/keys
+cd ~/polaris-pixelos/keys
 for cert in releasekey platform shared media networkstack sdk_sandbox bluetooth; do
   "$AOSP_DIR/development/tools/make_key" "$cert" '/C=CN/ST=Local/L=Local/O=arisvia/OU=PixelOS/CN=arisvia/'
 done
@@ -98,8 +99,8 @@ done
 ## 5. 编译与迭代回流
 
 ```bash
-cd ~/builder
-./scripts/build.sh --aosp-dir "$AOSP_DIR" --keys-dir ~/android-keys --update-ota
+cd ~/polaris-pixelos/builder
+./scripts/build.sh --update-ota
 ```
 
 ### 在 `$AOSP_DIR/device/xiaomi/...` 修完 Android 17 Bring-up 报错后怎么回传？
@@ -117,7 +118,7 @@ git status
 
 首次将 `lineage-23.2` 的 `polaris` 设备树 + `lineage-23.2-caf-sdm845` HAL 编入 Android 17 时，主要关注以下 4 点：
 
-1. **SDM845 CAF HAL 编译修复**：`hardware/qcom-caf/sdm845/{audio,display,media}` 来自 `lineage-23.2-caf-sdm845`，Android 17 Clang/Soong 升级可能报 `Android.bp` / C++20 / `-Werror` 警告，修完建议将补丁沉淀到 `patches/hardware/qcom-caf/sdm845/.../`。
+1. **SDM845 CAF HAL 编译修复**：`hardware/qcom-caf/sdm845/{audio,display,media}` 来自 `polaris-pixelos/hardware_qcom_{audio,display,media}@seventeen`（基于 `lineage-23.2-caf-sdm845`），Android 17 Clang/Soong 升级若报 `Android.bp` / C++20 / `-Werror` 警告，可直接在该仓库 `seventeen` 分支提交修复。
 2. **HIDL / VINTF 目标级别（已预适配）**：`trees/device/xiaomi/sdm845-common/` 已完成向 Android 17 FCM level 7 的预适配——`manifest.xml` 升至 `version="2.0" target-level="7"`、移除已废弃的 `android.hardware.contexthub@1.0`、新增 `framework_compatibility_matrix.xml` 声明旧版 `drm@1.2` / `radio@1.4` / `soundtrigger@2.2` 可选兼容项，并在 `sdm845.mk` 引入 `emulated_storage.mk`。若编译期仍遇到其他 `vendor/` 闭源服务的 `checkvintf` 报错，可继续补充至 `framework_compatibility_matrix.xml`。
 3. **4.81 GB Super 分区容量**：本仓已在 `BoardConfigCommon.mk` 启用 **EROFS + `lz4hc`**，配合 PixelOS 全量 GMS；若仍超限，优先检查 `PRODUCT_PACKAGES` 中的冗余包或调试符号剥离设置。
 4. **预编译内核切换（可选）**：若需要单独验证/发布独立内核刷机包或切换预编译内核，可使用本仓库内置的 `.github/workflows/build-kernel.yml`（基于 `kernel/polaris.env`）编译 `polaris-pixelos/kernel_xiaomi_sdm845@seventeen`，然后在 `BoardConfigCommon.mk` 改走 `TARGET_PREBUILT_KERNEL`。

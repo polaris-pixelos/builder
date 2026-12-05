@@ -3,6 +3,7 @@ set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROM_BUILDER_DIR="$(cd "${SCRIPT_DIR}/.." && pwd)"
+ORG_DIR="$(cd "${ROM_BUILDER_DIR}/.." && pwd)"
 MANIFEST_SRC="${ROM_BUILDER_DIR}/manifests/polaris-17.xml"
 
 AOSP_DIR="${AOSP_DIR:-}"
@@ -13,7 +14,7 @@ JOBS=4
 
 usage() {
   cat <<'EOF'
-Usage: prepare-workspace.sh --aosp-dir <path> [options]
+Usage: prepare-workspace.sh [--aosp-dir <path>] [options]
 
 Prepare an existing PixelOS seventeen AOSP workspace for Xiaomi Mi MIX 2S (polaris):
   1. Backs up existing .repo/local_manifests/
@@ -23,11 +24,11 @@ Prepare an existing PixelOS seventeen AOSP workspace for Xiaomi Mi MIX 2S (polar
   5. Runs repo sync for polaris dependencies
 
 Options:
-  --aosp-dir <path>       Path to PixelOS seventeen source root (or set AOSP_DIR env)
+  --aosp-dir <path>       Path to PixelOS seventeen source root (default: $AOSP_DIR or ../pixelos)
   --clean-other-devices   Remove non-polaris/non-common device, vendor, and kernel dirs
   --reset-tracked         Run 'repo forall -c git reset --hard && git clean -fdx' first
   --skip-sync             Install manifest without running repo sync
-  -j, --jobs <N>          Parallel jobs for repo sync (default: nproc)
+  -j, --jobs <N>          Parallel jobs for repo sync (default: 4)
   -h, --help              Show this help
 EOF
 }
@@ -43,6 +44,10 @@ while [[ $# -gt 0 ]]; do
     *) echo "Unknown option: $1" >&2; usage; exit 1 ;;
   esac
 done
+
+if [[ -z "${AOSP_DIR}" && -d "${ORG_DIR}/pixelos/.repo" ]]; then
+  AOSP_DIR="${ORG_DIR}/pixelos"
+fi
 
 if [[ -z "${AOSP_DIR}" || ! -d "${AOSP_DIR}/.repo" ]]; then
   echo "Error: AOSP_DIR ('${AOSP_DIR}') is missing or does not contain .repo/" >&2

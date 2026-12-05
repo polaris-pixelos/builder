@@ -3,19 +3,20 @@ set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROM_BUILDER_DIR="$(cd "${SCRIPT_DIR}/.." && pwd)"
+ORG_DIR="$(cd "${ROM_BUILDER_DIR}/.." && pwd)"
 
 AOSP_DIR="${AOSP_DIR:-}"
 REVERSE=0
 
 usage() {
   cat <<'EOF'
-Usage: sync-trees.sh --aosp-dir <path> [--reverse]
+Usage: sync-trees.sh [--aosp-dir <path>] [--reverse]
 
 Synchronize polaris & sdm845-common device trees between builder/trees/ and AOSP_DIR.
 Uses rsync instead of symlinks so Soong/nsjail never rejects out-of-tree paths.
 
 Options:
-  --aosp-dir <path>   Path to PixelOS seventeen source root (or set AOSP_DIR env)
+  --aosp-dir <path>   Path to PixelOS seventeen source root (default: $AOSP_DIR or ../pixelos)
   --reverse           Sync edits from AOSP_DIR/device/xiaomi/* back to builder/trees/
   -h, --help          Show this help
 EOF
@@ -29,6 +30,10 @@ while [[ $# -gt 0 ]]; do
     *) echo "Unknown option: $1" >&2; usage; exit 1 ;;
   esac
 done
+
+if [[ -z "${AOSP_DIR}" && -d "${ORG_DIR}/pixelos" ]]; then
+  AOSP_DIR="${ORG_DIR}/pixelos"
+fi
 
 if [[ -z "${AOSP_DIR}" || ! -d "${AOSP_DIR}" ]]; then
   echo "Error: AOSP_DIR ('${AOSP_DIR}') does not exist." >&2

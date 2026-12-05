@@ -24,6 +24,24 @@
 
 ## 目录结构
 
+推荐以组织目录 `~/polaris-pixelos/` 统一收纳本仓库、完整 ROM 源码与缓存目录（所有 `scripts/*.sh` 会自动识别上级的 `../pixelos`、`../ccache` 与 `../keys`）：
+
+```text
+polaris-pixelos/
+├── builder/                    # 本仓库（polaris-pixelos/builder）
+├── pixelos/                    # PixelOS seventeen AOSP 源码根目录（可直接运行 build.sh）
+├── ccache/                     # 编译缓存目录
+├── keys/                       # 可选：个人 release 签名密钥
+├── kernel_xiaomi_sdm845        -> pixelos/kernel/xiaomi/sdm845
+├── hardware_qcom_audio         -> pixelos/hardware/qcom-caf/sdm845/audio
+├── hardware_qcom_display       -> pixelos/hardware/qcom-caf/sdm845/display
+├── hardware_qcom_media         -> pixelos/hardware/qcom-caf/sdm845/media
+├── vendor_xiaomi_polaris       -> pixelos/vendor/xiaomi/polaris
+└── vendor_xiaomi_sdm845-common -> pixelos/vendor/xiaomi/sdm845-common
+```
+
+`builder/` 仓库内部结构：
+
 ```text
 builder/
 ├── .github/workflows/
@@ -73,17 +91,18 @@ builder/
 - [docs/kernel-polaris.md](docs/kernel-polaris.md)
 
 ```bash
-export AOSP_DIR=/path/to/pixelos-seventeen
+cd ~/polaris-pixelos/builder
 
+# 默认自动识别 ../pixelos；如源码在其他路径可传入 --aosp-dir /path/to/pixelos
 # 1. 安装 polaris local_manifest 并同步依赖（可加 --clean-other-devices 清理旧机型）
-./scripts/prepare-workspace.sh --aosp-dir "$AOSP_DIR"
+./scripts/prepare-workspace.sh
 
 # 2. 同步设备树与 qcom-caf/sdm845 Android.bp 映射
-./scripts/sync-trees.sh --aosp-dir "$AOSP_DIR"
+./scripts/sync-trees.sh
 
 # 3. 检查并合入 4.19 兼容补丁
-./scripts/apply-patches.sh --aosp-dir "$AOSP_DIR" --apply
+./scripts/apply-patches.sh --apply
 
 # 4. 开始编译（需先按 build-guide.md 备好 vendor/xiaomi/{polaris,sdm845-common}）
-./scripts/build.sh --aosp-dir "$AOSP_DIR"
+./scripts/build.sh
 ```

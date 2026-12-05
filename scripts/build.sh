@@ -3,6 +3,7 @@ set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROM_BUILDER_DIR="$(cd "${SCRIPT_DIR}/.." && pwd)"
+ORG_DIR="$(cd "${ROM_BUILDER_DIR}/.." && pwd)"
 
 AOSP_DIR="${AOSP_DIR:-}"
 VARIANT="userdebug"
@@ -14,7 +15,7 @@ GITHUB_REPO="${GITHUB_REPO:-polaris-pixelos/builder}"
 
 usage() {
   cat <<'EOF'
-Usage: build.sh --aosp-dir <path> [options]
+Usage: build.sh [--aosp-dir <path>] [options]
 
 Build PixelOS seventeen for Xiaomi Mi MIX 2S (polaris):
   - Checks total RAM + Swap (recommends >= 48 GB total on 32 GB machines)
@@ -24,10 +25,10 @@ Build PixelOS seventeen for Xiaomi Mi MIX 2S (polaris):
   - Prints output zip path, size, and SHA256 (optionally updates ota/polaris.json)
 
 Options:
-  --aosp-dir <path>      Path to PixelOS seventeen source root (or set AOSP_DIR env)
+  --aosp-dir <path>      Path to PixelOS seventeen source root (default: $AOSP_DIR or ../pixelos)
   --variant <v>          Build variant: userdebug (default), user, or eng
   --installclean         Run 'm installclean' before building
-  --keys-dir <path>      Optional signing keys directory (sets PRODUCT_DEFAULT_DEV_CERTIFICATE)
+  --keys-dir <path>      Optional signing keys directory (default: ../keys if releasekey.pk8 exists)
   --update-ota           Update ota/polaris.json with output artifact metadata
   --release-tag <tag>    GitHub release tag used in OTA download URL
   --github-repo <o/r>    GitHub owner/repo for OTA URL (default: polaris-pixelos/builder)
@@ -48,6 +49,10 @@ while [[ $# -gt 0 ]]; do
     *) echo "Unknown option: $1" >&2; usage; exit 1 ;;
   esac
 done
+
+if [[ -z "${AOSP_DIR}" && -d "${ORG_DIR}/pixelos" ]]; then
+  AOSP_DIR="${ORG_DIR}/pixelos"
+fi
 
 if [[ -z "${AOSP_DIR}" || ! -f "${AOSP_DIR}/build/envsetup.sh" ]]; then
   echo "Error: AOSP_DIR ('${AOSP_DIR}') does not look like an Android source tree." >&2
@@ -84,11 +89,18 @@ done
 
 # 3. Configure ccache & JVM heap
 export USE_CCACHE=1
+if [[ -z "${CCACHE_DIR:-}" && -d "${ORG_DIR}/pixelos" ]]; then
+  export CCACHE_DIR="${ORG_DIR}/ccache"
+fi
 if command -v ccache >/dev/null 2>&1; then
   export CCACHE_EXEC="$(command -v ccache)"
-  mkdir -p "$(ccache -k cache_dir 2>/dev/null || echo "${HOME}/.cache/ccache")"
+  mkdir -p "${CCACHE_DIR:-$(ccache -k cache_dir 2>/dev/null || echo "${HOME}/.cache/ccache")}"
 fi
 export _JAVA_OPTIONS="${_JAVA_OPTIONS:--Xmx16g}"
+
+if [[ -z "${KEYS_DIR}" && -f "${ORG_DIR}/keys/releasekey.pk8" ]]; then
+  KEYS_DIR="${ORG_DIR}/keys"
+fi
 
 if [[ -n "${KEYS_DIR}" ]]; then
   if [[ ! -f "${KEYS_DIR}/releasekey.pk8" ]]; then

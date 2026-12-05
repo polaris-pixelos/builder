@@ -3,6 +3,7 @@ set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROM_BUILDER_DIR="$(cd "${SCRIPT_DIR}/.." && pwd)"
+ORG_DIR="$(cd "${ROM_BUILDER_DIR}/.." && pwd)"
 PATCHES_DIR="${ROM_BUILDER_DIR}/patches"
 
 AOSP_DIR="${AOSP_DIR:-}"
@@ -10,13 +11,13 @@ MODE="apply"
 
 usage() {
   cat <<'EOF'
-Usage: apply-patches.sh --aosp-dir <path> [--apply | --check | --revert]
+Usage: apply-patches.sh [--aosp-dir <path>] [--apply | --check | --revert]
 
 Apply, dry-run check, or revert 4.19 / Android 17 compatibility patches stored in patches/.
 Directory layout under patches/<repo_rel_path>/*.patch maps directly to AOSP_DIR/<repo_rel_path>.
 
 Options:
-  --aosp-dir <path>   Path to PixelOS seventeen source root (or set AOSP_DIR env)
+  --aosp-dir <path>   Path to PixelOS seventeen source root (default: $AOSP_DIR or ../pixelos)
   --apply             Apply patches idempotently using git am --3way (default)
   --check             Dry-run check whether patches apply cleanly or are already applied
   --revert            Reset patched repositories back to their repo manifest revision
@@ -34,6 +35,10 @@ while [[ $# -gt 0 ]]; do
     *) echo "Unknown option: $1" >&2; usage; exit 1 ;;
   esac
 done
+
+if [[ -z "${AOSP_DIR}" && -d "${ORG_DIR}/pixelos" ]]; then
+  AOSP_DIR="${ORG_DIR}/pixelos"
+fi
 
 if [[ -z "${AOSP_DIR}" || ! -d "${AOSP_DIR}" ]]; then
   echo "Error: AOSP_DIR ('${AOSP_DIR}') does not exist." >&2
