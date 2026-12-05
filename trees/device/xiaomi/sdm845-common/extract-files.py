@@ -66,9 +66,13 @@ blob_fixups: blob_fixups_user_type = {
     'system_ext/etc/permissions/qti_libpermissions.xml': blob_fixup()
         .regex_replace('name="android.hidl.manager-V1.0-java', 'name="android.hidl.manager@1.0-java'),
     'system_ext/lib/libwfdmmsrc_system.so': blob_fixup()
+        .add_needed('libaudiobase.so')
         .add_needed('libgui_shim.so'),
+    ('system_ext/lib/libwfdcommonutils.so', 'system_ext/lib64/libwfdcommonutils.so'): blob_fixup()
+        .remove_needed('libheif.so'),
     'system_ext/lib/libwfdservice.so': blob_fixup()
-        .replace_needed('android.media.audio.common.types-V2-cpp.so', 'android.media.audio.common.types-V4-cpp.so'),
+        .add_needed('libwfdservice_shim.so')
+        .replace_needed('android.media.audio.common.types-V2-cpp.so', 'android.media.audio.common.types-V5-cpp.so'),
     'system_ext/lib64/lib-imsvideocodec.so': blob_fixup()
         .add_needed('libgui_shim.so'),
     'system_ext/lib64/libwfdnative.so': blob_fixup()

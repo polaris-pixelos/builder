@@ -72,6 +72,15 @@ if [[ -r /proc/meminfo ]]; then
     echo "    Recommended fix:" >&2
     echo "      sudo fallocate -l 32G /swapfile && sudo chmod 600 /swapfile && sudo mkswap /swapfile && sudo swapon /swapfile" >&2
   fi
+  if [[ ${TOTAL_GB} -le 64 ]]; then
+    GOMEM_GB=$(( TOTAL_GB * 62 / 100 ))
+    if [[ ${GOMEM_GB} -lt 24 ]]; then
+      GOMEM_GB=24
+    fi
+    export SOONG_GOGC="${SOONG_GOGC:-25}"
+    export SOONG_GOMEMLIMIT="${SOONG_GOMEMLIMIT:-${GOMEM_GB}GiB}"
+    echo "[*] Soong GC tuned for ${TOTAL_GB} GB total memory: SOONG_GOGC=${SOONG_GOGC}, SOONG_GOMEMLIMIT=${SOONG_GOMEMLIMIT}"
+  fi
 fi
 
 # 2. Verify required device/vendor trees exist

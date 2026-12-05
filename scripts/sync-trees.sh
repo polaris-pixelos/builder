@@ -78,8 +78,10 @@ if [[ ${REVERSE} -eq 0 ]]; then
   QSSI_BP="${AOSP_DIR}/hardware/qcom-caf/common/os_pickup_qssi.bp"
   SDM845_CAF_DIR="${AOSP_DIR}/hardware/qcom-caf/sdm845"
   if [[ -f "${QSSI_BP}" && -d "${SDM845_CAF_DIR}" ]]; then
-    echo "[*] Installing ${SDM845_CAF_DIR}/Android.bp from os_pickup_qssi.bp"
-    cp "${QSSI_BP}" "${SDM845_CAF_DIR}/Android.bp"
+    if [[ ! -f "${SDM845_CAF_DIR}/Android.bp" ]] || ! cmp -s "${QSSI_BP}" "${SDM845_CAF_DIR}/Android.bp"; then
+      echo "[*] Installing ${SDM845_CAF_DIR}/Android.bp from os_pickup_qssi.bp"
+      cp "${QSSI_BP}" "${SDM845_CAF_DIR}/Android.bp"
+    fi
   else
     echo "[!] Warning: ${QSSI_BP} or ${SDM845_CAF_DIR} not found yet (run prepare-workspace.sh sync first)."
   fi

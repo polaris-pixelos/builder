@@ -50,4 +50,8 @@
     <string name="display_pa_contrast_title">对比度</string>
     <string name="display_pa_reset_title">重置画面调节</string>
     <string name="display_pa_reset_summary">恢复硬件默认 HSIC 参数</string>
+
+    <!-- Doze help dialog -->
+    <string name="doze_settings_help_title">帮助</string>
+    <string name="doze_settings_help_text">这些功能利用传感器事件在息屏状态下显示通知。仅当收到通知时才会启用对应传感器，从而降低功耗；拿起手机、挥手或从口袋取出时可短暂唤醒屏幕预览通知。</string>
 </resources>

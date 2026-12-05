@@ -1,0 +1,30 @@
+From 500e497bef802c12c8432320962ec73412a2ad63 Mon Sep 17 00:00:00 2001
+From: arisvia <160387885+arisvia@users.noreply.github.com>
+Date: Sat, 5 Dec 2026 14:11:51 +0800
+Subject: [PATCH] ui: forward SOONG_GOGC and SOONG_GOMEMLIMIT to soong_build
+
+Change-Id: I8d4dec8d98b2dbc33520166d4bf2cfc29bf855ce
+---
+ ui/build/soong.go | 6 ++++++
+ 1 file changed, 6 insertions(+)
+
+diff --git a/ui/build/soong.go b/ui/build/soong.go
+index 4521b4a..8964c7f 100644
+--- a/ui/build/soong.go
++++ b/ui/build/soong.go
+@@ -215,6 +215,12 @@ func (pb PrimaryBuilderFactory) primaryBuilderInvocation(config Config) bootstra
+ 
+ 	commonArgs = append(commonArgs, "-l", filepath.Join(pb.config.FileListDir(), "Android.bp.list"))
+ 	invocationEnv := make(map[string]string)
++	if gogc := os.Getenv("SOONG_GOGC"); gogc != "" {
++		invocationEnv["GOGC"] = gogc
++	}
++	if gomemlimit := os.Getenv("SOONG_GOMEMLIMIT"); gomemlimit != "" {
++		invocationEnv["GOMEMLIMIT"] = gomemlimit
++	}
+ 	if pb.debugPort != "" {
+ 		//debug mode
+ 		commonArgs = append(commonArgs, "--delve_listen", pb.debugPort,
+-- 
+2.53.0
+

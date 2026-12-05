@@ -14,7 +14,12 @@ $(call inherit-product, frameworks/native/build/phone-xhdpi-6144-dalvik-heap.mk)
 # Add common definitions for Qualcomm
 $(call inherit-product, hardware/qcom-caf/common/common.mk)
 
-PRODUCT_OTA_ENFORCE_VINTF_KERNEL_REQUIREMENTS := true
+# Non-GKI 4.19.325 (launched with Android 8.0 / API 26): Android 17 removed FCM 5/6
+# and checks FCM 7 for KFENCE, HAVE_MOVE_PMD/PUD, and CFI_CLANG unsupported on 4.19.
+# Explicit PRODUCT_ENABLE_UFFD_GC := false avoids <unknown-kernel> defaulting UFFD GC on
+# without MREMAP_DONTUNMAP.
+PRODUCT_OTA_ENFORCE_VINTF_KERNEL_REQUIREMENTS := false
+PRODUCT_ENABLE_UFFD_GC := false
 
 # Overlays
 DEVICE_PACKAGE_OVERLAYS += \
@@ -117,10 +122,6 @@ PRODUCT_PACKAGES += \
     init.qcom.usb.sh \
     ueventd.qcom.rc
 
-# Configstore
-PRODUCT_PACKAGES += \
-    disable_configstore
-
 # DebugFS
 PRODUCT_SET_DEBUGFS_RESTRICTIONS := true
 
@@ -182,8 +183,8 @@ PRODUCT_PACKAGES += \
 $(call soong_config_set,lineage_health,charging_control_charging_path,/sys/class/power_supply/battery/charging_enabled)
 $(call soong_config_set,lineage_health,charging_control_charging_enabled,1)
 $(call soong_config_set,lineage_health,charging_control_charging_disabled,0)
-$(call soong_config_set,lineage_health,charging_control_supports_toggle,true)
-$(call soong_config_set,lineage_health,charging_control_supports_bypass,true)
+$(call soong_config_set_bool,lineage_health,charging_control_supports_toggle,true)
+$(call soong_config_set_bool,lineage_health,charging_control_supports_bypass,true)
 
 # LiveDisplay
 PRODUCT_PACKAGES += \
@@ -234,6 +235,9 @@ PRODUCT_COPY_FILES += \
 # QTI fwk-detect
 PRODUCT_PACKAGES += \
     libqti_vndfwk_detect.vendor:32
+
+# libion: enable real ION implementation for kernel 4.19 + prebuilt QCOM blobs
+$(call soong_config_set_bool,libion,legacy_impl,true)
 
 # Recovery
 PRODUCT_PACKAGES += \

@@ -1,1 +1,48 @@
-get_prop(mm-pp-daemon, vendor_dpps_prop)
+type vendor_mm-pp-daemon, domain;
+type vendor_mm-pp-daemon_exec, exec_type, vendor_file_type, file_type;
+
+init_daemon_domain(vendor_mm-pp-daemon)
+
+# Framebuffer ioctls
+allow vendor_mm-pp-daemon graphics_device:chr_file rw_file_perms;
+allow vendor_mm-pp-daemon graphics_device:dir r_dir_perms;
+
+# Persist display configs
+allow vendor_mm-pp-daemon vendor_persist_display_file:dir rw_dir_perms;
+allow vendor_mm-pp-daemon vendor_persist_display_file:file create_file_perms;
+allow vendor_mm-pp-daemon mnt_vendor_file:dir search;
+
+# Display vendor data config files
+allow vendor_mm-pp-daemon vendor_display_vendor_data_file:dir create_dir_perms;
+allow vendor_mm-pp-daemon vendor_display_vendor_data_file:file create_file_perms;
+
+# Sensor device access
+allow vendor_mm-pp-daemon sensors_device:chr_file r_file_perms;
+
+# Display properties
+get_prop(vendor_mm-pp-daemon, vendor_display_prop)
+get_prop(vendor_mm-pp-daemon, vendor_dpps_prop)
+
+# IPC communication
+allow vendor_mm-pp-daemon vendor_qdisplay_service:service_manager find;
+vndbinder_use(vendor_mm-pp-daemon)
+hal_client_domain(vendor_mm-pp-daemon, hal_graphics_composer)
+allow vendor_mm-pp-daemon fwk_sensor_hwservice:hwservice_manager find;
+binder_call(vendor_mm-pp-daemon, system_server)
+
+userdebug_or_eng(`
+  allow vendor_mm-pp-daemon vendor_shell_exec:file rx_file_perms;
+  diag_use(vendor_mm-pp-daemon)
+')
+
+# Backlight / display sysfs
+r_dir_file(vendor_mm-pp-daemon, sysfs_leds)
+allow vendor_mm-pp-daemon sysfs_leds:file rw_file_perms;
+allow vendor_mm-pp-daemon vendor_sysfs_graphics:dir r_dir_perms;
+allow vendor_mm-pp-daemon vendor_sysfs_graphics:file rw_file_perms;
+allow vendor_mm-pp-daemon vendor_sysfs_data:file r_file_perms;
+
+# PPS socket
+unix_socket_connect(vendor_mm-pp-daemon, vendor_pps, init)
+allow vendor_mm-pp-daemon init:unix_stream_socket { listen accept };
+allow hal_graphics_composer_default vendor_mm-pp-daemon:unix_stream_socket connectto;
