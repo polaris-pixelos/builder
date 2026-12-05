@@ -1,15 +1,38 @@
-# rom-builder
+# builder (`polaris-pixelos`)
 
-个人自维护 Android 17（**PixelOS `seventeen`**）刷机包编排仓库，当前主目标机型为 **小米 MIX 2S (`polaris`)**，内核对接 [`arisvia/kernel-builder`](https://github.com/arisvia/kernel-builder)（`sdm845` 分支，Linux `4.19.325`）。
+**小米 MIX 2S (`polaris`)** 的统一自维护构建编排仓库，面向 Android 17（**PixelOS `seventeen`**），同时承载：
+- **完整 ROM（`PixelOS seventeen`）本地构建编排**（`local_manifest`、设备树、最小化补丁、构建脚本与 OTA 元数据）
+- **独立 Linux `4.19.325` 内核 GitHub Actions CI 构建**（[`kernel/polaris.env`](kernel/polaris.env) + [`.github/workflows/build-kernel.yml`](.github/workflows/build-kernel.yml)）
+
+---
+
+## 组织内仓库规划（`polaris-pixelos`）
+
+| 仓库 | 性质 | 分支 | 来源与说明 |
+| :--- | :--- | :--- | :--- |
+| `polaris-pixelos/builder` | 本仓库 | `main` | 设备树（`device/xiaomi/{polaris,sdm845-common}`）、manifest、patches、scripts 与内核 CI |
+| `polaris-pixelos/kernel_xiaomi_sdm845` | 内核源码 | `seventeen` | Linux `4.19.325`（保留完整自维护提交历史，含 eBPF / SLPI / SMB2 充电 / MGLRU / EROFS 适配） |
+| `polaris-pixelos/hardware_qcom_audio` | SDM845 Audio HAL | `seventeen` | 基于 `LineageOS/android_hardware_qcom_audio@lineage-23.2-caf-sdm845` |
+| `polaris-pixelos/hardware_qcom_display` | SDM845 Display HAL | `seventeen` | 基于 `LineageOS/android_hardware_qcom_display@lineage-23.2-caf-sdm845` |
+| `polaris-pixelos/hardware_qcom_media` | SDM845 Media HAL | `seventeen` | 基于 `LineageOS/android_hardware_qcom_media@lineage-23.2-caf-sdm845` |
+| `polaris-pixelos/vendor_xiaomi_polaris` | 机型 Blobs | `seventeen` | 基于 `TheMuppets/proprietary_vendor_xiaomi_polaris@lineage-22.2` |
+| `polaris-pixelos/vendor_xiaomi_sdm845-common` | 公共 Blobs | `seventeen` | 基于 `TheMuppets/proprietary_vendor_xiaomi_sdm845-common@lineage-22.2` |
+
+> PixelOS 17 基底与 `LineageOS/android_hardware_xiaomi` (`lineage-24.0`) 仍直接跟踪上游同步。
 
 ---
 
 ## 目录结构
 
 ```text
-rom-builder/
+builder/
+├── .github/workflows/
+│   └── build-kernel.yml        # polaris 独立内核 CI 工作流（AnyKernel3 + Fastboot boot.img）
+├── kernel/
+│   ├── polaris.env             # polaris 内核源码、Clang 工具链、defconfig 与 base boot 配置
+│   └── tools/                  # magiskboot（x86_64 与 arm64）
 ├── manifests/
-│   └── polaris-17.xml          # PixelOS seventeen 补充 local_manifest（hardware/xiaomi、sdm845 HAL、4.19 内核）
+│   └── polaris-17.xml          # PixelOS seventeen 补充 local_manifest（polaris-pixelos + hardware/xiaomi）
 ├── trees/
 │   └── device/xiaomi/
 │       ├── polaris/            # 机型设备树（custom_polaris、EROFS fstab、4.19 defconfig）
@@ -26,7 +49,8 @@ rom-builder/
 │   └── polaris.json            # 个人 OTA / Release 元数据模板
 └── docs/
     ├── build-guide.md          # Linux 构建机（如 R7 7700X 32G）完整带机与打包指南
-    └── features-and-camera.md  # PixelOS 原生特性核对、开源相机集成与 XiaomiParts 规划
+    ├── features-and-camera.md  # PixelOS 原生特性核对、开源相机集成与 XiaomiParts 规划
+    └── kernel-polaris.md       # Linux 4.19.325 适配详情与独立内核 CI 说明
 ```
 
 ---
@@ -46,6 +70,7 @@ rom-builder/
 详细步骤（含 Swap 配置、剥离其他机型残留、`vendor` blobs 提取与自签名）请先阅读：
 - [docs/build-guide.md](docs/build-guide.md)
 - [docs/features-and-camera.md](docs/features-and-camera.md)
+- [docs/kernel-polaris.md](docs/kernel-polaris.md)
 
 ```bash
 export AOSP_DIR=/path/to/pixelos-seventeen

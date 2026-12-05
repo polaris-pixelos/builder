@@ -10,7 +10,7 @@ INSTALLCLEAN=0
 KEYS_DIR="${KEYS_DIR:-}"
 UPDATE_OTA=0
 RELEASE_TAG="${RELEASE_TAG:-}"
-GITHUB_REPO="${GITHUB_REPO:-arisvia/rom-builder}"
+GITHUB_REPO="${GITHUB_REPO:-polaris-pixelos/builder}"
 
 usage() {
   cat <<'EOF'
@@ -30,7 +30,7 @@ Options:
   --keys-dir <path>      Optional signing keys directory (sets PRODUCT_DEFAULT_DEV_CERTIFICATE)
   --update-ota           Update ota/polaris.json with output artifact metadata
   --release-tag <tag>    GitHub release tag used in OTA download URL
-  --github-repo <o/r>    GitHub owner/repo for OTA URL (default: arisvia/rom-builder)
+  --github-repo <o/r>    GitHub owner/repo for OTA URL (default: polaris-pixelos/builder)
   -h, --help             Show this help
 EOF
 }
@@ -86,6 +86,7 @@ done
 export USE_CCACHE=1
 if command -v ccache >/dev/null 2>&1; then
   export CCACHE_EXEC="$(command -v ccache)"
+  mkdir -p "$(ccache -k cache_dir 2>/dev/null || echo "${HOME}/.cache/ccache")"
 fi
 export _JAVA_OPTIONS="${_JAVA_OPTIONS:--Xmx16g}"
 

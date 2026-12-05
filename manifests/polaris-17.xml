@@ -1,51 +1,45 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <manifest>
-  <!-- Remotes for device/HAL/kernel dependencies -->
-  <remote name="arisvia" fetch="https://github.com/arisvia/" />
+  <!-- Remotes for polaris-pixelos self-maintained sources & LineageOS hardware/xiaomi -->
+  <remote name="polaris-org" fetch="https://github.com/polaris-pixelos/" />
   <remote name="lineageos-gh" fetch="https://github.com/LineageOS/" />
 
-  <!-- Xiaomi hardware & VINTF interfaces (available on lineage-24.0) -->
+  <!-- Xiaomi hardware & VINTF interfaces (actively maintained on lineage-24.0) -->
   <project path="hardware/xiaomi"
            name="android_hardware_xiaomi"
            remote="lineageos-gh"
            revision="lineage-24.0" />
 
-  <!-- SDM845 CAF HALs (removed in lineage-24.0; carried from lineage-23.2 for Android 17 bring-up) -->
+  <!-- SDM845 CAF HALs (discontinued in lineage-24.0; maintained in polaris-pixelos) -->
   <project path="hardware/qcom-caf/sdm845/audio"
-           name="android_hardware_qcom_audio"
-           remote="lineageos-gh"
-           revision="lineage-23.2-caf-sdm845" />
+           name="hardware_qcom_audio"
+           remote="polaris-org"
+           revision="seventeen" />
   <project path="hardware/qcom-caf/sdm845/display"
-           name="android_hardware_qcom_display"
-           remote="lineageos-gh"
-           revision="lineage-23.2-caf-sdm845" />
+           name="hardware_qcom_display"
+           remote="polaris-org"
+           revision="seventeen" />
   <project path="hardware/qcom-caf/sdm845/media"
-           name="android_hardware_qcom_media"
-           remote="lineageos-gh"
-           revision="lineage-23.2-caf-sdm845" />
+           name="hardware_qcom_media"
+           remote="polaris-org"
+           revision="seventeen" />
 
-  <!-- Linux 4.19.325 polaris kernel source (maintained in arisvia/kernel-builder@sdm845) -->
+  <!-- Linux 4.19.325 polaris kernel source -->
   <project path="kernel/xiaomi/sdm845"
-           name="kernel-builder"
-           remote="arisvia"
-           revision="sdm845"
+           name="kernel_xiaomi_sdm845"
+           remote="polaris-org"
+           revision="seventeen"
            clone-depth="1" />
 
-  <!--
-    Proprietary vendor blobs (extract on your Linux build box via extract-files.py
-    and host in a separate GitLab/private repo to avoid GitHub 100MB limits):
-
-    <remote name="gitlab-arisvia" fetch="https://gitlab.com/arisvia/" />
-    <project path="vendor/xiaomi/polaris"
-             name="proprietary_vendor_xiaomi_polaris"
-             remote="gitlab-arisvia"
-             revision="seventeen" />
-    <project path="vendor/xiaomi/sdm845-common"
-             name="proprietary_vendor_xiaomi_sdm845-common"
-             remote="gitlab-arisvia"
-             revision="seventeen" />
-
-    Note: device/xiaomi/polaris and device/xiaomi/sdm845-common are synced directly
-    from rom-builder/trees/ via scripts/sync-trees.sh.
-  -->
+  <!-- Proprietary vendor blobs (mirrored from TheMuppets@lineage-22.2) -->
+  <project path="vendor/xiaomi/polaris"
+           name="vendor_xiaomi_polaris"
+           remote="polaris-org"
+           revision="seventeen"
+           clone-depth="1" />
+  <project path="vendor/xiaomi/sdm845-common"
+           name="vendor_xiaomi_sdm845-common"
+           remote="polaris-org"
+           revision="seventeen"
+           clone-depth="1" />
 </manifest>

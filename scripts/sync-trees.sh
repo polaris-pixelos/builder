@@ -11,12 +11,12 @@ usage() {
   cat <<'EOF'
 Usage: sync-trees.sh --aosp-dir <path> [--reverse]
 
-Synchronize polaris & sdm845-common device trees between rom-builder/trees/ and AOSP_DIR.
+Synchronize polaris & sdm845-common device trees between builder/trees/ and AOSP_DIR.
 Uses rsync instead of symlinks so Soong/nsjail never rejects out-of-tree paths.
 
 Options:
   --aosp-dir <path>   Path to PixelOS seventeen source root (or set AOSP_DIR env)
-  --reverse           Sync edits from AOSP_DIR/device/xiaomi/* back to rom-builder/trees/
+  --reverse           Sync edits from AOSP_DIR/device/xiaomi/* back to builder/trees/
   -h, --help          Show this help
 EOF
 }
@@ -58,7 +58,7 @@ for tree in "${TREES[@]}"; do
     rsync -a --delete --exclude='.git' "${DST}/" "${SRC}/"
   else
     if [[ ! -d "${SRC}" ]]; then
-      echo "Error: Tree missing in rom-builder: ${SRC}" >&2
+      echo "Error: Tree missing in builder: ${SRC}" >&2
       exit 1
     fi
     mkdir -p "${DST}"

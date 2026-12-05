@@ -15,7 +15,7 @@ TARGET_OTA_ASSERT_DEVICE := polaris
 # Display
 TARGET_SCREEN_DENSITY := 440
 
-# Kernel (matches arisvia/kernel-builder@sdm845)
+# Kernel (matches polaris-pixelos/kernel_xiaomi_sdm845@seventeen)
 TARGET_KERNEL_CONFIG := vendor/xiaomi/polaris_defconfig
 
 # HIDL

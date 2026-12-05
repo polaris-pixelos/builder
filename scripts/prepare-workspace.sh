@@ -9,7 +9,7 @@ AOSP_DIR="${AOSP_DIR:-}"
 CLEAN_OTHER_DEVICES=0
 RESET_TRACKED=0
 SKIP_SYNC=0
-JOBS="$(nproc 2>/dev/null || echo 8)"
+JOBS=4
 
 usage() {
   cat <<'EOF'

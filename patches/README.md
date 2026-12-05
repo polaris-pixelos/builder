@@ -6,16 +6,16 @@
 
 | 目标仓库 | 补丁文件 | 上游来源 / Commit | 原因 |
 | :--- | :--- | :--- | :--- |
-| `system/sepolicy` | `0001-revert-remove-ion-sepolicy.patch` | `xiaomi-msm8998-devs/android_system_sepolicy@3e45d3ac33` (Nolen Johnson) | Android 17 上游移除了 `/dev/ion` 与 `ion_device` SELinux 策略；`sdm845` 仍启用 `TARGET_USES_ION := true`，实测 PixelOS `seventeen` 未合入此回退，必须保留。 |
+| `system/sepolicy` | `0001-revert-remove-ion-sepolicy.patch` | `xiaomi-msm8998-devs/android_system_sepolicy@3e45d3ac33` (Nolen Johnson) | Android 17 上游移除了 `/dev/ion` 与 `ion_device` SELinux 策略；`sdm845` 仍启用 `TARGET_USES_ION := true`，实测 PixelOS `seventeen` 未合入此回退，必须保留（已针对 17 上游上下文适配）。 |
 | `system/sepolicy` | `0002-exempt-data-between-core-and-vendor-violators.patch` | `xiaomi-msm8998-devs/android_system_sepolicy@7677fc7bad` (Michael Bestas) | 允许旧高通/小米 TZ 指纹等组件豁免 `vold` `neverallow` 校验；实测 PixelOS `seventeen` 尚未包含。 |
 
 ## 为什么没有把 `system/bpf` / `Connectivity` / `system/core` 的旧补丁全搬过来？
 
-经实测核对 `PixelOS-AOSP` `seventeen` 与 `arisvia/kernel-builder@sdm845` (`4.19.325`) 源码后确认：
+经实测核对 `PixelOS-AOSP` `seventeen` 与 `polaris-pixelos/kernel_xiaomi_sdm845@seventeen` (`4.19.325`) 源码后确认：
 
 1. **eBPF 版本门禁已原生支持属性覆写**：
    - PixelOS `seventeen` 的 `system/bpf/loader/bpfloader.rs` 与 `packages/modules/Connectivity/bpf/headers/include/bpf/KernelUtils.h` 均已内置 `ro.bpf.kver_override` 支持；
-   - `arisvia/kernel-builder@sdm845`（`4.19.325`）已完整回移植 `BPF_MAP_TYPE_SK_STORAGE`、`BPF_MAP_TYPE_RINGBUF`、`BPF_MAP_TYPE_DEVMAP_HASH`、`BPF_F_MMAPABLE` 及 `PTR_TO_MEM` verifier 支持；
+   - `polaris-pixelos/kernel_xiaomi_sdm845@seventeen`（`4.19.325`）已完整回移植 `BPF_MAP_TYPE_SK_STORAGE`、`BPF_MAP_TYPE_RINGBUF`、`BPF_MAP_TYPE_DEVMAP_HASH`、`BPF_F_MMAPABLE` 及 `PTR_TO_MEM` verifier 支持；
    - 因此已在 `trees/device/xiaomi/sdm845-common/product.prop` 设置 `ro.bpf.kver_override=5.10.239`，无需再对 `system/bpf` 或 `Connectivity` 打裁剪 ringbuf 的 hack 补丁。
    - *注*：若未来 PixelOS 升级到 Android 17 QPR4 触发 `NetBpfLoad.cpp` 中的 `isAtLeast26Q4`（要求 5.15），可将 `ro.bpf.kver_override` 调至 `5.15.170` 或为 `NetBpfLoad.cpp` 补充放宽补丁。
 2. **File-based Encryption (fscrypt)**：

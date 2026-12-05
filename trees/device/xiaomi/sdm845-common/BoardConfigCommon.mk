@@ -37,9 +37,9 @@ BOARD_MKBOOTIMG_ARGS += --header_version $(BOARD_BOOT_HEADER_VERSION)
 TARGET_KERNEL_ARCH := arm64
 TARGET_KERNEL_CONFIG := vendor/xiaomi/polaris_defconfig
 TARGET_KERNEL_SOURCE := kernel/xiaomi/sdm845
-# Optional prebuilt kernel mode (consume Image.gz-dtb built by arisvia/kernel-builder):
+# Optional prebuilt kernel mode (consume Image.gz-dtb built by polaris-pixelos/builder):
 # TARGET_PREBUILT_KERNEL := device/xiaomi/polaris/prebuilt/Image.gz-dtb
-# BOARD_PREBUILT_DTBIMAGE_DIR := ... (or append DTB into Image.gz-dtb as kernel-builder does)
+# BOARD_PREBUILT_DTBIMAGE_DIR := ... (or append DTB into Image.gz-dtb as .github/workflows/build-kernel.yml does)
 
 # Platform
 TARGET_BOARD_PLATFORM := sdm845
@@ -120,6 +120,8 @@ TARGET_VENDOR_PROP += $(COMMON_PATH)/vendor.prop
 # QCOM
 BOARD_USES_QCOM_HARDWARE := true
 TARGET_FWK_SUPPORTS_FULL_VALUEADDS := true
+# Keep Soong HAL namespace on sdm845; lineage-24.0 qcom_defs.mk otherwise upgrades 4.19 sdm845 to sm8250
+QCOM_SOONG_NAMESPACE := hardware/qcom-caf/sdm845
 
 # Recovery
 TARGET_RECOVERY_PIXEL_FORMAT := BGRA_8888
