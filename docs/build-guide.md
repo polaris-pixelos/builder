@@ -114,11 +114,11 @@ git status
 
 ---
 
-## 6. Android 17 (`lineage-24.0`) Bring-up 已知重点排错项
+## 6. Android 17 + `4.19` 维护要点
 
-首次将 `lineage-23.2` 的 `polaris` 设备树 + `lineage-23.2-caf-sdm845` HAL 编入 Android 17 时，主要关注以下 4 点：
+关于 Android 17 Bring-up 与 Linux `4.19.325` 的全部已落地适配（CAF SDM845 Soong 命名空间锁定、FBE `v2` + `/metadata` 空指针防护、eBPF 适配、Display/KGSL/OSM CPUFreq 与 `4.81 GiB` Super EROFS 配置）均已集成并实机打通，完整清单见 [enhancements-and-diff.md](enhancements-and-diff.md)，后续减负精简见 [optimization-and-debloat-plan.md](optimization-and-debloat-plan.md)：
 
-1. **SDM845 CAF HAL 编译修复**：`hardware/qcom-caf/sdm845/{audio,display,media}` 来自 `polaris-pixelos/hardware_qcom_{audio,display,media}@seventeen`（基于 `lineage-23.2-caf-sdm845`），Android 17 Clang/Soong 升级若报 `Android.bp` / C++20 / `-Werror` 警告，可直接在该仓库 `seventeen` 分支提交修复。
-2. **HIDL / VINTF 目标级别（已预适配）**：`trees/device/xiaomi/sdm845-common/` 已完成向 Android 17 FCM level 7 的预适配——`manifest.xml` 升至 `version="2.0" target-level="7"`、移除已废弃的 `android.hardware.contexthub@1.0`、新增 `framework_compatibility_matrix.xml` 声明旧版 `drm@1.2` / `radio@1.4` / `soundtrigger@2.2` 可选兼容项，并在 `sdm845.mk` 引入 `emulated_storage.mk`。若编译期仍遇到其他 `vendor/` 闭源服务的 `checkvintf` 报错，可继续补充至 `framework_compatibility_matrix.xml`。
-3. **4.81 GB Super 分区容量**：本仓已在 `BoardConfigCommon.mk` 启用 **EROFS + `lz4hc`**，配合 PixelOS 全量 GMS；若仍超限，优先检查 `PRODUCT_PACKAGES` 中的冗余包或调试符号剥离设置。
-4. **预编译内核切换（可选）**：若需要单独验证/发布独立内核刷机包或切换预编译内核，可使用本仓库内置的 `.github/workflows/build-kernel.yml`（基于 `kernel/polaris.env`）编译 `polaris-pixelos/kernel_xiaomi_sdm845@seventeen`，然后在 `BoardConfigCommon.mk` 改走 `TARGET_PREBUILT_KERNEL`。
+1. **SDM845 CAF HAL 源码仓库**：`hardware/qcom-caf/sdm845/{audio,display,media}` 跟踪 `polaris-pixelos/hardware_qcom_{audio,display,media}@seventeen`（并通过 `BoardConfigCommon.mk` 固定 `QCOM_SOONG_NAMESPACE := hardware/qcom-caf/sdm845`）。
+2. **HIDL / VINTF**：`trees/device/xiaomi/sdm845-common/` 已配置 `target-level="7"` 与 `framework_compatibility_matrix.xml`，同时因非 GKI `4.19` 内核关闭了 `PRODUCT_OTA_ENFORCE_VINTF_KERNEL_REQUIREMENTS` 与 `PRODUCT_ENABLE_UFFD_GC`。
+3. **4.81 GiB Super 分区容量**：`BoardConfigCommon.mk` 已启用 **EROFS + `lz4hc`** 以容纳 PixelOS 全量 GMS；日常如需进一步释放存储/内存，参照 [optimization-and-debloat-plan.md](optimization-and-debloat-plan.md) 精简包列表。
+4. **独立内核 CI（可选）**：[`.github/workflows/build-kernel.yml`](../.github/workflows/build-kernel.yml)（基于 [`kernel/polaris.env`](../kernel/polaris.env)）可单独构建 AnyKernel3 / Fastboot `boot.img`；整包本地构建直接内联编译 `kernel/xiaomi/sdm845`。

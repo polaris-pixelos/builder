@@ -56,8 +56,15 @@ builder/
 │       ├── polaris/            # 机型设备树（custom_polaris、EROFS fstab、4.19 defconfig）
 │       └── sdm845-common/      # 公共设备树（EROFS 动态分区、XiaomiParts、product.prop）
 ├── patches/
-│   ├── README.md               # Android 17 + 4.19 补丁说明
-│   └── system/sepolicy/        # ION sepolicy 回退与 vold neverallow 豁免
+│   ├── README.md               # Android 17 + 4.19 补丁说明（共 10 枚最小兼容补丁）
+│   ├── build/soong/            # 透传 SOONG_GOGC / SOONG_GOMEMLIMIT 控制分析内存
+│   ├── external/libbpf/        # 分离探测 PROG BTF info 修复 -E2BIG
+│   ├── frameworks/base/        # 开机动画 1080x2160 适配 & 手机端原生 NavigationBar
+│   ├── hardware/lineage/compat/# libwfdservice_shim Android 17 兼容封装
+│   ├── packages/modules/Connectivity/ # 适配 4.19 Ringbuf 的 NetBpfLoad/netd
+│   ├── system/media/audio_route/ # legacy_ctl_values ABI 开关
+│   ├── system/sepolicy/        # ION sepolicy 回退与 vold neverallow 豁免
+│   └── system/vold/            # 无 /metadata 分区设备防 SIGSEGV 判空
 ├── scripts/
 │   ├── prepare-workspace.sh    # 清理旧机型残留、安装 local_manifest 并增量同步
 │   ├── sync-trees.sh           # rsync 正/反向同步设备树（避免 out-of-tree 软链接问题）
@@ -66,21 +73,20 @@ builder/
 ├── ota/
 │   └── polaris.json            # 个人 OTA / Release 元数据模板
 └── docs/
-    ├── build-guide.md          # Linux 构建机（如 R7 7700X 32G）完整带机与打包指南
-    ├── features-and-camera.md  # PixelOS 原生特性核对、开源相机集成与 XiaomiParts 规划
+    ├── build-guide.md          # Linux 构建机（如 R7 7700X 32G）带机与打包指南
+    ├── features-and-camera.md  # 相机策略与 XiaomiParts 增强说明
     ├── enhancements-and-diff.md # 与原滋原味 PixelOS 的差异与主动增强追踪台账（每次改动必更）
+    ├── optimization-and-debloat-plan.md # 后续 6GB/小存储减负精简与现代化优化规划
     └── kernel-polaris.md       # Linux 4.19.325 适配详情与独立内核 CI 说明
 ```
 
 ---
 
-## PixelOS `seventeen` 核心特性状态
+## PixelOS `seventeen` 核心特性与文档索引
 
-经核对 `PixelOS-AOSP` `seventeen` 源码：
-- **原滋原味保留**：Pixel Launcher、ThemePicker、Pixel 游戏信息中心（Game Dashboard）、Play Integrity 覆写支持、`ParanoidSense` 人脸解锁。
-- **状态栏与交互**：`Settings` 已内置 **网速显示（Network Traffic）** 与 **双击息屏（Double tap to sleep）** 等常用开关；如在 17 上游有遗漏项，后续再以最小 `.patch` 补充，避免大改 `frameworks/base`。
-- **相机**：不编译自带的 AOSP `Camera2` 与 LineageOS `Aperture`（通过 `XiaomiParts` `overrides: ["Camera2", "Aperture"]` 排除），并在 `vendor.prop` 的 `vendor.camera.aux.packagelist` 放行常用 GCam 包名以支持手动安装 GCam 调用副摄。详见 [docs/features-and-camera.md](docs/features-and-camera.md)。
-- **设备增强**：保留 `XiaomiParts` 作为唯一设备增强入口，与 Pixel 原生游戏信息中心互补不打架；与原生 PixelOS 的全部差异与改动台账统一记录在 [docs/enhancements-and-diff.md](docs/enhancements-and-diff.md)（后续每次新增增强代码需同步更新）。
+- **原滋原味保留**：Pixel Launcher、ThemePicker、Pixel 游戏信息中心（Game Dashboard）、Play Integrity 覆写支持、`ParanoidSense` 人脸解锁，以及上游内置状态栏网速与双击息屏；`frameworks/base` 仅含 2 枚面向 `1080x2160` 屏幕动画与手机端 3 键导航栏的显示兼容补丁。
+- **相机**：不编译自带的 AOSP `Camera2` 与 LineageOS `Aperture`（通过 `XiaomiParts` `overrides: ["Camera2", "Aperture"]` 排除），并在 `vendor.prop` 的 `vendor.camera.aux.packagelist` 放行常用 GCam 包名以支持 GCam 调用 2x 副摄。详见 [docs/features-and-camera.md](docs/features-and-camera.md)。
+- **设备增强与差异台账**：保留 `XiaomiParts` 作为唯一设备增强入口；与原生 PixelOS 的全部差异及每轮改动记录统一登记于 [docs/enhancements-and-diff.md](docs/enhancements-and-diff.md)，后续减负与优化方案见 [docs/optimization-and-debloat-plan.md](docs/optimization-and-debloat-plan.md)。
 
 ---
 
@@ -90,6 +96,7 @@ builder/
 - [docs/build-guide.md](docs/build-guide.md)
 - [docs/features-and-camera.md](docs/features-and-camera.md)
 - [docs/enhancements-and-diff.md](docs/enhancements-and-diff.md)
+- [docs/optimization-and-debloat-plan.md](docs/optimization-and-debloat-plan.md)
 - [docs/kernel-polaris.md](docs/kernel-polaris.md)
 
 ```bash
