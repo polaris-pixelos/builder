@@ -1,0 +1,90 @@
+From 05dd9b526c62b0d04a3c807a6597c2e219c0d929 Mon Sep 17 00:00:00 2001
+From: arisvia <160387885+arisvia@users.noreply.github.com>
+Date: Sun, 6 Dec 2026 22:36:34 +0800
+Subject: [PATCH 2/2] SystemUI: keep native NavigationBar on handheld phones
+ instead of taskbar
+
+Change-Id: I12ccce72c7d33ff8fa75eb59e6ed88e6089e0b71
+---
+ .../NavigationBarControllerImpl.java             |  8 +++-----
+ .../NavigationBarControllerImplTest.java         | 16 ----------------
+ 2 files changed, 3 insertions(+), 21 deletions(-)
+
+diff --git a/packages/SystemUI/src/com/android/systemui/navigationbar/NavigationBarControllerImpl.java b/packages/SystemUI/src/com/android/systemui/navigationbar/NavigationBarControllerImpl.java
+index 3cb8771cf..be3088ab3 100644
+--- a/packages/SystemUI/src/com/android/systemui/navigationbar/NavigationBarControllerImpl.java
++++ b/packages/SystemUI/src/com/android/systemui/navigationbar/NavigationBarControllerImpl.java
+@@ -18,7 +18,6 @@ package com.android.systemui.navigationbar;
+ 
+ import static com.android.systemui.navigationbar.gestural.EdgeBackGestureHandler.DEBUG_MISSING_GESTURE_TAG;
+ import static com.android.systemui.shared.recents.utilities.Utilities.isLargeScreen;
+-import static com.android.wm.shell.Flags.enableTaskbarOnPhones;
+ 
+ import android.content.Context;
+ import android.content.pm.ActivityInfo;
+@@ -289,10 +288,9 @@ public class NavigationBarControllerImpl implements
+ 
+     @VisibleForTesting
+     boolean supportsTaskbar() {
+-        // Enable for tablets, unfolded state on a foldable device, (non handheld AND flag is set),
+-        // or handheld when enableTaskbarOnPhones() returns true.
+-        boolean foldedOrPhone = !mIsPhone || enableTaskbarOnPhones();
+-        return mIsLargeScreen || foldedOrPhone;
++        // Enable only for tablets/unfolded large screens or folded non-phone states.
++        // Prebuilt phone taskbar breaks 3-button / SUW navigation bar sizing and alignment.
++        return mIsLargeScreen || !mIsPhone;
+     }
+ 
+     // TODO: b/408503553 - Remove system decor callbacks once the flag is cleaned up.
+diff --git a/packages/SystemUI/tests/src/com/android/systemui/navigationbar/NavigationBarControllerImplTest.java b/packages/SystemUI/tests/src/com/android/systemui/navigationbar/NavigationBarControllerImplTest.java
+index dc1e110ce..527a29010 100644
+--- a/packages/SystemUI/tests/src/com/android/systemui/navigationbar/NavigationBarControllerImplTest.java
++++ b/packages/SystemUI/tests/src/com/android/systemui/navigationbar/NavigationBarControllerImplTest.java
+@@ -20,12 +20,9 @@ import static android.view.Display.DEFAULT_DISPLAY;
+ import static android.view.Display.INVALID_DISPLAY;
+ 
+ import static com.android.dx.mockito.inline.extended.ExtendedMockito.mockitoSession;
+-import static com.android.wm.shell.Flags.enableTaskbarOnPhones;
+ 
+ import static org.junit.Assert.assertFalse;
+ import static org.junit.Assert.assertTrue;
+-import static org.junit.Assume.assumeFalse;
+-import static org.junit.Assume.assumeTrue;
+ import static org.mockito.ArgumentMatchers.any;
+ import static org.mockito.ArgumentMatchers.anyBoolean;
+ import static org.mockito.ArgumentMatchers.anyInt;
+@@ -158,8 +155,6 @@ public class NavigationBarControllerImplTest extends SysuiTestCase {
+ 
+     @Test
+     public void testCreateNavigationBarsIncludeDefaultTrue() {
+-        assumeFalse(enableTaskbarOnPhones());
+-
+         // Large screens may be using taskbar and the logic is different
+         mNavigationBarController.mIsLargeScreen = false;
+         mNavigationBarController.mIsPhone = true;
+@@ -308,22 +303,11 @@ public class NavigationBarControllerImplTest extends SysuiTestCase {
+ 
+     @Test
+     public void testShouldRenderTaskbar_taskbarNotRenderedOnPhone() {
+-        assumeFalse(enableTaskbarOnPhones());
+-
+         mNavigationBarController.mIsLargeScreen = false;
+         mNavigationBarController.mIsPhone = true;
+         assertFalse(mNavigationBarController.supportsTaskbar());
+     }
+ 
+-    @Test
+-    public void testShouldRenderTaskbar_taskbarRenderedOnPhone() {
+-        assumeTrue(enableTaskbarOnPhones());
+-
+-        mNavigationBarController.mIsLargeScreen = false;
+-        mNavigationBarController.mIsPhone = true;
+-        assertTrue(mNavigationBarController.supportsTaskbar());
+-    }
+-
+     @Test
+     public void testShouldRenderTaskbar_taskbarRenderedOnTabletOrUnfolded() {
+         mNavigationBarController.mIsLargeScreen = true;
+-- 
+2.53.0
+

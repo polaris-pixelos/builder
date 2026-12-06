@@ -1,0 +1,51 @@
+From 5b56c71d1bb6c4a1b43f4eb96226855ccf6a10c6 Mon Sep 17 00:00:00 2001
+From: arisvia <160387885+arisvia@users.noreply.github.com>
+Date: Sun, 6 Dec 2026 22:36:34 +0800
+Subject: [PATCH 1/2] bootanimation: fit oversized animations uniformly within
+ display bounds
+
+Change-Id: Ib6fd542a802c07bb98f21d453c024a4235e7dd1f
+---
+ cmds/bootanimation/BootAnimation.cpp | 17 +++++++++++++++--
+ 1 file changed, 15 insertions(+), 2 deletions(-)
+
+diff --git a/cmds/bootanimation/BootAnimation.cpp b/cmds/bootanimation/BootAnimation.cpp
+index ea425667b..386c70b03 100644
+--- a/cmds/bootanimation/BootAnimation.cpp
++++ b/cmds/bootanimation/BootAnimation.cpp
+@@ -19,6 +19,7 @@
+ #define LOG_TAG "BootAnimation"
+ #define ATRACE_TAG ATRACE_TAG_GRAPHICS
+ 
++#include <algorithm>
+ #include <filesystem>
+ #include <vector>
+ 
+@@ -1592,10 +1593,22 @@ bool BootAnimation::playAnimation(const Animation& animation) {
+                 for (const auto& display : mDisplays) {
+                     eglMakeCurrent(mEgl, display.eglSurface, display.eglSurface, mEglContext);
+ 
+-                    const double ratioW =
++                    double ratioW =
+                             static_cast<double>(display.width) / display.initWidth;
+-                    const double ratioH =
++                    double ratioH =
+                             static_cast<double>(display.height) / display.initHeight;
++                    if (animation.width > 0 && animation.height > 0) {
++                        const double scaledW = animation.width * ratioW;
++                        const double scaledH = animation.height * ratioH;
++                        if (scaledW > 0.0 && scaledH > 0.0) {
++                            const double fitScale = std::min(
++                                    1.0,
++                                    std::min(display.width / scaledW,
++                                             display.height / scaledH));
++                            ratioW *= fitScale;
++                            ratioH *= fitScale;
++                        }
++                    }
+                     const int animationX = (display.width - animation.width * ratioW) / 2;
+                     const int animationY = (display.height - animation.height * ratioH) / 2;
+ 
+-- 
+2.53.0
+

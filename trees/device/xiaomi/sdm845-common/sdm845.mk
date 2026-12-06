@@ -239,6 +239,12 @@ PRODUCT_PACKAGES += \
 # libion: enable real ION implementation for kernel 4.19 + prebuilt QCOM blobs
 $(call soong_config_set_bool,libion,legacy_impl,true)
 
+# libaudioroute: keep legacy struct ctl_values ABI (no byte_size) for prebuilt libaudioroute_ext.so
+$(call soong_config_set_bool,libaudioroute,legacy_ctl_values,true)
+
+# libui: allow Gralloc 2/3 mapper when BOARD_API_LEVEL >= 36 (Android 17)
+$(call soong_config_set_bool,libui,legacy_gralloc,true)
+
 # Recovery
 PRODUCT_PACKAGES += \
     librecovery_updater_xiaomi

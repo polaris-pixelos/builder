@@ -4,5 +4,7 @@ out/
 *.zip
 *.img
 *.tar.*
+*.local
+adb_keys.local
 .DS_Store
 Thumbs.db

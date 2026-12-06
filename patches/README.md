@@ -11,15 +11,18 @@
 | `build/soong` | `0001-ui-forward-SOONG_GOGC-and-SOONG_GOMEMLIMIT-to-soong_.patch` | 本地适配 (`polaris-pixelos`) | 在 `ui/build/soong.go` 将 `SOONG_GOGC` 与 `SOONG_GOMEMLIMIT` 环境变量透传给 `soong_build`，配合 `scripts/build.sh` 控制 Soong 分析阶段内存峰值以防 32 GB 内存环境 OOM。 |
 | `hardware/lineage/compat` | `0001-libwfdservice_shim-adapt-for-Android-17-libaudiobase.patch` | 本地适配 (`polaris-pixelos`) | Android 17 将 `AudioSystem` 从 `libaudioclient` 拆出至 `libaudiobase` 且 `setDeviceConnectionState()` 新增尾部 `deviceSwitch` 参数；为预编译 WFD 库补充 `libaudiobase` 链接及 3 参数兼容封装。 |
 | `system/vold` | `0001-vold-guard-missing-metadata-fstab-entry.patch` | 本地适配 (`polaris-pixelos`) | `polaris`（API 26 出厂）未配置 `/metadata` 分区，Android 17 `FsCrypt.cpp` 中 `is_metadata_wrapped_key_supported()` 未判空直接解引用 `GetEntryForMountPoint(&fstab_default, "/metadata")` 导致 `vold` `SIGSEGV`（`enablefilecrypto_failed`）；为其补充空指针保护。 |
+| `external/libbpf` | `0001-libbpf-probe-BPF_PROG_LOAD-func_info-support-separat.patch` | 本地适配 (`polaris-pixelos`) | 在 `features.c` 单独探测 `BPF_PROG_LOAD` 的 `FEAT_PROG_BTF_INFO` 支持：回移植了 `BTF_KIND_FUNC` 但 `union bpf_attr` 仍止步于 `expected_attach_type` 的 `4.19.325` 内核保留 BTF 类型定义同时省略不被接受的 `prog_btf_fd`/`func_info`/`line_info`，避免 `bpf_check_uarg_tail_zero()` 返回 `-E2BIG`。 |
+| `packages/modules/Connectivity` | `0001-bpf-adapt-Connectivity-25Q2-26Q2-loading-for-Linux-4.patch` | 本地适配 (`polaris-pixelos`) | 针对已回移植 `BPF_MAP_TYPE_RINGBUF` 的 Linux `4.19.325` 内核适配 `NetBpfLoad.cpp`、`BpfHandler.cpp`、`bpf_helpers.h` 与 `netd.c`（放宽 `25Q2`/`25Q4`/`26Q4` 内核版本门槛至 `4.19` 并将 Ringbuf map `min_kver` 从 `KVER_5_10` 降为 `KVER_4_19`），移除对 `ro.bpf.kver_override` 的依赖。 |
+| `system/media/audio_route` | `0001-libaudioroute-add-Soong-option-for-legacy-struct-ctl.patch` | 本地适配 (`polaris-pixelos`) | 增加 `libaudioroute:legacy_ctl_values` Soong 开关（`-DAUDIO_ROUTE_LEGACY_CTL_VALUES`），保留不含 `byte_size` 的旧版 `struct ctl_values` ABI 以兼容预编译 `libaudioroute_ext.so`。 |
+| `frameworks/base` | `0001-bootanimation-fit-oversized-animations-uniformly-wit.patch` | 本地适配 (`polaris-pixelos`) | 在 `BootAnimation.cpp` 当动画尺寸超出目标屏幕时按屏幕边界计算等比缩小系数（不放大原尺寸内动画），解决 `1080x2424` 开机动画在 `polaris` (`1080x2160`) 底部裁切 `"Powered by Android"` 的问题。 |
+| `frameworks/base` | `0002-SystemUI-keep-native-NavigationBar-on-handheld-phone.patch` | 本地适配 (`polaris-pixelos`) | 在 `NavigationBarControllerImpl.java` 对单手非大屏手机（`!mIsLargeScreen && mIsPhone`）固定走原生 `NavigationBar`（同步更新 `NavigationBarControllerImplTest.java`），解决 `enable_taskbar_on_phones` 下 `SetupNavLayoutter` (`96dp`) 与 `taskbar_phone_size` (`48dp`) 冲突导致 SUW / 3 键导航栏被裁切挤压到右下角的问题。 |
 
-## 为什么没有把 `system/bpf` / `Connectivity` / `system/core` 的旧补丁全搬过来？
+## 为什么没有把 `system/bpf` / `system/core` 的旧补丁全搬过来？
 
-经实测核对 `PixelOS-AOSP` `seventeen` 与 `polaris-pixelos/kernel_xiaomi_sdm845@seventeen` (`4.19.325`) 源码后确认：
+经实测核对 `PixelOS-AOSP` `seventeen` 与 `polaris-pixelos/kernel_xiaomi_sdm845@seventeen` (`4.19.325`) 源码与真机启动日志后确认：
 
-1. **eBPF 版本门禁已原生支持属性覆写**：
-   - PixelOS `seventeen` 的 `system/bpf/loader/bpfloader.rs` 与 `packages/modules/Connectivity/bpf/headers/include/bpf/KernelUtils.h` 均已内置 `ro.bpf.kver_override` 支持；
+1. **eBPF 适配不再依赖 `ro.bpf.kver_override` 欺骗**：
    - `polaris-pixelos/kernel_xiaomi_sdm845@seventeen`（`4.19.325`）已完整回移植 `BPF_MAP_TYPE_SK_STORAGE`、`BPF_MAP_TYPE_RINGBUF`、`BPF_MAP_TYPE_DEVMAP_HASH`、`BPF_F_MMAPABLE` 及 `PTR_TO_MEM` verifier 支持；
-   - 因此已在 `trees/device/xiaomi/sdm845-common/product.prop` 设置 `ro.bpf.kver_override=5.10.239`，无需再对 `system/bpf` 或 `Connectivity` 打裁剪 ringbuf 的 hack 补丁。
-   - *注*：若未来 PixelOS 升级到 Android 17 QPR4 触发 `NetBpfLoad.cpp` 中的 `isAtLeast26Q4`（要求 5.15），可将 `ro.bpf.kver_override` 调至 `5.15.170` 或为 `NetBpfLoad.cpp` 补充放宽补丁。
+   - 配合上方 `external/libbpf`（分离探测 `FEAT_PROG_BTF_INFO` 规避 `BPF_PROG_LOAD` `-E2BIG`）与 `packages/modules/Connectivity`（将 `NetBpfLoad`/`BpfHandler`/Ringbuf 门槛适配至回移植后的 `4.19`）两枚最小补丁，原生无需再伪装内核版本号，`ro.bpf.kver_override=5.10.239` 已从 `product.prop` 移除，`bpf.progs_loaded=1` 实机通过。
 2. **File-based Encryption (fscrypt)**：
    - `4.19.325` 已具备 `fs/crypto/keyring.c` 与 `FS_IOC_ADD_ENCRYPTION_KEY`，仍无需 `<4.14` 时代 `system/core` / `system/vold` 的 `libkeyutils` session keyring 回退；实机测试暴露出的唯一阻塞是无 `/metadata` 分区设备在 `FsCrypt.cpp` `is_metadata_wrapped_key_supported()` 触发空指针 `SIGSEGV`，已由上方 `system/vold` 最小补丁修复。

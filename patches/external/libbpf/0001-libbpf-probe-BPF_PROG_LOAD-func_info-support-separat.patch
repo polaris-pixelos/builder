@@ -1,0 +1,119 @@
+From 26e4e3f6792b9a61d09bab5f5c52bcc53c17b4d5 Mon Sep 17 00:00:00 2001
+From: arisvia <160387885+arisvia@users.noreply.github.com>
+Date: Sun, 6 Dec 2026 15:38:49 +0800
+Subject: [PATCH] libbpf: probe BPF_PROG_LOAD func_info support separately from
+ BTF_KIND_FUNC
+
+Kernels with backported BTF map types (such as sdm845 Linux 4.19.325) accept BTF_KIND_FUNC in BPF_BTF_LOAD while still terminating union bpf_attr at expected_attach_type in BPF_PROG_LOAD. Passing prog_btf_fd/func_info/line_info triggers -E2BIG from bpf_check_uarg_tail_zero().
+
+Introduce FEAT_PROG_BTF_INFO probed via BPF_PROG_LOAD so libbpf preserves valid BTF types while omitting unsupported func_info/line_info attributes.
+
+Change-Id: If9a7f6b73bc7efeabbadc183d3dfe127dc3ef7d4
+---
+ src/features.c        | 46 +++++++++++++++++++++++++++++++++++++++++++
+ src/libbpf.c          |  4 ++--
+ src/libbpf_internal.h |  2 ++
+ 3 files changed, 50 insertions(+), 2 deletions(-)
+
+diff --git a/src/features.c b/src/features.c
+index 2e0b5c9..acb1375 100644
+--- a/src/features.c
++++ b/src/features.c
+@@ -110,6 +110,49 @@ static int probe_kern_btf_func(int token_fd)
+ 					     strs, sizeof(strs), token_fd));
+ }
+ 
++static int probe_kern_prog_btf_info(int token_fd)
++{
++	static const char strs[] = "\0int\0x\0a";
++	/* int x(int a) {} */
++	const __u32 types[] = {
++		/* int */
++		BTF_TYPE_INT_ENC(1, BTF_INT_SIGNED, 0, 32, 4),  /* [1] */
++		/* FUNC_PROTO */                                /* [2] */
++		BTF_TYPE_ENC(0, BTF_INFO_ENC(BTF_KIND_FUNC_PROTO, 0, 1), 1),
++		BTF_PARAM_ENC(7, 1),
++		/* FUNC x */                                    /* [3] */
++		BTF_TYPE_ENC(5, BTF_INFO_ENC(BTF_KIND_FUNC, 0, BTF_FUNC_STATIC), 2),
++	};
++	const struct bpf_insn insns[] = {
++		BPF_MOV64_IMM(BPF_REG_0, 0),
++		BPF_EXIT_INSN(),
++	};
++	const struct bpf_func_info_min func_infos[] = {
++		{ 0, 3 },
++	};
++	LIBBPF_OPTS(bpf_prog_load_opts, opts,
++		.token_fd = token_fd,
++		.prog_flags = token_fd ? BPF_F_TOKEN_FD : 0,
++	);
++	int prog_fd, btf_fd;
++
++	btf_fd = libbpf__load_raw_btf((char *)types, sizeof(types),
++				      strs, sizeof(strs), token_fd);
++	if (btf_fd < 0)
++		return 0;
++
++	opts.prog_btf_fd = btf_fd;
++	opts.func_info = &func_infos;
++	opts.func_info_cnt = ARRAY_SIZE(func_infos);
++	opts.func_info_rec_size = sizeof(func_infos[0]);
++
++	prog_fd = bpf_prog_load(BPF_PROG_TYPE_SOCKET_FILTER, NULL, "GPL",
++				insns, ARRAY_SIZE(insns), &opts);
++	close(btf_fd);
++
++	return probe_fd(prog_fd);
++}
++
+ static int probe_kern_btf_func_global(int token_fd)
+ {
+ 	static const char strs[] = "\0int\0x\0a";
+@@ -530,6 +573,9 @@ static struct kern_feature_desc {
+ 	[FEAT_BTF_FUNC] = {
+ 		"BTF functions", probe_kern_btf_func,
+ 	},
++	[FEAT_PROG_BTF_INFO] = {
++		"BPF_PROG_LOAD BTF func/line info", probe_kern_prog_btf_info,
++	},
+ 	[FEAT_BTF_GLOBAL_FUNC] = {
+ 		"BTF global function", probe_kern_btf_func_global,
+ 	},
+diff --git a/src/libbpf.c b/src/libbpf.c
+index 9f7d965..471c59f 100644
+--- a/src/libbpf.c
++++ b/src/libbpf.c
+@@ -6147,7 +6147,7 @@ reloc_prog_func_and_line_info(const struct bpf_object *obj,
+ 	/* no .BTF.ext relocation if .BTF.ext is missing or kernel doesn't
+ 	 * support func/line info
+ 	 */
+-	if (!obj->btf_ext || !kernel_supports(obj, FEAT_BTF_FUNC))
++	if (!obj->btf_ext || !kernel_supports(obj, FEAT_PROG_BTF_INFO))
+ 		return 0;
+ 
+ 	/* only attempt func info relocation if main program's func_info
+@@ -7391,7 +7391,7 @@ static int bpf_object_load_prog(struct bpf_object *obj, struct bpf_program *prog
+ 	load_attr.prog_ifindex = prog->prog_ifindex;
+ 
+ 	/* specify func_info/line_info only if kernel supports them */
+-	if (obj->btf && btf__fd(obj->btf) >= 0 && kernel_supports(obj, FEAT_BTF_FUNC)) {
++	if (obj->btf && btf__fd(obj->btf) >= 0 && kernel_supports(obj, FEAT_PROG_BTF_INFO)) {
+ 		load_attr.prog_btf_fd = btf__fd(obj->btf);
+ 		load_attr.func_info = prog->func_info;
+ 		load_attr.func_info_rec_size = prog->func_info_rec_size;
+diff --git a/src/libbpf_internal.h b/src/libbpf_internal.h
+index faca3e4..9183cb7 100644
+--- a/src/libbpf_internal.h
++++ b/src/libbpf_internal.h
+@@ -340,6 +340,8 @@ enum kern_feature_id {
+ 	FEAT_BTF,
+ 	/* BTF_KIND_FUNC and BTF_KIND_FUNC_PROTO support */
+ 	FEAT_BTF_FUNC,
++	/* prog_btf_fd, func_info, and line_info in BPF_PROG_LOAD */
++	FEAT_PROG_BTF_INFO,
+ 	/* BTF_KIND_VAR and BTF_KIND_DATASEC support */
+ 	FEAT_BTF_DATASEC,
+ 	/* BTF_FUNC_GLOBAL is supported */
+-- 
+2.53.0
+

@@ -1,0 +1,124 @@
+From 76567a1cfaa473d5fb2442d4c6b2d7b50b5a7871 Mon Sep 17 00:00:00 2001
+From: arisvia <160387885+arisvia@users.noreply.github.com>
+Date: Sun, 6 Dec 2026 14:32:01 +0800
+Subject: [PATCH] bpf: adapt Connectivity 25Q2+/26Q2+ loading for Linux 4.19
+ with ringbuf
+
+Change-Id: Iab505936f69e7012478818a3bd102d7318a03224
+---
+ bpf/loader/NetBpfLoad.cpp       | 19 ++++++++-----------
+ bpf/netd/BpfHandler.cpp         |  6 +++---
+ bpf/progs/include/bpf_helpers.h | 10 ++++------
+ bpf/progs/netd.c                | 12 ++++++++++++
+ 4 files changed, 27 insertions(+), 20 deletions(-)
+
+diff --git a/bpf/loader/NetBpfLoad.cpp b/bpf/loader/NetBpfLoad.cpp
+index 7ba3247..753d50a 100644
+--- a/bpf/loader/NetBpfLoad.cpp
++++ b/bpf/loader/NetBpfLoad.cpp
+@@ -1566,23 +1566,20 @@ static int doLoad(char** argv, char * const envp[]) {
+         return 5;
+     }
+ 
+-    // 25Q2 bumps the kernel requirement up to 5.4
+-    // see also: //system/netd/tests/kernel_test.cpp TestKernel54
+-    if (isAtLeast25Q2 && !isAtLeastKernelVersion(5, 4)) {
+-        ALOGE("Android 25Q2 requires kernel 5.4.");
++    // 25Q2+ normally bumps kernel requirement up to 5.4/5.10/5.15,
++    // allow Linux 4.19.236+ (polaris 4.19.325 has RINGBUF backported).
++    if (isAtLeast25Q2 && !isAtLeastKernelVersion(4, 19)) {
++        ALOGE("Android 25Q2 requires kernel 4.19.");
+         return 6;
+     }
+ 
+-    // 25Q4 bumps the kernel requirement up to 5.10
+-    // see also: //system/netd/tests/kernel_test.cpp TestKernel510
+-    if (isAtLeast25Q4 && !isAtLeastKernelVersion(5, 10)) {
+-        ALOGE("Android 25Q4 requires kernel 5.10.");
++    if (isAtLeast25Q4 && !isAtLeastKernelVersion(4, 19)) {
++        ALOGE("Android 25Q4 requires kernel 4.19.");
+         return 7;
+     }
+ 
+-    // 26Q4 bumps the kernel requirement up to 5.15
+-    if (isAtLeast26Q4 && !isAtLeastKernelVersion(5, 15)) {
+-        ALOGE("Android 26Q4 requires kernel 5.15.");
++    if (isAtLeast26Q4 && !isAtLeastKernelVersion(4, 19)) {
++        ALOGE("Android 26Q4 requires kernel 4.19.");
+         return 7;
+     }
+ 
+diff --git a/bpf/netd/BpfHandler.cpp b/bpf/netd/BpfHandler.cpp
+index 9b57548..7b062b1 100644
+--- a/bpf/netd/BpfHandler.cpp
++++ b/bpf/netd/BpfHandler.cpp
+@@ -134,9 +134,9 @@ static Result<void> initPrograms(const char* cg2_path) {
+         return Error() << "V+ platform with kernel version < 4.19.0 is unsupported";
+     }
+ 
+-    // 25Q2 bumps the kernel requirement up to 5.4
+-    if (isAtLeast25Q2 && !isAtLeastKernelVersion(5, 4)) {
+-        return Error() << "25Q2+ platform with kernel version < 5.4.0 is unsupported";
++    // 25Q2 normally bumps the kernel requirement up to 5.4; allow 4.19+ compatibility
++    if (isAtLeast25Q2 && !isAtLeastKernelVersion(4, 19)) {
++        return Error() << "25Q2+ platform with kernel version < 4.19.0 is unsupported";
+     }
+ 
+     unique_fd cg_fd(open(cg2_path, O_DIRECTORY | O_RDONLY | O_CLOEXEC));
+diff --git a/bpf/progs/include/bpf_helpers.h b/bpf/progs/include/bpf_helpers.h
+index 997636e..5170f42 100644
+--- a/bpf/progs/include/bpf_helpers.h
++++ b/bpf/progs/include/bpf_helpers.h
+@@ -266,15 +266,13 @@ static long (*bpf_sk_storage_delete_unsafe) (const void* sk_storage,
+ 
+ // Type safe macro to declare a ring buffer and related output functions.
+ // Compatibility:
+-// * BPF ring buffers are only available kernels 5.8 and above. Any program
+-//   accessing the ring buffer should set a program level min_kver >= 5.10,
+-//   since 5.10 is the next LTS version.
+-// * The definition below sets a map min_kver of 5.10 which requires targeting
+-//   a NETBPFLOAD_MINAPI_VER >= NETBPFLOAD_S_VERSION.
++// * Upstream BPF ring buffers are available in 5.8+, while polaris 4.19.325
++//   kernel explicitly backports BPF_MAP_TYPE_RINGBUF & ringbuf helpers.
++// * Lower map min_kver to 4.19 so Android 16/17 Connectivity ringbufs pin cleanly.
+ #define DEFINE_BPF_RINGBUF_EXT(the_map, ValueType, size_bytes, usr, grp, md,   \
+                                selinux, pindir, min_api, max_api)              \
+     DEFINE_BPF_MAP_BASE(the_map, RINGBUF, 0, 0, size_bytes, usr, grp, md,      \
+-                        selinux, pindir, KVER_5_10, KVER_INF,                  \
++                        selinux, pindir, KVER_4_19, KVER_INF,                  \
+                         min_api, max_api, 0);                                  \
+     DEFINE_LIBBPF_RINGBUF(the_map, size_bytes);                                \
+                                                                                \
+diff --git a/bpf/progs/netd.c b/bpf/progs/netd.c
+index 05bdb33..6f1bd90 100644
+--- a/bpf/progs/netd.c
++++ b/bpf/progs/netd.c
+@@ -1004,6 +1004,12 @@ DEFINE_NETD_BPF_PROG_RANGES(ingress, stats, 5_4, INF, T, 25Q4)
+     return bpf_traffic_account(skb, INGRESS, KVER_5_4, API(T));
+ }
+ 
++// Android 25Q2+ 4.19 (local_net_access without 5.10 sk_storage / sk_lookup)
++DEFINE_NETD_BPF_PROG_RANGES(ingress, stats, 4_19, 5_4, 25Q2, MAXAPI)
++(struct __sk_buff* skb) {
++    return bpf_traffic_account(skb, INGRESS, KVER_4_19, API(25Q2));
++}
++
+ // Android T/U/V 4.19
+ DEFINE_NETD_BPF_PROG_RANGES(ingress, stats, 4_19, 5_4, T, 25Q2)
+ (struct __sk_buff* skb) {
+@@ -1060,6 +1066,12 @@ DEFINE_NETD_BPF_PROG_RANGES(egress, stats, 5_4, INF, T, 25Q4)
+     return bpf_traffic_account(skb, EGRESS, KVER_5_4, API(T));
+ }
+ 
++// Android 25Q2+ 4.19 (local_net_access without 5.10 sk_storage / sk_lookup)
++DEFINE_NETD_BPF_PROG_RANGES(egress, stats, 4_19, 5_4, 25Q2, MAXAPI)
++(struct __sk_buff* skb) {
++    return bpf_traffic_account(skb, EGRESS, KVER_4_19, API(25Q2));
++}
++
+ // Android T/U/V 4.19
+ DEFINE_NETD_BPF_PROG_RANGES(egress, stats, 4_19, 5_4, T, 25Q2)
+ (struct __sk_buff* skb) {
+-- 
+2.53.0
+

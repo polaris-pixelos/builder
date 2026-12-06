@@ -10,8 +10,5 @@ ro.lmk.upgrade_pressure=100
 ro.lmk.downgrade_pressure=100
 ro.lmk.kill_heaviest_task=true
 ro.lmk.kill_timeout_ms=100
-ro.lmk.use_minfree_levels=true
+ro.lmk.use_minfree_levels=false
 ro.lmk.log_stats=true
-
-# BPF kernel version override (4.19.325 kernel has 5.10 BPF features backported)
-ro.bpf.kver_override=5.10.239
