@@ -110,6 +110,9 @@ TARGET_COPY_OUT_PRODUCT := product
 TARGET_COPY_OUT_SYSTEM_EXT := system_ext
 TARGET_COPY_OUT_VENDOR := vendor
 
+# Legacy non-/metadata partition devices need /metadata mountpoint on rootfs for aconfigd/init tmpfs
+BOARD_ROOT_EXTRA_FOLDERS += metadata
+
 # Properties
 TARGET_ODM_PROP += $(COMMON_PATH)/odm.prop
 TARGET_PRODUCT_PROP += $(COMMON_PATH)/product.prop

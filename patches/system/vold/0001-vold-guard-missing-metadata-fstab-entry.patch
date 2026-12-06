@@ -1,0 +1,28 @@
+From ec0b487e2841ab8b01a9c687bb7c0bf932d25ed4 Mon Sep 17 00:00:00 2001
+From: arisvia <160387885+arisvia@users.noreply.github.com>
+Date: Sun, 6 Dec 2026 02:22:34 +0800
+Subject: [PATCH] vold: guard missing /metadata fstab entry in
+ is_metadata_wrapped_key_supported
+
+Change-Id: Ic17569cd718e8cf1e674a277ff6d97fe49a12c5d
+---
+ FsCrypt.cpp | 3 ++-
+ 1 file changed, 2 insertions(+), 1 deletion(-)
+
+diff --git a/FsCrypt.cpp b/FsCrypt.cpp
+index eb9a511..58b0f37 100644
+--- a/FsCrypt.cpp
++++ b/FsCrypt.cpp
+@@ -389,7 +389,8 @@ static bool get_volume_file_encryption_options(EncryptionOptions* options) {
+ }
+ 
+ bool is_metadata_wrapped_key_supported() {
+-    return GetEntryForMountPoint(&fstab_default, METADATA_MNT_POINT)->fs_mgr_flags.wrapped_key;
++    auto entry = GetEntryForMountPoint(&fstab_default, METADATA_MNT_POINT);
++    return entry != nullptr && entry->fs_mgr_flags.wrapped_key;
+ }
+ 
+ // Prepare a directory without assigning it an encryption policy.  The directory
+-- 
+2.53.0
+
