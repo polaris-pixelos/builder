@@ -8,36 +8,20 @@
 /dev/block/platform/soc/1d84000\.ufshc/by-name/vbmeta    u:object_r:vbmeta_block_device:s0
 /dev/block/platform/soc/1d84000\.ufshc/by-name/vendor    u:object_r:system_block_device:s0
 
-# Camera
-/(vendor|system/vendor)/bin/remosaic_daemon   u:object_r:remosaic_daemon_exec:s0
-
 # Data files
 /data/vendor/fpc(/.*)?                        u:object_r:fingerprint_data_file:s0
 /data/vendor/goodix(/.*)?                     u:object_r:fingerprint_data_file:s0
-/data/vendor/gps(/.*)?                        u:object_r:gps_data_file:s0
 /data/vendor/mac_addr(/.*)?                   u:object_r:vendor_convergence_data_file:s0
 /data/vendor/syna(/.*)?                       u:object_r:fingerprint_data_file:s0
 /data/vendor/thermal(/.*)?                    u:object_r:thermal_data_file:s0
 
 # Executables
-/vendor/bin/glgps                             u:object_r:glgps_exec:s0
-/vendor/bin/ignss_2_0                         u:object_r:hal_gnss_default_exec:s0
-/vendor/bin/lhd                               u:object_r:lhd_exec:s0
 /vendor/bin/mlipayd@1\.1                      u:object_r:hal_mlipay_default_exec:s0
 /vendor/bin/nv_mac                            u:object_r:vendor_wcnss_service_exec:s0
 
 # Fingerprint devices
 /dev/goodix_fp                                u:object_r:fingerprint_device:s0
 /dev/vfsspi                                   u:object_r:fingerprint_device:s0
-
-# GPS devices
-/dev/bbd_control                              u:object_r:gps_device:s0
-/dev/bbd_patch                                u:object_r:gps_device:s0
-/dev/bbd_sensor                               u:object_r:gps_device:s0
-/dev/ttyBCM                                   u:object_r:gps_device:s0
-
-# GPS nodes
-/sys/devices/platform/soc/[0-9]+\.spi/spi_master/spi[0-9]+/spi[0-9]+\.0/nstandby   u:object_r:sysfs_gps:s0
 
 # Display post-processing daemon
 /(vendor|system/vendor)/bin/mm-pp-dpps        u:object_r:vendor_mm-pp-daemon_exec:s0
@@ -65,4 +49,3 @@
 
 # Sockets
 /dev/socket/audio_hw_socket                   u:object_r:audio_socket:s0
-/dev/socket/gps                               u:object_r:gps_socket:s0

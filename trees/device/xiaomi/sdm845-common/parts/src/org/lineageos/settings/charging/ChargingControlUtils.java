@@ -126,8 +126,12 @@ public final class ChargingControlUtils {
     }
 
     public static void startService(Context context) {
-        context.startServiceAsUser(new Intent(context, ChargingControlService.class),
-                UserHandle.CURRENT);
+        if (isEnabled(context)) {
+            context.startServiceAsUser(new Intent(context, ChargingControlService.class),
+                    UserHandle.CURRENT);
+        } else if (isHalAvailable()) {
+            setChargingEnabledHal(true);
+        }
     }
 
     public static void notifyService(Context context) {

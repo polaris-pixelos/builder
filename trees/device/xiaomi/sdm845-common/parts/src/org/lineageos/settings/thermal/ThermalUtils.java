@@ -63,9 +63,36 @@ public final class ThermalUtils {
         mSharedPrefs = PreferenceManager.getDefaultSharedPreferences(context);
     }
 
+    public static boolean hasCustomProfiles(Context context) {
+        String value = PreferenceManager.getDefaultSharedPreferences(context)
+                .getString(THERMAL_CONTROL, null);
+        if (value == null || value.isEmpty()) {
+            return false;
+        }
+        for (String segment : value.split(":")) {
+            int eq = segment.indexOf('=');
+            if (eq >= 0 && eq + 1 < segment.length()) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     public static void startService(Context context) {
-        context.startServiceAsUser(new Intent(context, ThermalService.class),
-                UserHandle.CURRENT);
+        if (hasCustomProfiles(context)) {
+            context.startServiceAsUser(new Intent(context, ThermalService.class),
+                    UserHandle.CURRENT);
+        }
+    }
+
+    public static void syncService(Context context) {
+        if (hasCustomProfiles(context)) {
+            startService(context);
+        } else {
+            context.stopServiceAsUser(new Intent(context, ThermalService.class),
+                    UserHandle.CURRENT);
+            new ThermalUtils(context).setDefaultThermalProfile();
+        }
     }
 
     private void writeValue(String profiles) {

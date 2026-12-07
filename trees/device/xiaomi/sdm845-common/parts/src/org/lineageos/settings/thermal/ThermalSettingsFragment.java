@@ -350,6 +350,7 @@ public class ThermalSettingsFragment extends PreferenceFragmentCompat
             int currentState = mThermalUtils.getStateForPackage(entry.info.packageName);
             if (currentState != position) {
                 mThermalUtils.writePackage(entry.info.packageName, position);
+                ThermalUtils.syncService(getContext());
                 notifyDataSetChanged();
             }
         }

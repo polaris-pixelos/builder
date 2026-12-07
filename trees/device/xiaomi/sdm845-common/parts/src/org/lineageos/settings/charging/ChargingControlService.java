@@ -51,6 +51,10 @@ public class ChargingControlService extends Service {
 
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
+        if (!ChargingControlUtils.isEnabled(this)) {
+            updateChargingState();
+            return START_NOT_STICKY;
+        }
         if (mLastLevel < 0) {
             Intent sticky = registerReceiver(null, new IntentFilter(Intent.ACTION_BATTERY_CHANGED),
                     Context.RECEIVER_NOT_EXPORTED);
@@ -87,13 +91,16 @@ public class ChargingControlService extends Service {
     }
 
     private void updateChargingState() {
-        if (!ChargingControlUtils.isHalAvailable()) {
+        if (!ChargingControlUtils.isEnabled(this)) {
+            mLimitPaused = false;
+            if (ChargingControlUtils.isHalAvailable()) {
+                ChargingControlUtils.setChargingEnabledHal(true);
+            }
+            stopSelf();
             return;
         }
 
-        if (!ChargingControlUtils.isEnabled(this)) {
-            mLimitPaused = false;
-            ChargingControlUtils.setChargingEnabledHal(true);
+        if (!ChargingControlUtils.isHalAvailable()) {
             return;
         }
 

@@ -73,6 +73,21 @@ public class ThermalService extends Service {
         return null;
     }
 
+    @Override
+    public void onDestroy() {
+        unregisterReceiver(mIntentReceiver);
+        if (mActivityTaskManager != null) {
+            try {
+                mActivityTaskManager.unregisterTaskStackListener(mTaskListener);
+            } catch (RemoteException ignored) {
+            }
+        }
+        if (mThermalUtils != null) {
+            mThermalUtils.setDefaultThermalProfile();
+        }
+        super.onDestroy();
+    }
+
     private void registerReceiver() {
         IntentFilter filter = new IntentFilter();
         filter.addAction(Intent.ACTION_SCREEN_OFF);

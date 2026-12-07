@@ -34,7 +34,6 @@ vendor.audio.feature.external_dsp.enable=false
 vendor.audio.feature.external_speaker.enable=false
 vendor.audio.feature.external_speaker_tfa.enable=false
 vendor.audio.feature.fluence.enable=true
-vendor.audio.feature.fm.enable=true
 vendor.audio.feature.hdmi_edid.enable=true
 vendor.audio.feature.hdmi_passthrough.enable=true
 vendor.audio.feature.hfp.enable=true
@@ -114,9 +113,6 @@ persist.vendor.cne.feature=1
 # Crypto
 ro.crypto.volume.filenames_mode=aes-256-cts
 
-# Display post-processing
-ro.vendor.display.cabl=2
-
 # DPM
 persist.vendor.dpm.idletimer.mode=default
 persist.vendor.dpmhalservice.enable=1
@@ -128,8 +124,6 @@ drm.service.enabled=true
 ro.frp.pst=/dev/block/bootdevice/by-name/frp
 
 # Graphics
-debug.egl.hw=0
-debug.sf.hw=0
 ro.hardware.egl=adreno
 ro.hardware.vulkan=adreno
 ro.opengles.version=196610
@@ -162,9 +156,6 @@ ro.netflix.bsp_rev=Q845-14477-1
 
 # Network manager
 persist.vendor.data.iwlan.enable=true
-
-# Perf
-ro.vendor.extension_library=libqti-perfd-client.so
 
 # Radio
 persist.vendor.radio.enableadvancedscan=false
