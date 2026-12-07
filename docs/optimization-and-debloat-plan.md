@@ -14,7 +14,8 @@
    - 蓝牙 3.2 Mbps UART 初始化（不再 `ReadNewHciEvent: invalid proto byte: 248`）；
    - `arm-memlat-mon` 启动状态（确认消除 `-13` `-EACCES`）；
    - `cat /proc/sys/net/core/default_qdisc` 默认即为 `fq`。
-2. **整包下一轮编译实机回归**：
+2. **整包下一轮编译与 `base-assets/boot.img` 更新**：
+   - 整包编完后，务必将产物目录中的干净 `out/target/product/polaris/boot.img` 上传**覆盖替换** GitHub Release [`base-assets`](https://github.com/polaris-pixelos/builder/releases/tag/base-assets) 内的旧 `boot.img`（不要删 tag）；**替换前禁止刷入独立内核 CI 产出的 `BakaSU-polaris-boot-*.img`**（旧 Ramdisk 会导致 init exit 127 启动循环），仅在 Recovery 刷入 `BakaSU-polaris-*.zip`；
    - 验证 `fpc1020` 指纹冷启无 `mDevice == nullptr` 崩溃；`system_suspend` 4 处 `sysfs_wakeup` 无 AVC；
    - 验证 Phase 1A/1B（`XiaomiParts` 非永驻、`mlipay`/`soter` 默认全关 0 进程、设置页面点开切换立即生效、充电控制原生旁路无覆写、`custom_strings` 中文无缺漏）；
    - 验证「设置 → 安全与隐私 → 更多安全与隐私设置」下 `伪装 (Spoofing)` 与 `指纹支付` 在关闭开发者选项时可见、可搜索且可正常生效；

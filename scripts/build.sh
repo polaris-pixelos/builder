@@ -116,8 +116,24 @@ if [[ -n "${KEYS_DIR}" ]]; then
     echo "Error: KEYS_DIR ('${KEYS_DIR}') does not contain releasekey.pk8" >&2
     exit 1
   fi
-  export PRODUCT_DEFAULT_DEV_CERTIFICATE="${KEYS_DIR}/releasekey"
-  echo "[*] Using release signing key: ${PRODUCT_DEFAULT_DEV_CERTIFICATE}"
+  KEYS_DIR="$(cd "${KEYS_DIR}" && pwd)"
+  if [[ ! -f "${KEYS_DIR}/keys.mk" ]]; then
+    cat > "${KEYS_DIR}/keys.mk" <<'EOF'
+PRODUCT_DEFAULT_DEV_CERTIFICATE := vendor/lineage-priv/keys/releasekey
+PRODUCT_EXTRA_RECOVERY_KEYS += vendor/lineage-priv/keys/releasekey
+EOF
+    echo "[*] Generated ${KEYS_DIR}/keys.mk"
+  fi
+  mkdir -p "${AOSP_DIR}/vendor/lineage-priv"
+  PRIV_KEYS_LINK="${AOSP_DIR}/vendor/lineage-priv/keys"
+  if [[ -L "${PRIV_KEYS_LINK}" || ! -e "${PRIV_KEYS_LINK}" ]]; then
+    ln -sfn "${KEYS_DIR}" "${PRIV_KEYS_LINK}"
+    echo "[*] Linked release signing keys into vendor/lineage-priv/keys (${KEYS_DIR})"
+  elif [[ "$(cd "${PRIV_KEYS_LINK}" && pwd)" != "${KEYS_DIR}" ]]; then
+    echo "[!] Warning: ${PRIV_KEYS_LINK} is an existing directory different from ${KEYS_DIR}; keeping existing keys."
+  else
+    echo "[*] Using release signing keys in vendor/lineage-priv/keys (${KEYS_DIR})"
+  fi
 fi
 
 cd "${AOSP_DIR}"
@@ -153,6 +169,13 @@ echo "[+] Build succeeded!"
 echo "    Artifact : ${ZIP_FILE}"
 echo "    Size     : ${ZIP_SIZE} bytes"
 echo "    SHA256   : ${ZIP_SHA256}"
+if [[ -f "${OUT_DIR_TARGET}/boot.img" ]]; then
+  BOOT_IMG_SIZE="$(stat -c %s "${OUT_DIR_TARGET}/boot.img")"
+  BOOT_IMG_SHA256="$(sha256sum "${OUT_DIR_TARGET}/boot.img" | awk '{print $1}')"
+  echo "    Clean boot.img (for base-assets): ${OUT_DIR_TARGET}/boot.img"
+  echo "      Size   : ${BOOT_IMG_SIZE} bytes"
+  echo "      SHA256 : ${BOOT_IMG_SHA256}"
+fi
 
 if [[ ${UPDATE_OTA} -eq 1 ]]; then
   OTA_FILE="${ROM_BUILDER_DIR}/ota/polaris.json"

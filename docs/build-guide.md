@@ -89,10 +89,13 @@ export AOSP_DIR=~/polaris-pixelos/pixelos
 ```bash
 mkdir -p ~/polaris-pixelos/keys
 cd ~/polaris-pixelos/keys
-for cert in releasekey platform shared media networkstack sdk_sandbox bluetooth; do
+for cert in releasekey platform shared media networkstack sdk_sandbox bluetooth nfc verity cyngn-app testkey; do
   "$AOSP_DIR/development/tools/make_key" "$cert" '/C=CN/ST=Local/L=Local/O=arisvia/OU=PixelOS/CN=arisvia/'
 done
 ```
+
+> - 运行 [`build.sh`](../scripts/build.sh) 时会自动将 `~/polaris-pixelos/keys` 软链到 `$AOSP_DIR/vendor/lineage-priv/keys` 并生成 `keys.mk`（使 `BUILD_KEYS` 正确标为 `release-keys`，而非外置路径导致的 `dev-keys`）。
+> - 从旧版 `test-keys` 首次切换为新生成的 `release-keys` 刷机时，**必须执行一次双清 / Format Data**；此后只要长期沿用这套密钥，全部系统升级均支持直接脏刷 / OTA。
 
 ---
 
@@ -121,4 +124,8 @@ git status
 1. **SDM845 CAF HAL 源码仓库**：`hardware/qcom-caf/sdm845/{audio,display,media}` 跟踪 `polaris-pixelos/hardware_qcom_{audio,display,media}@seventeen`（并通过 `BoardConfigCommon.mk` 固定 `QCOM_SOONG_NAMESPACE := hardware/qcom-caf/sdm845`）。
 2. **HIDL / VINTF**：`trees/device/xiaomi/sdm845-common/` 已配置 `target-level="7"` 与 `framework_compatibility_matrix.xml`，同时因非 GKI `4.19` 内核关闭了 `PRODUCT_OTA_ENFORCE_VINTF_KERNEL_REQUIREMENTS` 与 `PRODUCT_ENABLE_UFFD_GC`。
 3. **4.81 GiB Super 分区容量**：`BoardConfigCommon.mk` 已启用 **EROFS + `lz4hc`** 以容纳 PixelOS 全量 GMS；日常如需进一步释放存储/内存，参照 [optimization-and-debloat-plan.md](optimization-and-debloat-plan.md) 精简包列表。
-4. **独立内核 CI（可选）**：[`.github/workflows/build-kernel.yml`](../.github/workflows/build-kernel.yml)（基于 [`kernel/polaris.env`](../kernel/polaris.env)）可单独构建 AnyKernel3 / Fastboot `boot.img`；整包本地构建直接内联编译 `kernel/xiaomi/sdm845`。
+4. **独立内核 CI 与 `base-assets/boot.img` 维护（重要）**：
+   - [`.github/workflows/build-kernel.yml`](../.github/workflows/build-kernel.yml)（基于 [`kernel/polaris.env`](../kernel/polaris.env)）可单独构建 AnyKernel3 卡刷包与 Fastboot `boot.img`；整包本地构建直接内联编译 `kernel/xiaomi/sdm845`。
+   - **不要删除 [`base-assets`](https://github.com/polaris-pixelos/builder/releases/tag/base-assets) Release 标签**（`BASE_BOOT_URL` 指向该固定下载链接，删除会导致内核 CI 下载 404 报错）。
+   - 整包编译完成后（`build.sh` 会同步输出干净 `boot.img` 路径与 SHA256），请将 `$AOSP_DIR/out/target/product/polaris/boot.img` 直接上传**覆盖替换** `base-assets` Release 中的旧 `boot.img`，使独立线刷包内置匹配的 PixelOS 17 EROFS Ramdisk 与 cmdline。
+   - 在 `base-assets/boot.img` 完成替换前，独立内核 CI 产物**仅可使用卡刷包 `BakaSU-polaris-*.zip`**（保留手机当前 Ramdisk），切勿刷入旧底座打包的独立 `BakaSU-polaris-boot-*.img`。
