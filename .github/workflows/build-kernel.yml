@@ -1,6 +1,12 @@
 name: Build Kernel
 
 on:
+  push:
+    branches:
+      - 'main'
+    paths:
+      - 'kernel/polaris.env'
+      - '.github/workflows/build-kernel.yml'
   workflow_dispatch:
     inputs:
       release_mode:
@@ -71,6 +77,12 @@ jobs:
             SU_TYPE="bakasu"
             ENABLE_DOCKER="false"
             ENABLE_DEBUG="false"
+          elif [ "$EVENT_NAME" = "push" ]; then
+            echo "[+] Kernel profile/workflow push triggered"
+            RELEASE_MODE="artifact_only"
+            SU_TYPE="bakasu"
+            ENABLE_DOCKER="false"
+            ENABLE_DEBUG="false"
           else
             RELEASE_MODE="${{ github.event.inputs.release_mode }}"
             SU_TYPE="${{ github.event.inputs.su_type }}"
@@ -108,6 +120,7 @@ jobs:
           echo "DEVICE_MODEL=${DEVICE_MODEL:-Xiaomi Mi MIX 2S}" >> $GITHUB_ENV
           echo "KERNEL_REPO=${KERNEL_REPO}" >> $GITHUB_ENV
           echo "KERNEL_BRANCH=${KERNEL_BRANCH}" >> $GITHUB_ENV
+          echo "KERNEL_COMMIT=${KERNEL_COMMIT:-}" >> $GITHUB_ENV
           echo "KERNEL_DEFCONFIG=${KERNEL_DEFCONFIG}" >> $GITHUB_ENV
           echo "ARCH=${ARCH:-arm64}" >> $GITHUB_ENV
           echo "KERNEL_IMAGE_NAME=${KERNEL_IMAGE_NAME:-Image.gz-dtb}" >> $GITHUB_ENV
@@ -191,8 +204,23 @@ jobs:
 
       - name: Clone Kernel Source
         run: |
-          echo "[+] Cloning ${{ env.KERNEL_REPO }} (branch: ${{ env.KERNEL_BRANCH }})..."
-          git clone --depth=1 "${{ env.KERNEL_REPO }}" -b "${{ env.KERNEL_BRANCH }}" kernel-source
+          if [ -n "${{ env.KERNEL_COMMIT }}" ]; then
+            echo "[+] Fetching pinned kernel commit ${{ env.KERNEL_COMMIT }} from ${{ env.KERNEL_REPO }}..."
+            git init kernel-source
+            git -C kernel-source remote add origin "${{ env.KERNEL_REPO }}"
+            if git -C kernel-source fetch --depth=1 origin "${{ env.KERNEL_COMMIT }}"; then
+              git -C kernel-source checkout --detach FETCH_HEAD
+            else
+              git -C kernel-source fetch origin "${{ env.KERNEL_BRANCH }}"
+              git -C kernel-source checkout --detach "${{ env.KERNEL_COMMIT }}"
+            fi
+          else
+            echo "[+] Cloning ${{ env.KERNEL_REPO }} (branch: ${{ env.KERNEL_BRANCH }})..."
+            git clone --depth=1 "${{ env.KERNEL_REPO }}" -b "${{ env.KERNEL_BRANCH }}" kernel-source
+          fi
+          ACTUAL_SHA=$(git -C kernel-source rev-parse HEAD)
+          echo "[+] Checked out kernel commit: $ACTUAL_SHA"
+          echo "KERNEL_SHA=$ACTUAL_SHA" >> $GITHUB_ENV
 
       - name: Integrate Superuser Driver
         if: ${{ env.SU_TYPE != 'none' }}
@@ -567,6 +595,7 @@ jobs:
             - **Device**: `${{ env.DEVICE_MODEL }} (${{ env.DEVICE_NAME }})`
             - **Kernel Source**: `${{ env.KERNEL_REPO }}`
             - **Branch**: `${{ env.KERNEL_BRANCH }}`
+            - **Kernel Commit**: `${{ env.KERNEL_SHA }}`
             - **Toolchain**: AOSP Clang `${{ env.CLANG_DIR_NAME }}`
             - **Kernel Version**: `4.19.325${{ env.FINAL_LOCALVERSION }}`
             - **Root Solution**: `${{ env.SU_LABEL }} (${{ env.SU_TYPE }})`
@@ -602,6 +631,7 @@ jobs:
             - **Device**: `${{ env.DEVICE_MODEL }} (${{ env.DEVICE_NAME }})`
             - **Kernel Source**: `${{ env.KERNEL_REPO }}`
             - **Branch**: `${{ env.KERNEL_BRANCH }}`
+            - **Kernel Commit**: `${{ env.KERNEL_SHA }}`
             - **Toolchain**: AOSP Clang `${{ env.CLANG_DIR_NAME }}`
             - **Kernel Version**: `4.19.325${{ env.FINAL_LOCALVERSION }}`
             - **Build Date**: `${{ env.BUILD_DATE }}`

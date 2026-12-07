@@ -13,7 +13,7 @@ android_app {
     platform_apis: true,
     privileged: true,
     system_ext_specific: true,
-    overrides: ["Camera2", "Aperture", "MusicFX", "AudioFX"],
+    overrides: ["Camera2", "Aperture", "MusicFX", "AudioFX", "Stk", "BasicDreams", "BookmarkProvider", "SimAppDialog"],
 
     static_libs: [
         "org.lineageos.settings.resources",

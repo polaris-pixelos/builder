@@ -7,8 +7,9 @@
 
 ## 一、待实机回归验证项（代码已就绪）
 
-1. **内核 CI 编译与实机验证**（`polaris-pixelos/kernel_xiaomi_sdm845@seventeen` 本地已有 `b2257aa0f`、`58aa1e510`、`48fe57582` 与最新 `33bf1986f` `BINDER_FREEZE`、`a311ddbe4` `polaris_defconfig` 清理，连同 `build-kernel.yml` KSU 硬门禁待推送触发）：
-   - 通过 [build-kernel.yml](https://github.com/polaris-pixelos/builder/actions/workflows/build-kernel.yml) 触发 `release_mode=artifact_only`、`su_type=bakasu` 构建并刷入实测：
+1. **内核 CI 编译与实机验证**（`polaris-pixelos/kernel_xiaomi_sdm845@seventeen` 最新本地提交 `c5d809953` 门控他机 DTB，配合 `builder` 的 `KERNEL_COMMIT` 自动触发构建，先推内核仓再推 `builder` 即可自动运行）：
+   - 通过 [build-kernel.yml](https://github.com/polaris-pixelos/builder/actions/workflows/build-kernel.yml)（push `main` 修改 [kernel/polaris.env](../kernel/polaris.env) 自动以 `artifact_only` + `bakasu` 构建）刷入实测：
+   - 核对 `c5d809953` 仅编入 `polaris-*.dtb`（不再含 `beryllium` 等他机 DTB）；
    - BakaSU 管理器识别生效（校验 `zcat /proc/config.gz | grep CONFIG_KSU=y`）与 `dumpsys activity` `use_freezer=true`（消除 `E Freezer : Unable to read freezer info: Invalid argument`，解锁开发者选项「暂停执行已缓存的应用」）；
    - 蓝牙 3.2 Mbps UART 初始化（不再 `ReadNewHciEvent: invalid proto byte: 248`）；
    - `arm-memlat-mon` 启动状态（确认消除 `-13` `-EACCES`）；
@@ -18,7 +19,7 @@
    - 验证 Phase 1A/1B（`XiaomiParts` 非永驻、`mlipay`/`soter` 默认全关 0 进程、设置页面点开切换立即生效、充电控制原生旁路无覆写、`custom_strings` 中文无缺漏）；
    - 验证「设置 → 安全与隐私 → 更多安全与隐私设置」下 `伪装 (Spoofing)` 与 `指纹支付` 在关闭开发者选项时可见、可搜索且可正常生效；
    - 验证 Phase 2A「设置 → 系统 → 设备性能与优化」（内核预设、ZRAM 2G/3G/4G/LZ4/ZSTD 重启生效、PixelOS M3 重构版分应用温控弹窗与搜索/重置）；
-   - 验证 Phase 3 杜比全景声（「设置 → 声音与振动 → 杜比全景声」无桌面图标与常驻异常、`libswdap.so` 加载与 `vendor.dolby.hardware.dms@2.0-service` 通信无 AVC、无 `Dirac` 残留）；
+   - 验证 Phase 3 杜比全景声（「设置 → 声音与振动 → 杜比全景声」无桌面图标与常驻异常、`libswdap.so` 加载与 `vendor.dolby.hardware.dms@2.0-service` 通信无 AVC、无 `Dirac` 残留）及 `Stk`/`BasicDreams`/`BookmarkProvider`/`SimAppDialog` 已从镜像剔除；
    - 观察 NFC 冷启 `phNxpNciHal_write_unlocked` 时序与 `HealthLoop: wakealarm_event` 日志。
 
 ---
@@ -39,15 +40,7 @@
 
 ---
 
-## 三、Phase 3：可选存储与镜像减重（Dolby Atmos 已完成接入，待整包编测）
-
-- **可选镜像/内核打包减重**：
-  - 评估在自定义 Recovery 场景下关闭 `/vendor/etc/recovery.img` 打包（释出 `/vendor` ~`35 MB` EROFS）；
-  - 精简内核 DTB 打包，避免 `beryllium-*.dtb` 一并写入 `Image.gz-dtb`。
-
----
-
-## 四、Phase 4：动态栏评估与发版收敛
+## 三、Phase 4：动态栏评估与发版收敛
 
 - **动态栏（Dynamic Bar，延后评估）**：
   - 待 Phase 1–3 与整包精简稳定后再单开分支评估（可参考 AxionOS 实现，重点评估 `SystemUI` 补丁规模与对 PixelOS 季度更新合并冲突的影响）。
