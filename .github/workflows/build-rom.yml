@@ -1,0 +1,267 @@
+name: Build PixelOS ROM
+
+on:
+  workflow_dispatch:
+    inputs:
+      variant:
+        description: 'Build Variant (userdebug: daily testing / user: release build / eng)'
+        required: true
+        type: choice
+        default: 'userdebug'
+        options:
+          - 'userdebug'
+          - 'user'
+          - 'eng'
+      release_mode:
+        description: 'Publish Mode (release: GitHub Release / local_only: keep files on runner)'
+        required: true
+        type: choice
+        default: 'release'
+        options:
+          - 'release'
+          - 'local_only'
+      sync_source:
+        description: 'Run repo sync via prepare-workspace.sh before building'
+        required: false
+        type: boolean
+        default: true
+      clean_other_devices:
+        description: 'Clean non-polaris device/vendor/kernel leftovers before sync'
+        required: false
+        type: boolean
+        default: false
+      installclean:
+        description: 'Run m installclean before compiling ROM'
+        required: false
+        type: boolean
+        default: true
+      update_ota:
+        description: 'Update ota/polaris.json metadata'
+        required: false
+        type: boolean
+        default: false
+      aosp_dir:
+        description: 'Optional PixelOS source root override (empty = vars.AOSP_DIR, ../pixelos, or ~/polaris-pixelos/pixelos)'
+        required: false
+        type: string
+        default: ''
+      ccache_dir:
+        description: 'Optional ccache directory override (empty = vars.CCACHE_DIR or <aosp_parent>/ccache)'
+        required: false
+        type: string
+        default: ''
+
+permissions:
+  contents: write
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    # Self-hosted x86_64 Linux runner with >= 48 GB RAM+Swap and initialized PixelOS seventeen tree
+    runs-on: [self-hosted, linux, x64]
+    steps:
+      - name: Checkout Builder Repo
+        uses: actions/checkout@v7
+
+      - name: Resolve Paths and Check Runner Environment
+        run: |
+          AOSP_DIR="${{ github.event.inputs.aosp_dir }}"
+          [ -z "$AOSP_DIR" ] && AOSP_DIR="${{ vars.AOSP_DIR }}"
+          if [ -z "$AOSP_DIR" ]; then
+            PARENT_DIR="$(dirname "$GITHUB_WORKSPACE")"
+            if [ -d "${PARENT_DIR}/pixelos/.repo" ]; then
+              AOSP_DIR="${PARENT_DIR}/pixelos"
+            elif [ -d "$HOME/polaris-pixelos/pixelos/.repo" ]; then
+              AOSP_DIR="$HOME/polaris-pixelos/pixelos"
+            else
+              AOSP_DIR="${PARENT_DIR}/pixelos"
+            fi
+          fi
+
+          if [ ! -d "${AOSP_DIR}/.repo" ]; then
+            echo "[-] Error: AOSP_DIR '${AOSP_DIR}' does not contain an initialized .repo/ tree."
+            echo "    Initialize PixelOS seventeen first, or set vars.AOSP_DIR / input aosp_dir."
+            exit 1
+          fi
+
+          CCACHE_DIR="${{ github.event.inputs.ccache_dir }}"
+          [ -z "$CCACHE_DIR" ] && CCACHE_DIR="${{ vars.CCACHE_DIR }}"
+          [ -z "$CCACHE_DIR" ] && CCACHE_DIR="$(dirname "$AOSP_DIR")/ccache"
+          mkdir -p "$CCACHE_DIR"
+
+          RELEASE_TAG="polaris-rom-$(date +%Y%m%d-%H%M)"
+          echo "AOSP_DIR=$AOSP_DIR" >> "$GITHUB_ENV"
+          echo "CCACHE_DIR=$CCACHE_DIR" >> "$GITHUB_ENV"
+          echo "RELEASE_TAG=$RELEASE_TAG" >> "$GITHUB_ENV"
+          echo "[+] AOSP_DIR   : $AOSP_DIR"
+          echo "[+] CCACHE_DIR : $CCACHE_DIR"
+          echo "[+] RELEASE_TAG: $RELEASE_TAG"
+          free -h
+          df -h "$AOSP_DIR"
+
+      - name: Sync Workspace, Device Trees, and Patches
+        run: |
+          if [ "${{ github.event.inputs.sync_source }}" = "true" ]; then
+            echo "[+] Reverting previously applied patches before repo sync..."
+            ./scripts/apply-patches.sh --aosp-dir "$AOSP_DIR" --revert || true
+            if [ -d "$AOSP_DIR/system/media/.git" ]; then
+              git -C "$AOSP_DIR/system/media" am --abort >/dev/null 2>&1 || true
+              git -C "$AOSP_DIR/system/media" reset --hard HEAD
+              git -C "$AOSP_DIR/system/media" clean -fdx
+            fi
+
+            PREP_ARGS=(--aosp-dir "$AOSP_DIR" -j4)
+            if [ "${{ github.event.inputs.clean_other_devices }}" = "true" ]; then
+              PREP_ARGS+=(--clean-other-devices)
+            fi
+            ./scripts/prepare-workspace.sh "${PREP_ARGS[@]}"
+          else
+            echo "[*] Skipping repo sync (sync_source=false)."
+          fi
+
+          ./scripts/sync-trees.sh --aosp-dir "$AOSP_DIR"
+          ./scripts/apply-patches.sh --aosp-dir "$AOSP_DIR" --apply
+
+      - name: Stage Release Signing Keys
+        env:
+          SIGNING_KEYS_TAR_B64: ${{ secrets.SIGNING_KEYS_TAR_B64 }}
+        run: |
+          ORG_KEYS="$(dirname "$AOSP_DIR")/keys"
+          if [ -n "$SIGNING_KEYS_TAR_B64" ]; then
+            TEMP_KEYS="$RUNNER_TEMP/polaris-keys"
+            rm -rf "$TEMP_KEYS"
+            mkdir -p "$TEMP_KEYS"
+            chmod 700 "$TEMP_KEYS"
+            echo "[+] Decoding signing keys from GitHub Secret into temporary directory..."
+            printf '%s' "$SIGNING_KEYS_TAR_B64" | base64 -d | tar -xzf - -C "$TEMP_KEYS"
+            if [ ! -f "$TEMP_KEYS/releasekey.pk8" ]; then
+              echo "[-] Error: SIGNING_KEYS_TAR_B64 archive missing releasekey.pk8!"
+              exit 1
+            fi
+            chmod 600 "$TEMP_KEYS"/*.pk8 2>/dev/null || true
+            echo "STAGED_KEYS_DIR=$TEMP_KEYS" >> "$GITHUB_ENV"
+            echo "TEMP_KEYS_USED=true" >> "$GITHUB_ENV"
+          elif [ -f "$ORG_KEYS/releasekey.pk8" ]; then
+            echo "[+] Using pre-staged runner signing keys in $ORG_KEYS"
+            echo "STAGED_KEYS_DIR=$ORG_KEYS" >> "$GITHUB_ENV"
+            echo "TEMP_KEYS_USED=false" >> "$GITHUB_ENV"
+          else
+            echo "[!] Warning: No SIGNING_KEYS_TAR_B64 secret or local keys/ found; falling back to test-keys."
+            echo "STAGED_KEYS_DIR=" >> "$GITHUB_ENV"
+            echo "TEMP_KEYS_USED=false" >> "$GITHUB_ENV"
+          fi
+
+      - name: Build PixelOS ROM
+        run: |
+          BUILD_ARGS=(
+            --aosp-dir "$AOSP_DIR"
+            --variant "${{ github.event.inputs.variant }}"
+            --release-tag "$RELEASE_TAG"
+          )
+          if [ "${{ github.event.inputs.installclean }}" = "true" ]; then
+            BUILD_ARGS+=(--installclean)
+          fi
+          if [ -n "${STAGED_KEYS_DIR:-}" ]; then
+            BUILD_ARGS+=(--keys-dir "$STAGED_KEYS_DIR")
+          fi
+          if [ "${{ github.event.inputs.update_ota }}" = "true" ]; then
+            BUILD_ARGS+=(--update-ota)
+          fi
+
+          ./scripts/build.sh "${BUILD_ARGS[@]}"
+
+          OUT_DIR_TARGET="${AOSP_DIR}/out/target/product/polaris"
+          ROM_ZIP="$(ls -1t "${OUT_DIR_TARGET}"/PixelOS_*.zip 2>/dev/null | head -n 1 || true)"
+          if [ -z "$ROM_ZIP" ] || [ ! -f "$ROM_ZIP" ]; then
+            echo "[-] Error: Expected PixelOS_*.zip not found in ${OUT_DIR_TARGET}"
+            exit 1
+          fi
+
+          ROM_NAME="$(basename "$ROM_ZIP")"
+          ROM_SIZE="$(stat -c %s "$ROM_ZIP")"
+          ROM_SHA256="$(sha256sum "$ROM_ZIP" | awk '{print $1}')"
+          BOOT_IMG="${OUT_DIR_TARGET}/boot.img"
+          BOOT_SHA256="$(sha256sum "$BOOT_IMG" | awk '{print $1}')"
+
+          echo "ROM_ZIP_PATH=$ROM_ZIP" >> "$GITHUB_ENV"
+          echo "ROM_ZIP_NAME=$ROM_NAME" >> "$GITHUB_ENV"
+          echo "ROM_ZIP_SIZE=$ROM_SIZE" >> "$GITHUB_ENV"
+          echo "ROM_SHA256=$ROM_SHA256" >> "$GITHUB_ENV"
+          echo "BOOT_IMG_PATH=$BOOT_IMG" >> "$GITHUB_ENV"
+          echo "BOOT_SHA256=$BOOT_SHA256" >> "$GITHUB_ENV"
+
+          {
+            echo "### PixelOS seventeen Build Summary (\`polaris\`)"
+            echo "- **Variant**: \`${{ github.event.inputs.variant }}\`"
+            echo "- **Signed With**: \`$( [ -n "${STAGED_KEYS_DIR:-}" ] && echo 'release-keys' || echo 'test-keys' )\`"
+            echo "- **ROM Zip**: \`${ROM_NAME}\` (${ROM_SIZE} bytes)"
+            echo "- **ROM SHA256**: \`${ROM_SHA256}\`"
+            echo "- **Clean boot.img SHA256**: \`${BOOT_SHA256}\`"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Stage Release Files (Handle 2 GiB GitHub Asset Limit)
+        if: ${{ github.event.inputs.release_mode == 'release' }}
+        run: |
+          RELEASE_STAGE="$RUNNER_TEMP/release-stage"
+          rm -rf "$RELEASE_STAGE"
+          mkdir -p "$RELEASE_STAGE"
+
+          cp -f "$BOOT_IMG_PATH" "$RELEASE_STAGE/boot.img"
+          if [ "${{ github.event.inputs.update_ota }}" = "true" ] && [ -f "ota/polaris.json" ]; then
+            cp -f "ota/polaris.json" "$RELEASE_STAGE/polaris.json"
+          fi
+          {
+            echo "$ROM_SHA256  $ROM_ZIP_NAME"
+            echo "$BOOT_SHA256  boot.img"
+          } > "$RELEASE_STAGE/SHA256SUMS.txt"
+
+          # GitHub Releases enforces a 2 GiB (2,147,483,648 bytes) per-asset limit
+          if [ "$ROM_ZIP_SIZE" -le 2147483648 ]; then
+            ln -sf "$ROM_ZIP_PATH" "$RELEASE_STAGE/$ROM_ZIP_NAME"
+            echo "SPLIT_UPLOAD=false" >> "$GITHUB_ENV"
+          else
+            echo "[*] ROM zip (${ROM_ZIP_SIZE} bytes) exceeds 2 GiB GitHub Release limit; splitting into 1900 MiB parts..."
+            split -b 1900M -d -a 2 "$ROM_ZIP_PATH" "$RELEASE_STAGE/${ROM_ZIP_NAME}.part"
+            (cd "$RELEASE_STAGE" && sha256sum "${ROM_ZIP_NAME}.part"* >> SHA256SUMS.txt)
+            echo "SPLIT_UPLOAD=true" >> "$GITHUB_ENV"
+          fi
+          echo "RELEASE_STAGE=$RELEASE_STAGE" >> "$GITHUB_ENV"
+
+      - name: Publish PixelOS ROM Release
+        if: ${{ github.event.inputs.release_mode == 'release' }}
+        uses: softprops/action-gh-release@v3
+        with:
+          tag_name: ${{ env.RELEASE_TAG }}
+          name: PixelOS 17 for Xiaomi Mi MIX 2S (${{ env.RELEASE_TAG }})
+          body: |
+            ### PixelOS `seventeen` (`polaris`) ROM Build
+            - **Device**: `Xiaomi Mi MIX 2S (polaris)`
+            - **Variant**: `${{ github.event.inputs.variant }}`
+            - **ROM File**: `${{ env.ROM_ZIP_NAME }}` (`${{ env.ROM_ZIP_SIZE }}` bytes)
+            - **ROM SHA256**: `${{ env.ROM_SHA256 }}`
+            - **Clean `boot.img` SHA256**: `${{ env.BOOT_SHA256 }}`
+            - **Split Upload (>2 GiB)**: `${{ env.SPLIT_UPLOAD }}`
+
+            > 若包体大于 2 GiB 被拆分为 `.part00` / `.part01`：
+            > 下载全部片段后合并并校验：
+            > ```bash
+            > cat ${{ env.ROM_ZIP_NAME }}.part* > ${{ env.ROM_ZIP_NAME }}
+            > sha256sum -c SHA256SUMS.txt
+            > ```
+          files: |
+            ${{ env.RELEASE_STAGE }}/*
+
+      - name: Cleanup Temporary Signing Keys and Stage
+        if: always()
+        run: |
+          if [ "${TEMP_KEYS_USED:-false}" = "true" ] && [ -n "${STAGED_KEYS_DIR:-}" ]; then
+            LINK_PATH="${AOSP_DIR}/vendor/lineage-priv/keys"
+            if [ -L "$LINK_PATH" ] && [ "$(readlink -f "$LINK_PATH")" = "$(readlink -f "$STAGED_KEYS_DIR")" ]; then
+              rm -f "$LINK_PATH"
+            fi
+            rm -rf "$STAGED_KEYS_DIR"
+          fi
+          rm -rf "$RUNNER_TEMP/release-stage"

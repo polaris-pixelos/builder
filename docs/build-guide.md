@@ -89,7 +89,7 @@ export AOSP_DIR=~/polaris-pixelos/pixelos
 ```bash
 mkdir -p ~/polaris-pixelos/keys
 cd ~/polaris-pixelos/keys
-for cert in releasekey platform shared media networkstack sdk_sandbox bluetooth nfc verity cyngn-app testkey; do
+for cert in releasekey platform shared media networkstack sdk_sandbox bluetooth nfc verity cyngn-app; do
   "$AOSP_DIR/development/tools/make_key" "$cert" '/C=CN/ST=Local/L=Local/O=arisvia/OU=PixelOS/CN=arisvia/'
 done
 ```

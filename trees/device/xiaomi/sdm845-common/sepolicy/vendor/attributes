@@ -1,0 +1,6 @@
+attribute hal_dms;
+expandattribute hal_dms true;
+attribute hal_dms_client;
+expandattribute hal_dms_client true;
+attribute hal_dms_server;
+expandattribute hal_dms_server false;

@@ -5,23 +5,34 @@
 
 ---
 
-## 一、待实机回归验证项（代码已就绪）
+## 一、已确认待修复与待验证项（`20261207-1320` 真机 `9d4b969` 实测反馈）
 
-1. **内核 CI 编译与实机验证**（`polaris-pixelos/kernel_xiaomi_sdm845@seventeen` 最新本地提交 `c5d809953` 门控他机 DTB，配合 `builder` 的 `KERNEL_COMMIT` 自动触发构建，先推内核仓再推 `builder` 即可自动运行）：
-   - 通过 [build-kernel.yml](https://github.com/polaris-pixelos/builder/actions/workflows/build-kernel.yml)（push `main` 修改 [kernel/polaris.env](../kernel/polaris.env) 自动以 `artifact_only` + `bakasu` 构建）刷入实测：
-   - 核对 `c5d809953` 仅编入 `polaris-*.dtb`（不再含 `beryllium` 等他机 DTB）；
-   - BakaSU 管理器识别生效（校验 `zcat /proc/config.gz | grep CONFIG_KSU=y`）与 `dumpsys activity` `use_freezer=true`（消除 `E Freezer : Unable to read freezer info: Invalid argument`，解锁开发者选项「暂停执行已缓存的应用」）；
-   - 蓝牙 3.2 Mbps UART 初始化（不再 `ReadNewHciEvent: invalid proto byte: 248`）；
-   - `arm-memlat-mon` 启动状态（确认消除 `-13` `-EACCES`）；
-   - `cat /proc/sys/net/core/default_qdisc` 默认即为 `fq`。
-2. **整包下一轮编译与 `base-assets/boot.img` 更新**：
-   - 整包编完后，务必将产物目录中的干净 `out/target/product/polaris/boot.img` 上传**覆盖替换** GitHub Release [`base-assets`](https://github.com/polaris-pixelos/builder/releases/tag/base-assets) 内的旧 `boot.img`（不要删 tag）；**替换前禁止刷入独立内核 CI 产出的 `BakaSU-polaris-boot-*.img`**（旧 Ramdisk 会导致 init exit 127 启动循环），仅在 Recovery 刷入 `BakaSU-polaris-*.zip`；
-   - 验证 `fpc1020` 指纹冷启无 `mDevice == nullptr` 崩溃；`system_suspend` 4 处 `sysfs_wakeup` 无 AVC；
-   - 验证 Phase 1A/1B（`XiaomiParts` 非永驻、`mlipay`/`soter` 默认全关 0 进程、设置页面点开切换立即生效、充电控制原生旁路无覆写、`custom_strings` 中文无缺漏）；
-   - 验证「设置 → 安全与隐私 → 更多安全与隐私设置」下 `伪装 (Spoofing)` 与 `指纹支付` 在关闭开发者选项时可见、可搜索且可正常生效；
-   - 验证 Phase 2A「设置 → 系统 → 设备性能与优化」（内核预设、ZRAM 2G/3G/4G/LZ4/ZSTD 重启生效、PixelOS M3 重构版分应用温控弹窗与搜索/重置）；
-   - 验证 Phase 3 杜比全景声（「设置 → 声音与振动 → 杜比全景声」无桌面图标与常驻异常、`libswdap.so` 加载与 `vendor.dolby.hardware.dms@2.0-service` 通信无 AVC、无 `Dirac` 残留）及 `Stk`/`BasicDreams`/`BookmarkProvider`/`SimAppDialog`/`TouchGestures` 已从镜像剔除；
-   - 观察 NFC 冷启 `phNxpNciHal_write_unlocked` 时序与 `HealthLoop: wakealarm_event` 日志。
+### 1.1 本轮真机新暴露待修问题（下一轮优先处理）
+1. **蓝牙 HAL 3.2 Mbps 初始化失败循环（高优）**：
+   - 现象：`sys.init.updatable_crashing=1`、`sys.init.updatable_crashing_process_name=vendor.bluetooth-1-0-qti`；`com.android.bluetooth` 持续触发 `hci_hal_impl_android.cc:103 waitForInitialization: Can't start HAL`（`SIGABRT`）。
+   - 日志定位：`vendor.qti.bluetooth@1.0-patch_dl_manager` 在 `115200 bps` 读取 `Chipset Version (0x40a12224)` 成功，随后 `userial_vendor_set_baud` 切换 `/dev/ttyHS0` 至 `3200000 bps` 并开流控后立即报错 `ReadNewHciEvent: Got an invalid proto byte: 248`（内核已包含 `b2257aa0f` 提频至 128 MHz）。
+   - 下一步：核对 `polaris` 设备树/时钟驱动下 `qupv3_wrap0_s6` 实际父时钟与 `3.2 Mbps` 分频精度，或检查 `cherokee` 波特率协商/固件配置。
+2. **指纹 HAL 启动崩溃及 `persist.vendor.sys.fp.vendor=none`（高优）**：
+   - 现象：冷启 `pid 1508` 在 `Fingerprint::createSession` → `Session::Session` 触发 `SIGSEGV`（`fault addr 0x00000000000000c0`，即 `mDevice == nullptr` 下解引用 `mDevice->set_active_group`）；重启为 `pid 3207` 后进程存活，但 `[persist.vendor.sys.fp.vendor]` 仍为 `none`。
+   - 内核证据：`goodix_fp` probe 返回 `-22`，`fpc1020_probe: ok` 且曾加载 `fpcpol`，但 `Fingerprint::Fingerprint()` 中 `openFingerprintHal()` 未能返回有效 `mDevice`（设置 `persist.vendor.sys.fp.vendor=none`），连带影响指纹录入与 `IFAAService` 厂商识别。
+   - 下一步：抓取开机早段 `vendor.fingerprint-default`（`ALOGE`/`ALOGD`）日志，排查 `fpc` 预编译库加载、`qseecom` 时序或 SELinux/权限问题，并为空指针 `mDevice` 增加防护。
+3. **NXP NFC 开机多次写失败与 HAL 崩溃重启（中优）**：
+   - 现象：开机 `20:57:36`–`20:57:47` 内核 `nq-nci 1-0028` 连续打印 `nfc_write: failed to write -107`（`-ENOTCONN`），`android.hardware.nfc-service.nxp` 在 `phNxpNciHal_write_unlocked` 连续中止 6 次（后几次位于 `phNxpNciHal_core_initialized`）；待 `pid 6710` 稳态后 `[nfc.initialized]: [true]`、`dumpsys nfc` `mState=on`，但 `[nfc.core_reset_ntf_count]: [0]`。
+   - 下一步：检查 [libnfc-nxp.conf](../trees/device/xiaomi/polaris/nfc/libnfc-nxp.conf) 与 NXP AIDL HAL eSE/上电重置配置，消除开机 6 次 HAL 崩溃并实测刷卡/读卡。
+4. **Binder 冻结状态回调 `-38`（`-ENOSYS`，中低优）**：
+   - 现象：虽然内核 `33bf1986f` 已合入 `BINDER_FREEZE`/`BINDER_GET_FROZEN_INFO`/`BR_FROZEN_REPLY` 且 `dumpsys activity` `use_freezer=true` 正常，但 Android 17 的 `AudioFlinger`（Warning）与 `SensorService`（`Error: Failed to addFrozenStateChangeCallback ... error=-38. Cleaning up linkToDeath and aborting registration.`）调用新版冻结回调返回 `-38`。
+   - 下一步：评估回移植 `BC_REQUEST_FREEZE_NOTIFICATION` / `BR_FROZEN_BINDER` 至 `kernel_xiaomi_sdm845/drivers/android/binder.c`。
+5. **OTA / `base-assets/boot.img` / Recovery 同步（发布收尾）**：
+   - 用具有 `Contents: write` 权限的 Token（或手动在网页端）将已编好的干净 `boot.img`（SHA256 `d900c3fe...`）替换上传至 [`base-assets`](https://github.com/polaris-pixelos/builder/releases/tag/base-assets)（不要删 tag）；
+   - 当前卡刷 `updater-script` 仅更新 `boot`/`vbmeta`/动态分区，需首次 `fastboot flash recovery recovery.img`（或后续在 Updater 启用 `persist.vendor.recovery_update=true` 由 `/vendor/bin/install-recovery.sh` 刷入 `/vendor/etc/recovery.img`）将旧 Recovery 升级为含个人 `release-keys` 的新版，此后卡刷与 OTA 即可免警告验签；待功能稳定后接入在线 OTA（Cloudflare）。
+
+### 1.2 待实机交互验证项（底层已确认生效，待界面点测）
+- **已由 `9d4b969` 日志确认生效**：`ro.build.tags=release-keys`、`Enforcing` 0 `avc: denied`、`arm-memlat-mon` 6 枚 devfreq 调速器全注册（`-13` 已消除）、`zram0`（`2795 MiB`）、`BBR+FQ`、`bpfloader`/`use_freezer=true`（`E Freezer` 已消除）、杜比全景声 `vendor.dolby.hardware.dms@2.0-service` + `DAP` 音效与 Play 商店更新 WebView（`145.0.7632.218`）正常。
+- **待人工点按设置页与内核 CI 验证**：
+  - [build-kernel.yml](../.github/workflows/build-kernel.yml)（移除 `enable_debug`/`kernel_localversion` 后）跑一轮 `artifact_only` + `bakasu` 构建：核对仅含 `polaris-*.dtb`（`c5d809953`）及 BakaSU 管理器识别（`CONFIG_KSU=y`）；
+  - **刷机安全提醒**：替换 `base-assets/boot.img` 前**禁止**刷入旧 `boot.img` 打包的 `BakaSU-polaris-boot-*.img`，仅可在 Recovery 刷入 `BakaSU-polaris-*.zip`；
+  - 人工点测 Phase 1A/1B（`XiaomiParts` 非永驻、`mlipay`/`soter` 默认 0 进程与开关、旁路供电磁贴、关闭开发者选项时「伪装」与「指纹支付」可见与搜索、`custom_strings` 中文无缺漏）；
+  - 人工点测 Phase 2A（「设置 → 系统 → 设备性能与优化」预设切换、ZRAM 2G/3G/4G/LZ4/ZSTD 重启、PixelOS M3 分应用温控弹窗与搜索重置）与 Phase 3 杜比全景声音效切换。
 
 ---
 

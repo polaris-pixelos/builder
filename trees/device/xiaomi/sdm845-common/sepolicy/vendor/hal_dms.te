@@ -1,4 +1,8 @@
-hal_attribute(dms)
+neverallow { hal_dms_server -halserverdomain } domain:process fork;
+build_test_only(`
+neverallow { hal_dms_server -hal_dms } domain:process fork;
+neverallow { hal_dms_client -halclientdomain } domain:process fork;
+')
 
 binder_call(hal_dms_client, hal_dms_server)
 

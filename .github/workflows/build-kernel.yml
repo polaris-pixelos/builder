@@ -34,16 +34,6 @@ on:
         required: false
         type: boolean
         default: false
-      enable_debug:
-        description: 'Include boot crash logger & diagnostic probe in flashable zip'
-        required: false
-        type: boolean
-        default: false
-      kernel_localversion:
-        description: 'Kernel Version Suffix (e.g. -BakaSU-polaris; empty = auto-derived from root solution and device)'
-        required: false
-        type: string
-        default: ''
   schedule:
     - cron: '0 20 * * *'
 
@@ -76,18 +66,15 @@ jobs:
             RELEASE_MODE="nightly"
             SU_TYPE="bakasu"
             ENABLE_DOCKER="false"
-            ENABLE_DEBUG="false"
           elif [ "$EVENT_NAME" = "push" ]; then
             echo "[+] Kernel profile/workflow push triggered"
             RELEASE_MODE="artifact_only"
             SU_TYPE="bakasu"
             ENABLE_DOCKER="false"
-            ENABLE_DEBUG="false"
           else
             RELEASE_MODE="${{ github.event.inputs.release_mode }}"
             SU_TYPE="${{ github.event.inputs.su_type }}"
             ENABLE_DOCKER="${{ github.event.inputs.enable_docker }}"
-            ENABLE_DEBUG="${{ github.event.inputs.enable_debug }}"
           fi
 
           case "$SU_TYPE" in
@@ -103,7 +90,6 @@ jobs:
           echo "SU_TYPE=$SU_TYPE" >> $GITHUB_ENV
           echo "SU_LABEL=$SU_LABEL" >> $GITHUB_ENV
           echo "ENABLE_DOCKER=$ENABLE_DOCKER" >> $GITHUB_ENV
-          echo "ENABLE_DEBUG=${ENABLE_DEBUG:-false}" >> $GITHUB_ENV
           echo "Superuser provider: $SU_LABEL ($SU_TYPE)"
 
           CONFIG_FILE="kernel/polaris.env"
@@ -130,11 +116,7 @@ jobs:
           echo "KSU_HOOK_METHOD=${KSU_HOOK_METHOD:-manual}" >> $GITHUB_ENV
           echo "CHECK_CONFIGS=${CHECK_CONFIGS:-}" >> $GITHUB_ENV
 
-          INPUT_LV="${{ github.event.inputs.kernel_localversion }}"
-          if [ -n "$INPUT_LV" ]; then
-            [[ "$INPUT_LV" != -* ]] && INPUT_LV="-$INPUT_LV"
-            FINAL_LOCALVERSION="$INPUT_LV"
-          elif [ "$RELEASE_MODE" = "nightly" ]; then
+          if [ "$RELEASE_MODE" = "nightly" ]; then
             FINAL_LOCALVERSION="-${SU_LABEL}-${DEVICE_NAME}-nightly"
           else
             FINAL_LOCALVERSION="${KERNEL_LOCALVERSION:--${SU_LABEL}-${DEVICE_NAME}}"
@@ -404,7 +386,7 @@ jobs:
           echo "[+] Copying kernel image..."
           cp "${{ env.KERNEL_OUTPUT_BIN }}" ./kernel-new
 
-          echo "[+] Generating native 64-bit installer update-binary (Debug Probe: ${{ env.ENABLE_DEBUG }})..."
+          echo "[+] Generating native 64-bit installer update-binary..."
           cat > META-INF/com/google/android/update-binary << 'EOF'
           #!/system/bin/sh
           # Native Baka-Flash Engine for Android (64-bit ARM64, Zero-Bloat)
@@ -438,42 +420,6 @@ jobs:
           rm -rf "$WORKDIR" 2>/dev/null
           mkdir -p "$WORKDIR"
           cd "$WORKDIR" || abort "Failed to create working directory in /tmp."
-
-          # =========================================================
-          # Diagnostic Probe (Conditionally injected when enable_debug=true)
-          # =========================================================
-          PROBE_ENABLED="${{ env.ENABLE_DEBUG }}"
-          if [ "$PROBE_ENABLED" = "true" ]; then
-            ui_print "[*] [DEBUG MODE] Probing for previous boot crash logs..."
-            mount -t pstore pstore /sys/fs/pstore 2>/dev/null
-            mkdir -p /cache 2>/dev/null
-            for cb in /dev/block/by-name/cache /dev/block/bootdevice/by-name/cache /dev/block/platform/soc/*/by-name/cache; do
-              if [ -e "$cb" ]; then
-                mount -t ext4 "$cb" /cache 2>/dev/null
-                break
-              fi
-            done
-            mkdir -p /cache/debug_logs 2>/dev/null
-            chmod 777 /cache/debug_logs 2>/dev/null
-            OUT="/cache/debug_logs/bootlog.txt"
-            rm -f "$OUT" 2>/dev/null
-            if [ -d /sys/fs/pstore ]; then
-              for f in /sys/fs/pstore/*; do
-                if [ -f "$f" ]; then
-                  echo "=== PSTORE: $(basename $f) ===" >> "$OUT"
-                  cat "$f" >> "$OUT" 2>&1
-                fi
-              done
-            fi
-            if [ -f /proc/last_kmsg ]; then
-              echo "=== PROC LAST_KMSG ===" >> "$OUT"
-              cat /proc/last_kmsg >> "$OUT" 2>&1
-            fi
-            if [ -s "$OUT" ]; then
-              SZ=$(ls -l "$OUT" 2>/dev/null | awk '{print $5}')
-              ui_print "[!] FOUND CRASH LOG: /cache/debug_logs/bootlog.txt ($SZ bytes)"
-            fi
-          fi
 
           ui_print "[*] Extracting flasher tools and kernel..."
           unzip -o "$ZIPFILE" "tools/magiskboot" "kernel-new" -d "$WORKDIR" >/dev/null 2>&1

@@ -95,7 +95,7 @@ Android 16/17 将 eBPF 运行时要求提升到 5.10+ 对齐水平，原生 4.19
 - **双产物输出**：
   - Recovery 卡刷包：基于 AnyKernel3（`*-polaris-*.zip`）。
   - Fastboot 独立 `boot.img`：自动拉取 `BASE_BOOT_URL` 并通过 `kernel/tools/magiskboot-x86_64` 重新打包为可直接 `fastboot flash boot` 的完整镜像。
-- **触发方式**：在 GitHub Actions 页面手动触发 `Build Kernel`（可选 `release` / `nightly` / `artifact_only`，以及 `su_type`、`enable_docker`、`enable_debug`、`kernel_localversion`）。
+- **触发方式**：在 GitHub Actions 页面手动触发 `Build Kernel`（可选 `release` / `nightly` / `artifact_only`，以及 `su_type`、`enable_docker`）。
 
 ---
 
