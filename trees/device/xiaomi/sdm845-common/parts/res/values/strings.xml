@@ -115,7 +115,7 @@
 
     <!-- Device performance & optimization -->
     <string name="perf_hub_title">Performance &amp; optimization</string>
-    <string name="perf_hub_summary">Kernel presets, RAM Plus (ZRAM), thermal profiles, and app freezer</string>
+    <string name="perf_hub_summary">Kernel presets, RAM Plus (ZRAM), and per-app thermal profiles</string>
     <string name="perf_kernel_category">Kernel &amp; scheduling</string>
     <string name="perf_profile_title">Kernel performance preset</string>
     <string name="perf_profile_powersave">Power saver</string>
@@ -133,7 +133,5 @@
     <string name="zram_status_title">Active ZRAM status</string>
     <string name="zram_status_active">Currently active: %1$d MB swap. Changes take effect after reboot.</string>
     <string name="zram_status_inactive">Currently inactive (0 MB). Changes take effect after reboot.</string>
-    <string name="perf_thermal_bg_category">Thermal &amp; app freezing</string>
-    <string name="perf_cached_freezer_title">Suspend execution for cached apps</string>
-    <string name="perf_cached_freezer_summary">Freeze cached background processes natively via cgroup v2 freezer (requires reboot)</string>
+    <string name="perf_thermal_category">App thermal</string>
 </resources>

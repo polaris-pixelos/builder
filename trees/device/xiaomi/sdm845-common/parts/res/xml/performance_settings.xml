@@ -54,20 +54,13 @@
     </PreferenceCategory>
 
     <PreferenceCategory
-        android:key="perf_thermal_bg_category"
-        android:title="@string/perf_thermal_bg_category">
+        android:key="perf_thermal_category"
+        android:title="@string/perf_thermal_category">
 
         <Preference
             android:key="perf_thermal_profiles"
             android:summary="@string/thermal_summary"
             android:title="@string/thermal_title" />
-
-        <SwitchPreferenceCompat
-            android:defaultValue="true"
-            android:key="perf_cached_freezer"
-            android:persistent="false"
-            android:summary="@string/perf_cached_freezer_summary"
-            android:title="@string/perf_cached_freezer_title" />
 
     </PreferenceCategory>
 

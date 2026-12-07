@@ -6,14 +6,12 @@
 
 package org.lineageos.settings.perf;
 
-import android.content.Context;
 import android.content.Intent;
 import android.os.Bundle;
 
 import androidx.preference.ListPreference;
 import androidx.preference.Preference;
 import androidx.preference.PreferenceFragmentCompat;
-import androidx.preference.SwitchPreferenceCompat;
 
 import org.lineageos.settings.R;
 import org.lineageos.settings.thermal.ThermalActivity;
@@ -23,14 +21,12 @@ public class PerformanceFragment extends PreferenceFragmentCompat
 
     private static final String KEY_ZRAM_STATUS = "zram_status";
     private static final String KEY_THERMAL_PROFILES = "perf_thermal_profiles";
-    private static final String KEY_CACHED_FREEZER = "perf_cached_freezer";
 
     private ListPreference mProfilePref;
     private ListPreference mZramSizePref;
     private ListPreference mZramCompPref;
     private Preference mZramStatusPref;
     private Preference mThermalPref;
-    private SwitchPreferenceCompat mFreezerPref;
 
     @Override
     public void onCreatePreferences(Bundle savedInstanceState, String rootKey) {
@@ -41,7 +37,6 @@ public class PerformanceFragment extends PreferenceFragmentCompat
         mZramCompPref = findPreference(PerformanceUtils.PREF_ZRAM_COMP);
         mZramStatusPref = findPreference(KEY_ZRAM_STATUS);
         mThermalPref = findPreference(KEY_THERMAL_PROFILES);
-        mFreezerPref = findPreference(KEY_CACHED_FREEZER);
 
         if (mProfilePref != null) {
             mProfilePref.setOnPreferenceChangeListener(this);
@@ -55,9 +50,6 @@ public class PerformanceFragment extends PreferenceFragmentCompat
         if (mThermalPref != null) {
             mThermalPref.setOnPreferenceClickListener(this);
         }
-        if (mFreezerPref != null) {
-            mFreezerPref.setOnPreferenceChangeListener(this);
-        }
 
         refreshUi();
     }
@@ -70,7 +62,6 @@ public class PerformanceFragment extends PreferenceFragmentCompat
 
     @Override
     public boolean onPreferenceChange(Preference preference, Object newValue) {
-        Context context = requireContext();
         String key = preference.getKey();
 
         if (PerformanceUtils.PREF_PROFILE.equals(key)) {
@@ -87,10 +78,6 @@ public class PerformanceFragment extends PreferenceFragmentCompat
         }
         if (PerformanceUtils.PREF_ZRAM_COMP.equals(key)) {
             PerformanceUtils.setZramCompression((String) newValue);
-            return true;
-        }
-        if (KEY_CACHED_FREEZER.equals(key)) {
-            PerformanceUtils.setCachedAppsFreezerEnabled(context, Boolean.TRUE.equals(newValue));
             return true;
         }
         return false;
@@ -122,9 +109,6 @@ public class PerformanceFragment extends PreferenceFragmentCompat
             mZramStatusPref.setSummary(activeMb > 0
                     ? getString(R.string.zram_status_active, activeMb)
                     : getString(R.string.zram_status_inactive));
-        }
-        if (mFreezerPref != null && getContext() != null) {
-            mFreezerPref.setChecked(PerformanceUtils.isCachedAppsFreezerEnabled(requireContext()));
         }
     }
 }

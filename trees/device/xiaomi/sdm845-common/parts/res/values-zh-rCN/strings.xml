@@ -62,7 +62,7 @@
 
     <!-- Device performance & optimization -->
     <string name="perf_hub_title">设备性能与优化</string>
-    <string name="perf_hub_summary">内核调度预设、RAM Plus (ZRAM)、温控配置与原生墓碑冻结</string>
+    <string name="perf_hub_summary">内核调度预设、RAM Plus (ZRAM) 与分应用温控配置</string>
     <string name="perf_kernel_category">内核与调度</string>
     <string name="perf_profile_title">内核性能预设</string>
     <string name="perf_profile_powersave">省电模式</string>
@@ -80,7 +80,5 @@
     <string name="zram_status_title">当前 ZRAM 状态</string>
     <string name="zram_status_active">当前生效：%1$d MB；修改容量或算法后需重启生效。</string>
     <string name="zram_status_inactive">当前未启用（0 MB）；修改配置后需重启生效。</string>
-    <string name="perf_thermal_bg_category">温控与后台冻结</string>
-    <string name="perf_cached_freezer_title">暂停缓存应用执行（原生墓碑）</string>
-    <string name="perf_cached_freezer_summary">通过内核 cgroup v2 freezer 冻结后台缓存进程（修改后需重启生效）</string>
+    <string name="perf_thermal_category">分应用温控</string>
 </resources>

@@ -6,10 +6,7 @@
 
 package org.lineageos.settings.perf;
 
-import android.content.ContentResolver;
-import android.content.Context;
 import android.os.SystemProperties;
-import android.provider.Settings;
 import android.text.TextUtils;
 import android.util.Log;
 
@@ -33,8 +30,6 @@ public final class PerformanceUtils {
     public static final String ZRAM_OFF = "off";
     public static final String ZRAM_DEFAULT_SIZE = "3g";
     public static final String ZRAM_DEFAULT_COMP = "lz4";
-
-    private static final String SETTING_CACHED_APPS_FREEZER = "cached_apps_freezer";
 
     private PerformanceUtils() {
     }
@@ -82,17 +77,5 @@ public final class PerformanceUtils {
             Log.e(TAG, "Failed to read SwapTotal from /proc/meminfo", e);
         }
         return 0L;
-    }
-
-    public static boolean isCachedAppsFreezerEnabled(Context context) {
-        String value = Settings.Global.getString(
-                context.getContentResolver(), SETTING_CACHED_APPS_FREEZER);
-        return !"disabled".equals(value);
-    }
-
-    public static void setCachedAppsFreezerEnabled(Context context, boolean enabled) {
-        ContentResolver cr = context.getContentResolver();
-        Settings.Global.putString(cr, SETTING_CACHED_APPS_FREEZER,
-                enabled ? "enabled" : "disabled");
     }
 }
