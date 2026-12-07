@@ -1,31 +1,31 @@
 # PixelOS `seventeen` (`polaris`) 待办优化与精简规划
 
 > **溯源说明**：已完成并落地的修复、减负裁剪、补丁与增强功能（Phase 0 / Phase 1A / Phase 1B / Phase 2A）已全部归档至 **[enhancements-and-diff.md](enhancements-and-diff.md)**（不再重复占用本规划）。本文档仅记录**尚未完成 / 待验证**的后续任务。
-> **硬件与空间基线（`9d4b969` 真机 `CP2A.260605.016` / `4.19.325-BakaSU-polaris+`）**：`6 GB RAM` + `4.81 GiB` Super 分区（EROFS 只读分区已用 `2.81 GiB`，余量近 `2 GiB`）；规划重心是减少 **6 GB 内存常驻消耗**、补强核心音视频/系统体验并保持对 PixelOS 上游的低冲突可跟踪性。
+> **硬件与空间基线（`9d4b969` 真机 `CP2A.260605.016` / `4.19.325` 整包内核）**：`6 GB RAM` + `4.81 GiB` Super 分区（EROFS 只读分区已用 `2.81 GiB`，余量近 `2 GiB`）；规划重心是减少 **6 GB 内存常驻消耗**、补强核心音视频/系统体验并保持对 PixelOS 上游的低冲突可跟踪性。
 
 ---
 
 ## 一、待实机回归验证项（代码已就绪）
 
-1. **内核 CI 编译与实机验证**（`polaris-pixelos/kernel_xiaomi_sdm845@seventeen` 已推送 `b2257aa0f`、`58aa1e510`、`48fe57582`）：
+1. **内核 CI 编译与实机验证**（`polaris-pixelos/kernel_xiaomi_sdm845@seventeen` 本地已有 `b2257aa0f`、`58aa1e510`、`48fe57582` 与最新 `33bf1986f` `BINDER_FREEZE`、`a311ddbe4` `polaris_defconfig` 清理，连同 `build-kernel.yml` KSU 硬门禁待推送触发）：
    - 通过 [build-kernel.yml](https://github.com/polaris-pixelos/builder/actions/workflows/build-kernel.yml) 触发 `release_mode=artifact_only`、`su_type=bakasu` 构建并刷入实测：
+   - BakaSU 管理器识别生效（校验 `zcat /proc/config.gz | grep CONFIG_KSU=y`）与 `dumpsys activity` `use_freezer=true`（消除 `E Freezer : Unable to read freezer info: Invalid argument`，解锁开发者选项「暂停执行已缓存的应用」）；
    - 蓝牙 3.2 Mbps UART 初始化（不再 `ReadNewHciEvent: invalid proto byte: 248`）；
    - `arm-memlat-mon` 启动状态（确认消除 `-13` `-EACCES`）；
    - `cat /proc/sys/net/core/default_qdisc` 默认即为 `fq`。
 2. **整包下一轮编译实机回归**：
    - 验证 `fpc1020` 指纹冷启无 `mDevice == nullptr` 崩溃；`system_suspend` 4 处 `sysfs_wakeup` 无 AVC；
    - 验证 Phase 1A/1B（`XiaomiParts` 非永驻、`mlipay`/`soter` 默认全关 0 进程、设置页面点开切换立即生效、充电控制原生旁路无覆写、`custom_strings` 中文无缺漏）；
+   - 验证「设置 → 安全与隐私 → 更多安全与隐私设置」下 `伪装 (Spoofing)` 与 `指纹支付` 在关闭开发者选项时可见、可搜索且可正常生效；
    - 验证 Phase 2A「设置 → 系统 → 设备性能与优化」（内核预设、ZRAM 2G/3G/4G/LZ4/ZSTD 重启生效、PixelOS M3 重构版分应用温控弹窗与搜索/重置）；
    - 验证 Phase 3 杜比全景声（「设置 → 声音与振动 → 杜比全景声」无桌面图标与常驻异常、`libswdap.so` 加载与 `vendor.dolby.hardware.dms@2.0-service` 通信无 AVC、无 `Dirac` 残留）；
    - 观察 NFC 冷启 `phNxpNciHal_write_unlocked` 时序与 `HealthLoop: wakealarm_event` 日志。
-3. **内核 `BINDER_FREEZE` / `BINDER_GET_FROZEN_INFO` 实机验收（`kernel_xiaomi_sdm845` `33bf1986f` 已本地就绪，待推送触发 CI）**：
-   - 验证 `dumpsys activity` 中 `use_freezer=true`、无 `E Freezer : Unable to read freezer info: Invalid argument` 报错，且开发者选项「暂停执行已缓存的应用」正常显现与冻结生效。
 
 ---
 
-## 二、Phase 2B：可选高收益精简（GMS 与高通后台服务）
+## 二、Phase 2B：可选高收益精简（暂缓按需）
 
-### 2.1 Pixel / GMS 重型与低频组件裁剪（采用 Soong `overrides`）
+### 2.1 Pixel / GMS 重型与低频组件裁剪（暂缓裁剪，先使用观察）
 - **实机 PSS 基准（`9d4b969` `dumpsys meminfo`）** 与 **Google One 兼容性清单**：
   - **不可裁（保 Google One / 备份 / 帐号核心）**：保留 GmsCore、Google Photos、Google Drive、Google Contacts/Calendar Sync、SetupWizard/Restore。
   - **可安全裁剪（不影响 Google One，仅按个人功能取舍）**：

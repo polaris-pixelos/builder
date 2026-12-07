@@ -327,6 +327,19 @@ jobs:
             fi
           fi
 
+          if [ "${{ env.SU_TYPE }}" != "none" ]; then
+            echo "[+] Validating Superuser driver configuration in .config..."
+            if ! grep -q "^CONFIG_KSU=y" out/.config; then
+              echo "[-] FATAL: CONFIG_KSU=y was dropped by olddefconfig (check drivers/kernelsu setup)!"
+              exit 1
+            fi
+            if [ "${{ env.KSU_HOOK_METHOD }}" = "manual" ] && ! grep -q "^CONFIG_KSU_MANUAL_HOOK=y" out/.config; then
+              echo "[-] FATAL: CONFIG_KSU_MANUAL_HOOK=y was dropped by olddefconfig!"
+              exit 1
+            fi
+            echo "  [✓] Superuser driver enabled in .config"
+          fi
+
           echo "[+] Compiling Kernel with $(nproc) cores..."
           make -j$(nproc) "${MAKE_ARGS[@]}"
           echo "[+] Checking compilation outputs..."
