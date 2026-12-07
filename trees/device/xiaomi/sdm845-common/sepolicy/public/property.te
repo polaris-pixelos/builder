@@ -1,2 +1,5 @@
 # SettingsLib
 system_public_prop(settingslib_prop)
+
+# XiaomiParts on-demand payment HALs
+system_public_prop(xiaomiparts_pay_prop)

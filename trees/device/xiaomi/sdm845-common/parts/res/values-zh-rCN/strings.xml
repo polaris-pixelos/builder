@@ -16,24 +16,21 @@
     <string name="thermal_gaming">游戏模式</string>
     <string name="thermal_streaming">流媒体</string>
 
-    <!-- Charging control -->
-    <string name="charging_control_title">充电控制</string>
-    <string name="charging_control_summary">设置充电电量上限或开启旁路供电</string>
-    <string name="charging_control_enable">启用充电控制</string>
-    <string name="charging_control_bypass_title">旁路充电</string>
-    <string name="charging_control_bypass_summary">直接由外部电源供电并暂停给电池充电</string>
-    <string name="charging_control_bypass_unsupported">当前充电 HAL 未报告支持旁路模式</string>
-    <string name="charging_control_limit_title">充电上限</string>
-    <string name="charging_control_limit_summary">充至 %1$d%% 停充，低于 %2$d%% 恢复</string>
-    <string name="charging_control_status_title">当前状态</string>
+    <!-- Bypass charging tile -->
     <string name="charging_control_status_unavailable">充电控制 HAL 不可用</string>
-    <string name="charging_control_status_disabled">充电控制已关闭（正常充电）</string>
-    <string name="charging_control_status_bypass">旁路供电已激活：已暂停电池充电</string>
-    <string name="charging_control_status_paused">已达到 %1$d%% 上限：已暂停电池充电</string>
-    <string name="charging_control_status_active">正在监控电量（上限 %1$d%%）</string>
     <string name="bypass_charging_tile_label">旁路充电</string>
     <string name="bypass_charging_tile_on">已开启</string>
     <string name="bypass_charging_tile_off">已关闭</string>
+
+    <!-- Fingerprint payment -->
+    <string name="fingerprint_pay_title">指纹支付</string>
+    <string name="fingerprint_pay_summary">按需启停微信与支付宝指纹支付服务</string>
+    <string name="fingerprint_pay_intro">默认关闭以实现 0 进程、0 内存常驻；开启或关闭后立即生效，无需重启。</string>
+    <string name="fingerprint_pay_wechat_title">微信指纹支付</string>
+    <string name="fingerprint_pay_wechat_summary">按需启停腾讯 Soter HAL 与 SoterService</string>
+    <string name="fingerprint_pay_alipay_title">支付宝指纹支付</string>
+    <string name="fingerprint_pay_alipay_summary">按需启停小米 mlipay HAL 与 IFAAService</string>
+    <string name="fingerprint_pay_footer">关闭以上服务不会影响系统锁屏指纹与 Android 原生生物识别。</string>
 
     <!-- SDM Display color -->
     <string name="display_color_title">屏幕色彩校准</string>

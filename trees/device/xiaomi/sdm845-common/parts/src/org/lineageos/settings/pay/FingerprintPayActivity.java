@@ -4,23 +4,23 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-package org.lineageos.settings.charging;
+package org.lineageos.settings.pay;
 
 import android.os.Bundle;
 import android.view.MenuItem;
 
 import com.android.settingslib.collapsingtoolbar.CollapsingToolbarBaseActivity;
 
-public class ChargingControlActivity extends CollapsingToolbarBaseActivity {
+public class FingerprintPayActivity extends CollapsingToolbarBaseActivity {
 
-    private static final String TAG_CHARGING = "charging_control";
+    private static final String TAG_FINGERPRINT_PAY = "fingerprint_pay";
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         getSupportFragmentManager().beginTransaction().replace(
                 com.android.settingslib.collapsingtoolbar.R.id.content_frame,
-                new ChargingControlFragment(), TAG_CHARGING).commit();
+                new FingerprintPayFragment(), TAG_FINGERPRINT_PAY).commit();
     }
 
     @Override

@@ -6,3 +6,6 @@ ro.miui.                       u:object_r:exported_system_prop:s0
 
 # SettingsLib
 settingsdebug.instant.packages u:object_r:settingslib_prop:s0
+
+# XiaomiParts on-demand payment HALs
+persist.sys.xiaomi.pay.        u:object_r:xiaomiparts_pay_prop:s0

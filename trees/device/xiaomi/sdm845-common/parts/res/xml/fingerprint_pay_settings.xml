@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+     Copyright (C) 2026 The LineageOS Project
+
+     SPDX-License-Identifier: Apache-2.0
+-->
+<PreferenceScreen
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    android:title="@string/fingerprint_pay_title">
+
+    <com.android.settingslib.widget.TopIntroPreference
+        android:key="fingerprint_pay_intro"
+        android:title="@string/fingerprint_pay_intro" />
+
+    <SwitchPreferenceCompat
+        android:defaultValue="false"
+        android:key="fingerprint_pay_wechat"
+        android:persistent="false"
+        android:summary="@string/fingerprint_pay_wechat_summary"
+        android:title="@string/fingerprint_pay_wechat_title" />
+
+    <SwitchPreferenceCompat
+        android:defaultValue="false"
+        android:key="fingerprint_pay_alipay"
+        android:persistent="false"
+        android:summary="@string/fingerprint_pay_alipay_summary"
+        android:title="@string/fingerprint_pay_alipay_title" />
+
+    <Preference
+        android:key="fingerprint_pay_footer"
+        android:selectable="false"
+        android:summary="@string/fingerprint_pay_footer" />
+
+</PreferenceScreen>

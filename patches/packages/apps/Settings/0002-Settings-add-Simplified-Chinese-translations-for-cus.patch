@@ -1,0 +1,500 @@
+From 5640d0146090338f0aea15c638c29db62742e421 Mon Sep 17 00:00:00 2001
+From: arisvia <160387885+arisvia@users.noreply.github.com>
+Date: Mon, 7 Dec 2026 14:30:16 +0800
+Subject: [PATCH 2/2] Settings: add Simplified Chinese translations for custom
+ strings
+
+---
+ res/values-zh-rCN/custom_strings.xml | 480 +++++++++++++++++++++++++++
+ 1 file changed, 480 insertions(+)
+ create mode 100644 res/values-zh-rCN/custom_strings.xml
+
+diff --git a/res/values-zh-rCN/custom_strings.xml b/res/values-zh-rCN/custom_strings.xml
+new file mode 100644
+index 0000000..79b19e6
+--- /dev/null
++++ b/res/values-zh-rCN/custom_strings.xml
+@@ -0,0 +1,480 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++     Copyright (C) 2017-2021 The LineageOS Project
++
++     Licensed under the Apache License, Version 2.0 (the "License");
++     you may not use this file except in compliance with the License.
++     You may obtain a copy of the License at
++
++          http://www.apache.org/licenses/LICENSE-2.0
++
++     Unless required by applicable law or agreed to in writing, software
++     distributed under the License is distributed on an "AS IS" BASIS,
++     WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
++     See the License for the specific language governing permissions and
++     limitations under the License.
++-->
++<resources xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
++    <!-- Advanced keyboard settings -->
++    <string name="keyboard_extras_title">扩展设置</string>
++    <string name="advanced_keyboard_settings_title">高级设置</string>
++
++    <!-- Android debugging as root -->
++    <string name="adb_enable_root">Root 调试</string>
++    <string name="adb_enable_summary_root">允许以 Root 身份运行 Android 调试</string>
++
++    <!-- [CHAR LIMIT=NONE] Device Info screen. Countdown for user taps to enable development settings -->
++    <string name="show_dev_countdown_cm">{count, plural,
++      =1      {只需再点击 # 次即可开启开发者选项。}
++      other   {只需再点击 # 次即可开启开发者选项。}
++    }</string>
++    <!-- [CHAR LIMIT=NONE] Device Info screen. Confirmation that developer settings are enabled -->
++    <string name="show_dev_on_cm">您已开启开发者选项！</string>
++    <!-- [CHAR LIMIT=NONE] Device Info screen. Okay we get it, stop pressing, you already have it on -->
++    <string name="show_dev_already_cm">无需操作，您已开启开发者选项。</string>
++
++    <!-- Double tap to sleep on status bar or lockscreen -->
++    <string name="status_bar_double_tap_to_sleep_title">双击息屏</string>
++    <string name="status_bar_double_tap_to_sleep_summary">双击状态栏或锁屏界面关闭屏幕</string>
++
++    <!-- Hotspot extras -->
++    <string name="tethering_allow_vpn_upstreams_title">允许已连接设备使用 VPN</string>
++    <string name="tethering_allow_vpn_upstreams_summary">当此设备使用 VPN 时，所有连接到热点的设备也将使用相同的 VPN</string>
++
++    <!-- PIN scramble -->
++    <string name="unlock_scramble_pin_layout_title">随机数字键盘布局</string>
++    <string name="unlock_scramble_pin_layout_summary">解锁设备时打乱 PIN 码数字键盘布局</string>
++
++    <!-- Black theme for dark mode -->
++    <string name="berry_black_theme_title">纯黑主题</string>
++    <string name="berry_black_theme_summary">深色主题使用纯黑背景</string>
++
++    <!-- Location settings screen, setting check box label if Assisted GPS should be enabled -->
++    <string name="assisted_gps">使用辅助 GPS</string>
++    <!-- Location settings screen, setting summary for Assisted GPS switch -->
++    <string name="assisted_gps_summary">从互联网下载卫星辅助数据以大幅加快 GPS 定位速度。紧急呼叫时始终允许使用辅助 GPS。</string>
++
++    <!-- Battery Info: Technology -->
++    <string name="battery_technology">电池技术</string>
++
++    <!-- Battery Info: Health -->
++    <string name="battery_health">电池健康状态</string>
++    <string name="battery_health_good">良好</string>
++    <string name="battery_health_overheat">过热</string>
++    <string name="battery_health_dead">损坏</string>
++    <string name="battery_health_over_voltage">过压</string>
++    <string name="battery_health_unspecified_failure">未知故障</string>
++    <string name="battery_health_cold">过冷</string>
++    <string name="battery_health_unknown">未知</string>
++
++    <!-- Battery Info: Temperature -->
++    <string name="battery_temperature">电池温度</string>
++
++    <!-- Battery Info: Voltage -->
++    <string name="battery_voltage">电池电压</string>
++
++    <!-- Battery Info: Charge Counter -->
++    <string name="battery_charge_counter_summary">%1$d mAh</string>
++
++    <!-- Battery Info: Design Capacity -->
++    <string name="battery_design_capacity">设计容量</string>
++    <string name="battery_design_capacity_summary">%1$d mAh</string>
++
++    <!-- Battery Info: Maximum Capacity -->
++    <string name="battery_maximum_capacity">最大容量</string>
++    <string name="battery_maximum_capacity_summary">%1$d mAh (%2$d%%)</string>
++
++    <!-- Warning message for the sd card setup -->
++    <string name="storage_warning_internal">警告：此选项可能无法正常工作或导致数据丢失，不建议启用！</string>
++
++    <!-- Copy to clipboard -->
++    <string name="copied_to_clipboard">已复制到剪贴板</string>
++    <string name="longpress_to_clipboard">长按即可复制</string>
++
++    <!-- Radio Info -->
++    <string name="radio_info_title">射频信息</string>
++
++    <!-- Heads-up -->
++    <string name="heads_up_notifications_enabled_title">浮动通知</string>
++    <string name="heads_up_notifications_enabled_summary">在顶部小型悬浮窗口中显示重要通知</string>
++
++    <!-- LiveDisplay -->
++    <string name="live_display_summary">根据一天中的时间与环境光自动优化屏幕色温，提升可读性并缓解视觉疲劳</string>
++    <string name="live_display_mode">显示模式</string>
++    <string name="live_display_color_temperature_title">色温</string>
++    <string name="live_display_color_temperature_summary">白天：<xliff:g id="day_temperature">%1$d</xliff:g>K  夜间：<xliff:g id="night_temperature">%2$d</xliff:g>K</string>
++    <string name="live_display_color_temperature_label"><xliff:g id="degrees">%1$d</xliff:g>K</string>
++    <string name="live_display_day">白天</string>
++    <string name="live_display_night">夜间</string>
++    <string name="live_display_outdoor_mode_title">自动户外模式</string>
++    <string name="live_display_outdoor_mode_summary">在强光下自动提高屏幕亮度与饱和度</string>
++    <string name="live_display_anti_flicker_title">防闪烁</string>
++    <string name="live_display_anti_flicker_summary">在低亮度下抑制频闪并缓解眼部疲劳，但可能会略微降低色彩准确度并影响部分界面显示效果。</string>
++    <string name="live_display_low_power_title">降低功耗</string>
++    <string name="live_display_low_power_summary">在不明显影响画质的前提下调节显示以降低功耗</string>
++    <string name="live_display_enhance_color_title">色彩增强</string>
++    <string name="live_display_enhance_color_summary">增强肤色、风景及其他画面色彩鲜艳度</string>
++    <string name="live_display_color_profile_title">色彩配置文件</string>
++    <string name="live_display_color_profile_standard_title">标准</string>
++    <string name="live_display_color_profile_standard_summary">准确还原色彩与纯净白色</string>
++    <string name="live_display_color_profile_natural_title">自然</string>
++    <string name="live_display_color_profile_natural_summary">呈现自然真实的色彩与肤色</string>
++    <string name="live_display_color_profile_dynamic_title">鲜艳</string>
++    <string name="live_display_color_profile_dynamic_summary">增强画面色彩饱和度与纯净白色</string>
++    <string name="live_display_color_profile_cinema_title">影院</string>
++    <string name="live_display_color_profile_cinema_summary">为视频播放优化色彩还原</string>
++    <string name="live_display_color_profile_astronomy_title">天文</string>
++    <string name="live_display_color_profile_astronomy_summary">采用深红显示以保护夜间视力</string>
++    <string name="live_display_color_profile_photography_title">摄影</string>
++    <string name="live_display_color_profile_photography_summary">为照片浏览提供精准色彩还原</string>
++    <string name="live_display_color_profile_basic_title">基础</string>
++    <string name="live_display_color_profile_basic_summary">使用未经校准的原始屏幕输出</string>
++    <string name="live_display_color_profile_adaptive_title">自适应</string>
++    <string name="live_display_color_profile_adaptive_summary">根据环境光线自动调节色彩表现</string>
++    <string name="live_display_color_profile_reading_title">阅读</string>
++    <string name="live_display_color_profile_reading_summary">使用更温暖的色调缓解阅读疲劳</string>
++    <string name="live_display_color_profile_srgb_title">sRGB</string>
++    <string name="live_display_color_profile_srgb_summary">精确匹配 sRGB 色域标准</string>
++    <string name="live_display_color_profile_dci_p3_title">DCI-P3</string>
++    <string name="live_display_color_profile_dci_p3_summary">精确匹配 DCI-P3 广色域标准</string>
++    <string name="live_display_reading_mode_title">阅读模式</string>
++    <string name="live_display_reading_mode_summary">开启黑白灰度模式以便长时间阅读</string>
++    <string name="color_calibration_title">屏幕色彩校准</string>
++    <string name="color_calibration_summary">自定义校准屏幕三原色</string>
++    <string name="color_red_title">红</string>
++    <string name="color_green_title">绿</string>
++    <string name="color_blue_title">蓝</string>
++
++    <!-- LiveDisplay : Picture Adjustment -->
++    <string name="picture_adjustment_title">画面调节</string>
++    <string name="picture_adjustment_summary">调节色调、饱和度、明度与对比度</string>
++    <string name="adj_hue_title">色调</string>
++    <string name="adj_saturation_title">饱和度</string>
++    <string name="adj_intensity_title">明度</string>
++    <string name="adj_contrast_title">对比度</string>
++
++    <!-- High touch sensitivity -->
++    <string name="high_touch_sensitivity_title">高触控灵敏度</string>
++    <string name="high_touch_sensitivity_summary">提升屏幕触控灵敏度，佩戴手套时也能操作</string>
++
++    <!-- Touchscreen hovering -->
++    <string name="touchscreen_hovering_title">悬浮触控</string>
++    <string name="touchscreen_hovering_summary">支持在浏览器、远程桌面等应用中像鼠标一样悬停操作</string>
++
++    <!-- High touch polling rate -->
++    <string name="high_touch_polling_rate_title">高触控采样率</string>
++    <string name="high_touch_polling_rate_summary">提高屏幕触控采样率以降低跟手延迟</string>
++
++    <!-- Charging control settings -->
++    <string name="charging_control_title">充电控制</string>
++    <string name="charging_control_summary">自定义电池充电计划与充电上限</string>
++    <string name="charging_control_enable_title">启用充电控制</string>
++    <string name="charging_control_mode_title">充电模式</string>
++    <string name="charging_control_mode_auto_title">自动计划</string>
++    <string name="charging_control_mode_auto_summary">根据已设置的闹钟自动决定何时开始充满</string>
++    <string name="charging_control_mode_custom_title">自定义计划</string>
++    <string name="charging_control_mode_custom_summary">设定完成充满电的目标时间</string>
++    <string name="charging_control_mode_limit_title">充电上限</string>
++    <string name="charging_control_mode_limit_summary">限制充电至指定电量百分比</string>
++    <string name="charging_control_start_time_title">开始时间</string>
++    <string name="charging_control_start_time_summary">在 %s 后开始充电时激活充电控制</string>
++    <string name="charging_control_target_time_title">目标充满时间</string>
++    <string name="charging_control_target_time_summary">电池将在 %s 前充满</string>
++    <string name="charging_control_limit_title">电量上限</string>
++    <string name="charging_control_limit_summary">当前上限：%d%%</string>
++    <string name="charging_control_bypass_title">旁路供电</string>
++    <string name="charging_control_bypass_summary">直接由外部电源为设备供电并暂停给电池充电</string>
++    <string name="reset">重置</string>
++
++    <!-- Message shown in fingerprint enrollment dialog to locate the sensor -->
++    <string name="fingerprint_enroll_find_sensor_message_front" product="tablet">找到平板正面的指纹传感器。</string>
++    <string name="fingerprint_enroll_find_sensor_message_front" product="device">找到设备正面的指纹传感器。</string>
++    <string name="fingerprint_enroll_find_sensor_message_front" product="default">找到手机正面的指纹传感器。</string>
++    <string name="fingerprint_enroll_find_sensor_message_rear" product="tablet">找到平板背面的指纹传感器。</string>
++    <string name="fingerprint_enroll_find_sensor_message_rear" product="device">找到设备背面的指纹传感器。</string>
++    <string name="fingerprint_enroll_find_sensor_message_rear" product="default">找到手机背面的指纹传感器。</string>
++    <string name="fingerprint_enroll_find_sensor_message_side" product="tablet">找到平板侧面的指纹传感器。</string>
++    <string name="fingerprint_enroll_find_sensor_message_side" product="device">找到设备侧面的指纹传感器。</string>
++    <string name="fingerprint_enroll_find_sensor_message_side" product="default">找到手机侧面的指纹传感器。</string>
++
++    <!-- Message shown when user touches the icon on the screen, instead of the real fingerprint sensor -->
++    <string name="fingerprint_enroll_touch_dialog_message_front" product="tablet">请触摸平板正面的指纹传感器。</string>
++    <string name="fingerprint_enroll_touch_dialog_message_front" product="device">请触摸设备正面的指纹传感器。</string>
++    <string name="fingerprint_enroll_touch_dialog_message_front" product="default">请触摸手机正面的指纹传感器。</string>
++    <string name="fingerprint_enroll_touch_dialog_message_rear" product="tablet">请触摸平板背面的指纹传感器。</string>
++    <string name="fingerprint_enroll_touch_dialog_message_rear" product="device">请触摸设备背面的指纹传感器。</string>
++    <string name="fingerprint_enroll_touch_dialog_message_rear" product="default">请触摸手机背面的指纹传感器。</string>
++    <string name="fingerprint_enroll_touch_dialog_message_side" product="tablet">请触摸平板侧面的指纹传感器。</string>
++    <string name="fingerprint_enroll_touch_dialog_message_side" product="device">请触摸设备侧面的指纹传感器。</string>
++    <string name="fingerprint_enroll_touch_dialog_message_side" product="default">请触摸手机侧面的指纹传感器。</string>
++
++    <!-- Lock screen pattern size -->
++    <string name="lock_settings_picker_pattern_size_message">选择图案大小</string>
++
++    <!-- Whether a visible red line will be drawn after the user has drawn the unlock pattern incorrectly -->
++    <string name="lockpattern_settings_enable_error_path_title">显示图案错误轨迹</string>
++    <!-- Whether the dots will be drawn when using the lockscreen pattern -->
++    <string name="lockpattern_settings_enable_dots_title">显示图案圆点</string>
++
++    <!-- Display : Rotation -->
++    <string name="display_rotation_title">屏幕旋转设置</string>
++    <string name="display_rotation_enabled">已启用自动旋转</string>
++    <string name="display_rotation_disabled">已禁用自动旋转</string>
++    <string name="display_rotation_unit">度</string>
++    <string name="display_rotation_category_title">旋转角度模式</string>
++    <string name="display_rotation_0_title">0 度</string>
++    <string name="display_rotation_90_title">90 度</string>
++    <string name="display_rotation_180_title">180 度</string>
++    <string name="display_rotation_270_title">270 度</string>
++
++    <!-- One shot automatic brightness -->
++    <string name="auto_brightness_one_shot_title">单次自动亮度</string>
++    <string name="auto_brightness_one_shot_summary">仅在亮屏瞬间调节一次屏幕亮度</string>
++
++    <!-- Smart 5G -->
++    <string name="smart_5g_title">智能 5G</string>
++    <string name="smart_5g_summary">自动在 5G 与 4G 网络间切换以降低功耗</string>
++
++    <!-- Power menu on secure lockscreen -->
++    <string name="lockscreen_enable_power_menu_title">电源菜单</string>
++    <string name="lockscreen_enable_power_menu_summary">允许在安全锁屏界面调出电源菜单</string>
++
++    <!-- Torch Power button gestures -->
++    <string name="power_button_torch_title">快捷手电筒</string>
++    <string name="power_button_torch_summary">息屏时按住电源键可开启手电筒</string>
++
++    <!-- Volume button music control -->
++    <string name="volume_button_music_control_title">音量键切歌</string>
++    <string name="volume_button_music_control_summary">息屏时按住音量键可切换上一首/下一首曲目</string>
++
++    <!-- Cycle through ringer modes gesture -->
++    <string name="prevent_ringing_option_cycle">循环切换响铃模式</string>
++    <string name="prevent_ringing_option_cycle_summary">已开启（循环切换模式）</string>
++
++    <!-- Wake on plug -->
++    <string name="wake_when_plugged_or_unplugged_title">充电插拔唤醒</string>
++    <string name="wake_when_plugged_or_unplugged_summary">连接或断开电源时唤醒屏幕</string>
++
++    <!-- Ignore window secure -->
++    <string name="ignore_window_secure_title">忽略窗口安全限制</string>
++    <string name="ignore_window_secure_summary">移除所有应用的截图与录屏限制。某些场景下很实用，但可能增加隐私泄露风险。</string>
++
++    <!-- Incall vibrate options -->
++    <string name="incall_vibration_category">通话振动选项</string>
++    <string name="incall_vibrate_connect_title">接通时振动</string>
++    <string name="incall_vibrate_call_wait_title">呼叫等待时振动</string>
++    <string name="incall_vibrate_disconnect_title">挂断时振动</string>
++
++    <!-- Ambient wake toggles -->
++    <string name="doze_gesture_ambient_title">显示息屏预览</string>
++    <string name="doze_gesture_ambient_summary">触发手势时仅显示息屏预览界面，而非完全唤醒屏幕</string>
++    <string name="gesture_wake_ambient">显示息屏预览</string>
++    <string name="gesture_wake">完全唤醒屏幕</string>
++
++    <!-- Doze enablement -->
++    <string name="doze_enabled_title">息屏显示服务</string>
++    <string name="doze_enabled_summary">是否启用息屏显示套件功能</string>
++
++    <!-- Refresh rate -->
++    <string name="refresh_rate_title">屏幕刷新率</string>
++    <string name="refresh_rate_summary_vrr_off">%d Hz</string>
++    <string name="refresh_rate_summary_vrr_on">%d Hz（自适应）</string>
++    <string name="refresh_rate_vrr_title">自适应刷新率</string>
++    <string name="refresh_rate_vrr_summary">屏幕静止时自动降低刷新率以省电。部分屏幕可能会出现闪烁或偏色现象</string>
++    <string name="refresh_rate_footer">更高的刷新率可让画面更流畅，但会增加电池消耗</string>
++    <string name="keywords_refresh_rate">刷新率, 流畅度, 峰值, 60hz, 90hz, 120hz, 144hz, 165hz</string>
++
++    <!-- Battery saver refresh rate -->
++    <string name="battery_saver_refresh_rate_title">省电时降低刷新率</string>
++    <string name="battery_saver_refresh_rate_summary">开启省电模式时使用 60 Hz 屏幕刷新率以节省电量</string>
++
++    <!-- Battery Saver -->
++    <string name="adaptive_battery_entry_purpose">允许用户开启或关闭自适应电池功能，根据使用习惯优化应用耗电以延长续航。</string>
++    <string name="adaptive_battery_management_enabled_purpose">是否启用自适应电池功能，根据应用使用习惯优化耗电。</string>
++    <string name="adaptive_battery_switch_title">使用自适应电池</string>
++    <string name="basic_battery_saver_title">标准省电模式</string>
++    <string name="basic_battery_saver_summary">限制视觉效果与后台活动；如尚未开启深色主题，将自动启用。</string>
++    <string name="basic_battery_saver_purpose">启用标准省电模式，限制视觉效果与后台活动</string>
++    <string name="battery_saver_reminder_category">提醒</string>
++    <string name="battery_saver_reminder_switch_title">省电模式提醒</string>
++    <string name="battery_saver_reminder_switch_summary">电量不足时显示开启提醒</string>
++    <string name="battery_saver_schedule_category">定时计划</string>
++    <string name="battery_saver_schedule_switch_title">按电量百分比自动开启</string>
++    <string name="battery_saver_schedule_switch_summary">电量降至设定百分比时自动开启省电模式</string>
++    <string name="battery_saver_schedule_purpose">允许用户配置省电模式计划，包括按电量自动激活、充满后自动关闭以及低电量通知提醒。</string>
++    <string name="battery_schedule_title">定时与提醒</string>
++    <string name="battery_schedule_summary">管理何时自动开启省电模式</string>
++    <string name="extreme_battery_saver_title">超级省电模式</string>
++    <string name="extreme_battery_saver_summary">包含以上全部限制，并额外暂停非必要应用及其通知。</string>
++    <string name="extreme_battery_saver_purpose">启用超级省电模式，暂停非必要应用及通知</string>
++    <string name="low_power_mode_reminder_enabled_purpose">是否在低电量时接收通知提醒</string>
++
++    <!-- Preference and settings suggestion title text for screen off UDFPS [CHAR LIMIT=60]-->
++    <string name="ambient_display_screen_off_udfps_title">息屏指纹解锁</string>
++    <!-- Summary text for screen off UDFPS [CHAR LIMIT=NONE]-->
++    <string name="ambient_display_screen_off_udfps_summary">允许在息屏状态下直接解锁。\n开启后可能会增加误触亮屏的概率。</string>
++
++    <!-- Hotspot -->
++    <string name="wifi_hotspot_hidden_ssid_title">隐藏网络</string>
++    <string name="wifi_hotspot_hidden_ssid_summary">您的移动热点名称将不会出现在可用 WLAN 列表中。</string>
++    <string name="wifi_hotspot_client_manager_title">已连接设备</string>
++    <string name="wifi_hotspot_client_manager_summary">查看并管理连接到热点的设备</string>
++    <string name="wifi_hotspot_client_manager_list_only_summary">查看连接到热点的设备</string>
++    <string name="wifi_hotspot_client_limit_title">最大连接设备数</string>
++    <string name="wifi_hotspot_blocked_clients_list_title">已屏蔽的设备</string>
++    <string name="wifi_hotspot_connected_clients_list_title">已连接的设备</string>
++    <string name="wifi_hotspot_block_client_dialog_title">屏蔽设备</string>
++    <string name="wifi_hotspot_block_client_dialog_text">此操作将断开“<xliff:g id="device_name">%1$s</xliff:g>”与本热点的连接，并将其加入黑名单</string>
++    <string name="wifi_hotspot_unblock_client_dialog_title">取消屏蔽设备</string>
++    <string name="wifi_hotspot_unblock_client_dialog_text">设备“<xliff:g id="device_name">%1$s</xliff:g>”将可以重新连接到此热点</string>
++    <string name="wifi_hotspot_client_manager_footer_text">当前没有已连接或已屏蔽的设备，有记录时会显示在这里。</string>
++
++    <!-- Status bar -->
++    <string name="icon_manager_title">状态栏图标</string>
++    <string name="icon_manager_summary">控制状态栏各项图标的显示与隐藏</string>
++
++    <!-- Notch: Full screen apps -->
++    <string name="display_cutout_force_fullscreen_title">全屏显示应用</string>
++    <string name="display_cutout_force_fullscreen_summary">强制应用忽略屏幕刘海/挖孔区域限制</string>
++    <string name="app_list_search">搜索</string>
++    <string name="app_list_search_apps">搜索应用</string>
++    <string name="app_list_loading">正在加载应用\u2026</string>
++
++    <!-- Screenshot shutter -->
++    <string name="screenshot_shutter_sound_title">截屏提示音</string>
++
++     <!-- Global Actions -->
++    <string name="global_actions_advanced_reboot_title">启用高级重启</string>
++    <string name="global_actions_advanced_reboot_summary">在电源菜单中显示恢复模式和引导加载器（Bootloader）选项</string>
++
++    <!-- Three-fingers-swipe to screenshot -->
++    <string name="three_finger_gesture">三指下滑截屏</string>
++    <string name="three_finger_gesture_summary">三指同时向下滑动以快速截取屏幕</string>
++
++    <!-- Status bar - Network Traffic -->
++    <string name="network_traffic_settings_title">状态栏网速</string>
++    <string name="network_traffic_settings_summary">在状态栏中显示实时网络速率</string>
++    <string name="network_traffic_mode_title">显示模式</string>
++    <string name="network_traffic_mode_disable">关闭</string>
++    <string name="network_traffic_mode_up">仅显示上传</string>
++    <string name="network_traffic_mode_down">仅显示下载</string>
++    <string name="network_traffic_mode_all">显示上传与下载</string>
++    <string name="network_traffic_autohide">无流量时自动隐藏</string>
++    <string name="network_traffic_autohide_summary">当没有网络活动时自动隐藏网速指示</string>
++    <string name="network_traffic_units_title">速率单位</string>
++    <string name="network_traffic_units_kilobits">千比特每秒 (kb/s)</string>
++    <string name="network_traffic_units_megabits">兆比特每秒 (Mb/s)</string>
++    <string name="network_traffic_units_kilobytes">千字节每秒 (kB/s)</string>
++    <string name="network_traffic_units_megabytes">兆字节每秒 (MB/s)</string>
++    <string name="network_traffic_units_auto">自动切换 (kB/s 或 MB/s)</string>
++
++    <!-- Locale Picker -->
++    <string name="clear_search_query_description">清除搜索内容</string>
++    <string name="language_picker_page">语言选择页面</string>
++    <string name="search_region">搜索地区</string>
++    <string name="search_region_page">地区搜索页面</string>
++
++    <!-- Expressive QR -->
++    <string name="wifi_qr_code_animation_control">暂停动画</string>
++
++    <!-- System Updates -->
++    <string name="play_application_detail_indication_summary">检查更新</string>
++    <string name="play_application_update_entry_title">应用更新</string>
++    <string name="software_update_banner_checking">正在检查更新…</string>
++    <string name="software_update_banner_up_to_date">您的设备已是最新版本</string>
++    <string name="software_update_banner_update_available">发现可用更新</string>
++    <string name="software_update_can_be_updated_header">让您的 Pixel 更进一步</string>
++    <string name="software_update_entry_title">软件更新</string>
++    <string name="software_update_pending_update_summary">有待安装的更新</string>
++    <string name="software_update_settings_v2_purpose">提供统一面板，供用户查看并启动操作系统、Google Play 系统组件与已安装应用的更新，以确保设备安全性与性能。</string>
++    <string name="software_update_up_to_date_header">您的 Pixel 已是最新状态</string>
++    <string name="software_update_up_to_specific_date_summary">已更新至 %1$s</string>
++    <string name="system_update_entry_title">系统更新</string>
++
++    <!-- Spoofing -->
++    <string name="spoofing_title">设备伪装</string>
++    <string name="spoofing_summary">Play 完整性修复、设备身份与分应用伪装</string>
++    <string name="spoofing_integrity_category">完整性认证</string>
++    <string name="spoofing_identity_category">设备身份</string>
++    <string name="spoofing_app_specific_category">分应用独立覆盖</string>
++    <string name="tricky_store_title">密钥认证 (TrickyStore)</string>
++    <string name="tricky_store_summary">管理用于硬件密钥认证伪装的 Keybox 与目标应用</string>
++    <string name="play_integrity_fix_title">Play 完整性修复</string>
++    <string name="play_integrity_fix_summary">配置向 DroidGuard 提供的设备指纹与构建属性</string>
++    <string name="spoofing_pixel_props_title">Pixel 机型属性伪装</string>
++    <string name="spoofing_pixel_props_summary">将选定应用的设备信息伪装为 Pixel 机型</string>
++    <string name="spoofing_photos_title">Google 相册伪装</string>
++    <string name="spoofing_photos_summary">将 Google 相册伪装为初代 Pixel XL</string>
++    <string name="spoofing_reset_defaults_title">恢复默认设置</string>
++    <string name="spoofing_reset_defaults_dialog_title">重置伪装设置？</string>
++    <string name="spoofing_reset_defaults_dialog_message">此操作将清除 Play 完整性配置与安全补丁日期覆盖，并恢复默认目标应用列表；已导入的 Keybox 与总开关会保留。</string>
++    <string name="spoofing_reset_defaults_confirm">重置</string>
++    <string name="spoofing_reset_defaults_done">伪装设置已重置</string>
++    <string name="pif_no_config">未配置</string>
++    <string name="pif_active_model">当前生效：<xliff:g id="model" example="Pixel 6a">%1$s</xliff:g></string>
++    <string name="pif_fetch">获取最新 Pixel 指纹</string>
++    <string name="pif_import">导入配置文件</string>
++    <string name="pif_delete">删除配置</string>
++    <string name="pif_delete_title">删除配置？</string>
++    <string name="pif_delete_message">已保存的设备指纹将被移除。</string>
++    <string name="pif_imported">已导入配置</string>
++    <string name="pif_fetched_model">已获取 <xliff:g id="model" example="Pixel 6a">%1$s</xliff:g> 的设备指纹</string>
++    <string name="pif_wipe_playstore_title">清除 Play 商店数据？</string>
++    <string name="pif_wipe_playstore_message">新的设备指纹需要在全新的 Play 商店会话中生效。是否立即清除 Play 商店应用数据？这将退出账号登录并清空本地缓存与下载队列。</string>
++    <string name="pif_wipe_confirm">清除数据</string>
++    <string name="pif_failed">失败：<xliff:g id="error" example="timeout">%1$s</xliff:g></string>
++    <string name="pif_invalid_fingerprint">指纹格式无效</string>
++    <string name="pif_no_devices">未找到可用设备</string>
++    <string name="pif_select_device">选择设备</string>
++    <string name="pif_recommended">推荐</string>
++    <string name="pif_advanced">高级伪装选项</string>
++    <string name="pif_spoof_build_title">伪装 Build 构建字段</string>
++    <string name="pif_spoof_build_summary">向 DroidGuard 提供伪装的 Build 指纹字段</string>
++    <string name="pif_spoof_props_title">伪装系统属性</string>
++    <string name="pif_spoof_props_summary">向 DroidGuard 提供伪装的 Build ID、安全补丁日期与产品标识</string>
++    <string name="pif_spoof_provider_title">伪装密钥库提供程序</string>
++    <string name="pif_spoof_provider_summary">拦截 DroidGuard 证书链验证。使用 Keybox 时请保持关闭</string>
++    <string name="pif_spoof_signature_title">伪装 ROM 签名</string>
++    <string name="pif_spoof_signature_summary">实验性选项：向 DroidGuard 提供伪装签名</string>
++    <string name="pif_vending_finger_title">Play 商店指纹伪装</string>
++    <string name="pif_vending_finger_summary">同时向 Play 商店进程传递此设备指纹。非必要请保持关闭</string>
++    <string name="pif_vending_finger_custom">自定义 Play 商店指纹：<xliff:g id="fingerprint" example="google/bluejay/...">%1$s</xliff:g></string>
++    <string name="pif_vending_sdk_title">伪装 Play 商店 SDK 版本</string>
++    <string name="pif_vending_sdk_summary">向 Play 商店报告 SDK 32（不会高于真实 SDK）。仅测试用途，平时请保持关闭</string>
++    <string name="pif_fields">指纹字段详情</string>
++    <string name="pif_edit_value">编辑 <xliff:g id="field" example="MODEL">%1$s</xliff:g></string>
++    <string name="pif_value_empty">值不能为空</string>
++    <string name="pif_value_integer">必须输入整数</string>
++    <string name="ts_no_keybox">尚未安装 Keybox</string>
++    <string name="ts_keybox_installed">已安装 Keybox</string>
++    <string name="ts_keybox_user">已安装用户导入的 Keybox</string>
++    <string name="ts_import_keybox">导入 Keybox</string>
++    <string name="ts_delete_keybox">删除 Keybox</string>
++    <string name="ts_delete_keybox_title">删除 Keybox？</string>
++    <string name="ts_delete_keybox_message">当前已安装的 Keybox 将被移除。</string>
++    <string name="ts_keybox_imported">Keybox 导入成功</string>
++    <string name="ts_wipe_playstore_message">Play 商店会缓存完整性验证结果。是否立即清除其数据以使新 Keybox 生效？这将退出登录并清空本地缓存与下载队列。</string>
++    <string name="ts_keybox_deleted">Keybox 已删除</string>
++    <string name="ts_targets">目标应用</string>
++    <string name="spoof_target_count"><xliff:g id="count" example="8">%1$d</xliff:g> 个应用</string>
++    <string name="ts_import_targets">导入目标列表</string>
++    <string name="ts_targets_imported">目标列表导入成功</string>
++    <string name="ts_patch">安全补丁日期覆盖</string>
++    <string name="ts_patch_summary_unset">未设置，认证时将使用系统当前安全补丁日期</string>
++    <string name="ts_patch_stale"><xliff:g id="date" example="2024-01-01">%1$s</xliff:g>（已超过一年）</string>
++    <string name="ts_patch_custom">按应用分别指定补丁日期</string>
++    <string name="ts_patch_invalid">请使用 YYYY-MM-DD、YYYY-MM-05 模板或分包名配置格式</string>
++    <string name="ts_failed">失败：<xliff:g id="error" example="timeout">%1$s</xliff:g></string>
++    <string name="ts_choose_mode">目标模式</string>
++    <string name="ts_mode_off">不作用于此应用</string>
++    <string name="ts_mode_auto">自动 (Auto)</string>
++    <string name="ts_mode_leaf">叶子证书伪造 (Leaf hack)</string>
++    <string name="ts_mode_cert">生成证书 (Certificate generation)</string>
++    <string name="ts_mode_skip">跳过 (Skip)</string>
++    <string name="pp_enable">启用 Pixel 属性伪装</string>
++    <string name="pp_model">伪装机型</string>
++    <string name="pp_targets">目标应用</string>
++    <string name="spoof_show_system">显示系统应用</string>
++    <string name="spoof_filter">筛选</string>
++    <string name="spoof_no_apps">没有匹配的应用</string>
++</resources>
+-- 
+2.56.1.windows.1
+

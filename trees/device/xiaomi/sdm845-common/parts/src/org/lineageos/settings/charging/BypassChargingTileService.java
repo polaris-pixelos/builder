@@ -9,6 +9,8 @@ package org.lineageos.settings.charging;
 import android.service.quicksettings.Tile;
 import android.service.quicksettings.TileService;
 
+import com.android.internal.lineage.health.HealthInterface;
+
 import org.lineageos.settings.R;
 
 public class BypassChargingTileService extends TileService {
@@ -27,18 +29,37 @@ public class BypassChargingTileService extends TileService {
             return;
         }
 
-        boolean currentlyActive = ChargingControlUtils.isEnabled(this)
-                && ChargingControlUtils.isBypassEnabled(this);
-
-        if (currentlyActive) {
-            ChargingControlUtils.setBypassEnabled(this, false);
+        if (isBypassActive()) {
+            ChargingControlUtils.setChargingEnabledHal(true);
         } else {
-            ChargingControlUtils.setEnabled(this, true);
-            ChargingControlUtils.setBypassEnabled(this, true);
+            disableNativeChargingControl();
+            ChargingControlUtils.setChargingEnabledHal(false);
         }
-
-        ChargingControlUtils.notifyService(this);
         updateTile();
+    }
+
+    private boolean isNativeChargingControlEnabled() {
+        try {
+            HealthInterface hi = HealthInterface.getInstance(this);
+            return hi != null && hi.getEnabled();
+        } catch (Throwable t) {
+            return false;
+        }
+    }
+
+    private void disableNativeChargingControl() {
+        try {
+            HealthInterface hi = HealthInterface.getInstance(this);
+            if (hi != null && hi.getEnabled()) {
+                hi.setEnabled(false);
+            }
+        } catch (Throwable ignored) {
+        }
+    }
+
+    private boolean isBypassActive() {
+        return !isNativeChargingControlEnabled()
+                && Boolean.FALSE.equals(ChargingControlUtils.isChargingEnabledHal());
     }
 
     private void updateTile() {
@@ -51,8 +72,7 @@ public class BypassChargingTileService extends TileService {
         if (!ChargingControlUtils.isHalAvailable() || !ChargingControlUtils.supportsBypass()) {
             tile.setState(Tile.STATE_UNAVAILABLE);
             tile.setSubtitle(getString(R.string.charging_control_status_unavailable));
-        } else if (ChargingControlUtils.isEnabled(this)
-                && ChargingControlUtils.isBypassEnabled(this)) {
+        } else if (isBypassActive()) {
             tile.setState(Tile.STATE_ACTIVE);
             tile.setSubtitle(getString(R.string.bypass_charging_tile_on));
         } else {

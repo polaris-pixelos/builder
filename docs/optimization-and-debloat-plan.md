@@ -49,37 +49,47 @@
 - **`default_qdisc = pfifo_fast` 导致 BBR 失去 FQ 调步**：真机 `/proc/config.gz` 显示 `# CONFIG_NET_SCH_DEFAULT is not set`，导致 `polaris_defconfig` 尾部的 `CONFIG_DEFAULT_FQ=y` 被 Kconfig 忽略。
   - **修复**：在 [init.qcom.rc](../trees/device/xiaomi/sdm845-common/init/init.qcom.rc) `on post-fs-data` 写入 `write /proc/sys/net/core/default_qdisc fq` 立即兜底，同时在内核仓 `polaris_defconfig` 补充 `CONFIG_NET_SCH_DEFAULT=y`。
 
-### 0.4 待继续跟进的实机硬件/内核问题
-- **`arm-memlat-mon` 启动 `-13` (`-EACCES`)**：`init.qcom.power.rc` 启用 `mem_latency` 时 `perf_event_create_kernel_counter()` 返回 `-13`（需结合内核 `dmesg` 与 `kernel/events/core.c` / `security_perf_event_alloc` / `msm-pmu` 排查）。
-- **超声波距离传感器 DSP 写入失败**：内核日志持续报 `afe_callback: cmd = 0x100ef returned error = 0x3` 与 `[ELUS]: (elliptic_data_write) : Failed write to DSP`。
-- **NFC 开机早期 `phNxpNciHal_write_unlocked` SIGABRT**（虽重启后 `dumpsys nfc` 显示 `mState=on`，仍需确认冷启时序）与 `HealthLoop: wakealarm_event: read wakealarm fd failed`。
+### 0.4 已定位并修复 / 待回归的硬件内核问题
+- **`arm-memlat-mon` 启动 `-13` (`-EACCES`)（已在内核仓 `58aa1e510` 修复并推送）**：在 `kernel/events/core.c` `find_get_context()` 对 `is_kernel_event(event)` 跳过 `perf_allow_cpu()` 的 SELinux 检查，避免 `vendor_init` 触发的内核态 `mem_latency` 事件被拒；待内核 CI 编译刷机验证。
+- **超声波距离传感器 DSP 写入**：实机 `dumpsys sensorservice` 已确认 `Elliptic Proximity` 为 `result=OK` 正常工作；开机早期报出的零星 `afe_callback: cmd = 0x100ef returned error = 0x3` 为音频 DSP 初始化时序提示。
+- **NFC 开机早期 `phNxpNciHal_write_unlocked` SIGABRT**（重启后 `dumpsys nfc` 显示 `mState=on`，后续观察冷启时序）与 `HealthLoop: wakealarm_event: read wakealarm fd failed`。
 
 ---
 
-## 三、Phase 1：低风险高收益减负（永驻内存回收与死资产清理）
+## 三、Phase 1：低风险高收益减负与设置原生整合（Phase 1A / 1B 已落地，待整包编译验证）
 
-### 1.1 `XiaomiParts` 解除全局永驻（最高内存收益）
-- [parts/AndroidManifest.xml](../trees/device/xiaomi/sdm845-common/parts/AndroidManifest.xml) 设置了全局 `android:persistent="true"`，导致打开一次设置 UI 后 `Native Heap (40.7 MB)` + `Graphics (4.7 MB)` 永久驻留。
-- **优化方案**：移除全局 `android:persistent="true"`，或将全部 Activity 拆分到独立 `:ui` 进程，仅按需维持轻量级后台 Service，预计回收 **50–60 MB 不可回收的永驻内存**。
+### 1.1 `XiaomiParts` 解除全局永驻与去重（已落地）
+- 移除全局 `android:persistent="true"`，改造 `ThermalService` 仅存在自定义配置时运行并在关闭后自动 `unregisterTaskStackListener()` + `stopSelf()`；
+- 删除 `XiaomiParts` 内与原生重复的 `ChargingControlActivity` / `ChargingControlFragment` / `ChargingControlService`，消除开机覆写原生充电状态的冲突；保留纯 HAL 调用的 `BypassChargingTileService` 快捷磁贴，并将「旁路供电」开关直接集成至 PixelOS 原生 `ChargingControlSettings`（[0001-ChargingControl-add-bypass-charging-toggle.patch](../patches/packages/apps/Settings/0001-ChargingControl-add-bypass-charging-toggle.patch)）。
 
-### 1.2 无用 HAL / 永驻服务与历史死资产清理
-- **WFD（Miracast 无线投屏）**（若日常不用）：移除 `wfdhdcphalservice`、`/system_ext/priv-app/WfdService`、闭源 `libwfd*.so`（及 `extract-files.py` 对应 PATHELF）、[manifest.xml](../trees/device/xiaomi/sdm845-common/manifest.xml) `wfdhdcp`/`wifidisplaysession` 声明，并移除不再需要的 [0001-libwfdservice_shim-adapt-for-Android-17-libaudiobase.patch](../patches/hardware/lineage/compat/0001-libwfdservice_shim-adapt-for-Android-17-libaudiobase.patch)。
-- **无效安全/支付永驻链**：
-  - 移除 `soter@1.0-service`、`tui_comm@1.0-service-qti`、`esepowermanager@1.0-service`、`vendor.qti.secure_element@1.0-service`；
-  - 评估一并停用/移除依赖 eSE 的 `com.android.se`（`PERS`）、解锁后基本不可用的 `IFAAService`（`org.ifaa.aidl.manager`，`PERS`）及 `mlipayd@1.1`。
-- **大体积与遗留资产**：
-  - 删除 [trees/device/xiaomi/sdm845-common/udfps/](../trees/device/xiaomi/sdm845-common/udfps/)、[pocketmode/](../trees/device/xiaomi/sdm845-common/pocketmode/) 与无用的 `overlay-lineage/`（`lineage-sdk` / AOSP `Dialer`）；
-  - 清理 [polaris/proprietary-files.txt](../trees/device/xiaomi/polaris/proprietary-files.txt) 与 [sdm845-common/proprietary-files.txt](../trees/device/xiaomi/sdm845-common/proprietary-files.txt) 中的 `/vendor/etc/scve`（`24 MB`）及非 GCam 依赖的 MIUI 相机专属算法/字体资产（`MIUI_Time.ttf`、`Miui-Light.ttf`、`beauty_ui9_*`、`watermark_font_*` 等）；
-  - 评估在用户刷入自定义 Recovery 的场景下关闭 `/vendor/etc/recovery.img`（原始 `64 MB` / EROFS `35 MB`）打包，兼顾防覆盖与释放 `/vendor` `10%` 空间；
-  - 精简内核打包避免 `beryllium-*.dtb` 一并打入 `Image.gz-dtb`。
-- **废弃配置清理**：
-  - 从 [sdm845.mk](../trees/device/xiaomi/sdm845-common/sdm845.mk) 移除 `libqti-perfd-client`，从 [vendor.prop](../trees/device/xiaomi/sdm845-common/vendor.prop) 删除 `ro.vendor.extension_library=libqti-perfd-client.so`、`vendor.audio.feature.fm.enable=true`、`debug.egl.hw=0`、`debug.sf.hw=0`、`ro.vendor.display.cabl=2`；
-  - 清理 [init.qcom.rc](../trees/device/xiaomi/sdm845-common/init/init.qcom.rc) 中失效的 `/sys/fs/cgroup/memory/bg`（已在 Phase 0 清理）、上古 `MPU6050`/`apds9930`、`fod_ui`、`/data/vendor/fm` 等死条目；
-  - 对比 `TouchGestures` 与 `XiaomiParts` (`doze/`)，确认各自功能后去重或按需保留。
+### 1.2 无用 HAL / 废资产清理与指纹支付按需化（已落地）
+- **WFD（Miracast 无线投屏）**（已彻底移除）：跨 `builder` 与 `vendor_xiaomi_sdm845-common` 清理 `WfdService`、`wfdhdcphalservice`、`wifidisplayhalservice`、`libOmxVideoDSMode`、`libwfd*`、`libmmosal*`、`libmmparser_lite`、`libmmrtp*`、`libFileMux_proprietary`，以及已无用处的 `libwfdservice_shim` 补丁。
+- **TUI 与 eSE（保留 `SIM1` 给 `qcrild`）**（已彻底移除）：清理 `tui_comm@1.0-service-qti`、`libsecureui*`、`libSecureUILib`、`esepowermanager@1.0-service`、`vendor.qti.secure_element@1.0-service` 及 `polaris/manifest.xml` 中的 `eSE1`（保留 `SIM1` 确保多卡/运营商 STK 通道不受影响）。
+- **国内指纹支付按需开关（默认关闭 = 0 进程 / 0 MB）**（已落地）：在「设置 → 安全与隐私」提供 **指纹支付** 页（`微信指纹支付 (Soter)` / `支付宝指纹支付 (IFAA)` 双开关），通过 `persist.sys.xiaomi.pay.*` 属性触发 `.rc` 服务 `disabled` 启停并联动 `PackageManager` 启用/禁用 `SoterService` 与 `IFAAService`，默认全关、开启后无需重启即刻生效。
+- **大体积与遗留资产清理**（已落地）：
+  - 删除 `udfps/`、`pocketmode/`、`overlay-lineage/`、9 项死 SELinux 策略、`libqti-perfd-client` 与废旧 `vendor.prop`/`init.qcom.rc` 条目；
+  - 跨仓清理 **SCVE（33.83 MB）**（保留全部 `libfastcv*`）及 **18 项 MIUI 相机字体/人脸美学废资产（7.51 MB）**（保留 `camxoverridesettings.txt`、`hdr_ui9_params.config`、`beauty_ui9_intelligent_params.config`、`eyelineblush.cng`）；
+  - **暂缓项**：是否在自定义 Recovery 场景下关闭 `/vendor/etc/recovery.img`（当前 Super 余量近 `2 GiB`）；精简内核 DTB（避免 `beryllium-*.dtb` 打入 `Image.gz-dtb`）。
 
 ---
 
-## 四、Phase 2：可逆高收益裁剪（需实机回归验证）
+## 四、设置页原生架构与 Phase 2–4 演进路线
+
+遵循 PixelOS 极简原生路线（统一使用 `CollapsingToolbarBaseActivity` + `Theme.SubSettingsBase`，**拒绝零散堆砌一级设置入口**）：
+
+| 系统设置位置 | 对接方式 | 内容与状态 |
+| :--- | :--- | :--- |
+| **安全与隐私 → 指纹支付** | `IA_SETTINGS` (`category.ia.security`) | **已落地**：微信 Soter / 支付宝 IFAA 双开关（默认关闭，0 常驻占用） |
+| **安全与隐私 → 设备伪装（原生 Spoofing）** | PixelOS 原生内置 (`custom_strings.xml`) | **已内置 + 已补全中文**：实测 PixelOS `seventeen` 已完整内置 **Play Integrity Fix**（`sys.pif.overrides=1`）与 **TrickyStore**（密钥认证 Keybox、目标应用与安全补丁覆盖）。动态可吊销的日常 Keybox 更新也可配合 KernelSU/BakaSU 模块热更新或直接导入 |
+| **电池 → 充电控制** | PixelOS 原生 + [Settings 旁路补丁](../patches/packages/apps/Settings/0001-ChargingControl-add-bypass-charging-toggle.patch) | **已落地**：原生限电/定时 + 同页「旁路供电」互斥开关 + 状态栏快捷磁贴 |
+| **显示 → 色彩调节 / LiveDisplay** | `IA_SETTINGS` + PixelOS 原生 | **已补全中文**：[0002 补丁](../patches/packages/apps/Settings/0002-Settings-add-Simplified-Chinese-translations-for-cus.patch) 已翻译全部 LiveDisplay 与自定义设置条目 |
+| **系统 → 设备性能与优化**（**Phase 2 规划**） | `IA_SETTINGS` (`category.ia.system`)，**合并现有 `ThermalActivity`（「温控与性能配置」）** | 将现有「温控与性能配置」升级整合为统一入口，包含 4 个分组：<br>1. 分应用温控配置文件（已有）<br>2. **RAM Plus（内存扩展）**：`zramsize` 档位（关闭 / 2G / 3G / 4G）及 `lz4`/`zstd` 算法切换（6 GB 老 UFS 2.1 不启用伤盘普通 swapfile）<br>3. **内核预设**：省电 / 均衡 / 性能（调度/I-O 预设，不暴露大量琐碎 sysfs 滑块）<br>4. **后台管理**：调用原生 `AppOps` / 电池受限状态与 Cached Apps Freezer |
+| **声音与振动 → Dolby Atmos**（**Phase 3 规划**） | `IA_SETTINGS` (`category.ia.sound`) 替换 Dirac | 替换为精简无桌面图标、无独立冗余 App 的 Dolby Atmos 设置接入，移除冲突的全局 Dirac 效果 |
+| **状态栏 / 界面 → 动态栏（Dynamic Bar）**（**Phase 4 延后**） | `SystemUI` + `Settings` 专项评估 | 等 Phase 1–3 与整包精简完全稳定后再单开分支评估（可参考 AxionOS 源码，控制与 PixelOS 季度更新的合并冲突范围） |
+
+---
+
+## 五、Phase 2：可逆高收益裁剪（需实机回归验证）
 
 ### 2.1 Pixel / GMS 重型与低频组件裁剪（使用 Soong `overrides`）
 - **工程约束**：由于 `inherit-product` 延迟展开，`PRODUCT_PACKAGES` 排除不一定能可靠剔除 `vendor/custom/config/common_full_phone.mk` 嵌套包；**统一采用 Soong `overrides` 机制**（参考 [parts/Android.bp](../trees/device/xiaomi/sdm845-common/parts/Android.bp) 的 `PolarisDebloatOverrides` 空模块），完全不修改 `vendor/custom` 源码。
@@ -94,7 +104,7 @@
 
 ---
 
-## 五、Phase 3：架构取舍与发版收敛
+## 六、Phase 3–4：架构取舍与发版收敛
 
 - **保持原生 `NavigationBar`**：6 GB / `1080x2160` 直板机保留 [0002-SystemUI-keep-native-NavigationBar-on-handheld-phone.patch](../patches/frameworks/base/0002-SystemUI-keep-native-NavigationBar-on-handheld-phone.patch)，不引入 `enable_taskbar_on_phones` 额外内存开销与布局适配风险。
 - **ZRAM 与 Cgroups 务实策略**：

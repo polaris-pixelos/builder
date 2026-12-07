@@ -56,11 +56,11 @@ builder/
 │       ├── polaris/            # 机型设备树（custom_polaris、EROFS fstab、4.19 defconfig）
 │       └── sdm845-common/      # 公共设备树（EROFS 动态分区、XiaomiParts、product.prop）
 ├── patches/
-│   ├── README.md               # Android 17 + 4.19 补丁说明（共 10 枚最小兼容补丁）
+│   ├── README.md               # Android 17 + 4.19 补丁说明（共 11 枚最小补丁）
 │   ├── build/soong/            # 透传 SOONG_GOGC / SOONG_GOMEMLIMIT 控制分析内存
 │   ├── external/libbpf/        # 分离探测 PROG BTF info 修复 -E2BIG
 │   ├── frameworks/base/        # 开机动画 1080x2160 适配 & 手机端原生 NavigationBar
-│   ├── hardware/lineage/compat/# libwfdservice_shim Android 17 兼容封装
+│   ├── packages/apps/Settings/ # 原生充电控制旁路开关 & custom_strings 简体中文翻译
 │   ├── packages/modules/Connectivity/ # 适配 4.19 Ringbuf 的 NetBpfLoad/netd
 │   ├── system/media/audio_route/ # legacy_ctl_values ABI 开关
 │   ├── system/sepolicy/        # ION sepolicy 回退与 vold neverallow 豁免

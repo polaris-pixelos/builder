@@ -24,6 +24,7 @@
     <uses-permission android:name="android.permission.GET_TASKS" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <uses-permission android:name="android.permission.CHANGE_COMPONENT_ENABLED_STATE" />
 
     <protected-broadcast android:name="com.android.systemui.doze.pulse" />
 
@@ -40,32 +41,6 @@
                 <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
         </receiver>
-
-        <activity
-            android:name=".charging.ChargingControlActivity"
-            android:exported="false"
-            android:label="@string/charging_control_title">
-            <intent-filter>
-                <action android:name="com.android.settings.action.IA_SETTINGS" />
-                <category android:name="android.intent.category.DEFAULT" />
-            </intent-filter>
-            <meta-data
-                android:name="com.android.settings.category"
-                android:value="com.android.settings.category.ia.battery" />
-            <meta-data
-                android:name="com.android.settings.icon"
-                android:resource="@drawable/ic_settings_charging" />
-            <meta-data
-                android:name="com.android.settings.icon_tintable"
-                android:value="true" />
-            <meta-data
-                android:name="com.android.settings.summary"
-                android:resource="@string/charging_control_summary" />
-        </activity>
-
-        <service
-            android:name=".charging.ChargingControlService"
-            android:exported="false" />
 
         <service
             android:name=".charging.BypassChargingTileService"
@@ -157,6 +132,28 @@
             android:exported="true"
             android:permission="ThermalService">
         </service>
+
+        <activity
+            android:name=".pay.FingerprintPayActivity"
+            android:exported="false"
+            android:label="@string/fingerprint_pay_title">
+            <intent-filter>
+                <action android:name="com.android.settings.action.IA_SETTINGS" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+            <meta-data
+                android:name="com.android.settings.category"
+                android:value="com.android.settings.category.ia.security" />
+            <meta-data
+                android:name="com.android.settings.icon"
+                android:resource="@drawable/ic_settings_fingerprint_pay" />
+            <meta-data
+                android:name="com.android.settings.icon_tintable"
+                android:value="true" />
+            <meta-data
+                android:name="com.android.settings.summary"
+                android:resource="@string/fingerprint_pay_summary" />
+        </activity>
 
     </application>
 </manifest>

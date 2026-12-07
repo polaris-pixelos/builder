@@ -1,0 +1,235 @@
+From 2b2251ec0c15cb757dcb17c463689d2b3fd49eb9 Mon Sep 17 00:00:00 2001
+From: arisvia <160387885+arisvia@users.noreply.github.com>
+Date: Mon, 7 Dec 2026 14:30:06 +0800
+Subject: [PATCH 1/2] ChargingControl: add bypass charging toggle
+
+---
+ res/values/custom_strings.xml                 |   2 +
+ res/xml/charging_control_settings.xml         |   6 +
+ .../health/ChargingControlSettings.java       | 105 +++++++++++++++++-
+ 3 files changed, 112 insertions(+), 1 deletion(-)
+
+diff --git a/res/values/custom_strings.xml b/res/values/custom_strings.xml
+index 982a87f..2b2600a 100644
+--- a/res/values/custom_strings.xml
++++ b/res/values/custom_strings.xml
+@@ -188,6 +188,8 @@
+     <string name="charging_control_target_time_summary">Battery will be fully charged by %s</string>
+     <string name="charging_control_limit_title">Limit</string>
+     <string name="charging_control_limit_summary">Current limit: %d%%</string>
++    <string name="charging_control_bypass_title">Bypass charging</string>
++    <string name="charging_control_bypass_summary">Power the device directly from external power without charging the battery</string>
+     <string name="reset">Reset</string>
+ 
+     <!-- Message shown in fingerprint enrollment dialog to locate the sensor -->
+diff --git a/res/xml/charging_control_settings.xml b/res/xml/charging_control_settings.xml
+index 4ffcfbf..e449da4 100644
+--- a/res/xml/charging_control_settings.xml
++++ b/res/xml/charging_control_settings.xml
+@@ -45,4 +45,10 @@
+         android:title="@string/charging_control_limit_title"
+         android:dependency="charging_control_enabled" />
+ 
++    <SwitchPreferenceCompat
++        android:key="charging_control_bypass"
++        android:title="@string/charging_control_bypass_title"
++        android:summary="@string/charging_control_bypass_summary"
++        android:persistent="false" />
++
+ </PreferenceScreen>
+diff --git a/src/com/android/settings/lineage/health/ChargingControlSettings.java b/src/com/android/settings/lineage/health/ChargingControlSettings.java
+index 5a4d7ef..fbdbe45 100644
+--- a/src/com/android/settings/lineage/health/ChargingControlSettings.java
++++ b/src/com/android/settings/lineage/health/ChargingControlSettings.java
+@@ -19,7 +19,10 @@ package com.android.settings.lineage.health;
+ import android.content.Context;
+ import android.content.res.Resources;
+ import android.os.Bundle;
++import android.os.RemoteException;
++import android.os.ServiceManager;
+ import android.provider.Settings;
++import android.util.Log;
+ import android.view.Menu;
+ import android.view.MenuInflater;
+ import android.view.MenuItem;
+@@ -27,6 +30,7 @@ import android.view.MenuItem;
+ import androidx.fragment.app.DialogFragment;
+ import androidx.preference.Preference;
+ import androidx.preference.PreferenceScreen;
++import androidx.preference.SwitchPreferenceCompat;
+ 
+ import java.lang.reflect.Array;
+ import java.util.Arrays;
+@@ -46,6 +50,9 @@ import com.android.settings.lineage.CustomDialogPreference;
+ import androidx.preference.ListPreference;
+ import com.android.settingslib.widget.MainSwitchPreference;
+ 
++import vendor.lineage.health.ChargingControlSupportedMode;
++import vendor.lineage.health.IChargingControl;
++
+ import static com.android.internal.lineage.health.HealthInterface.MODE_AUTO;
+ import static com.android.internal.lineage.health.HealthInterface.MODE_MANUAL;
+ import static com.android.internal.lineage.health.HealthInterface.MODE_LIMIT;
+@@ -61,12 +68,14 @@ public class ChargingControlSettings extends SettingsPreferenceFragment implemen
+     private static final String CHARGING_CONTROL_START_TIME_PREF = "charging_control_start_time";
+     private static final String CHARGING_CONTROL_TARGET_TIME_PREF = "charging_control_target_time";
+     private static final String CHARGING_CONTROL_LIMIT_PREF = "charging_control_charging_limit";
++    private static final String CHARGING_CONTROL_BYPASS_PREF = "charging_control_bypass";
+ 
+     private MainSwitchPreference mChargingControlEnabledPref;
+     private ListPreference mChargingControlModePref;
+     private StartTimePreference mChargingControlStartTimePref;
+     private TargetTimePreference mChargingControlTargetTimePref;
+     private ChargingLimitPreference mChargingControlLimitPref;
++    private SwitchPreferenceCompat mChargingControlBypassPref;
+ 
+     private HealthInterface mHealthInterface;
+ 
+@@ -92,6 +101,15 @@ public class ChargingControlSettings extends SettingsPreferenceFragment implemen
+         mChargingControlStartTimePref = prefSet.findPreference(CHARGING_CONTROL_START_TIME_PREF);
+         mChargingControlTargetTimePref = prefSet.findPreference(CHARGING_CONTROL_TARGET_TIME_PREF);
+         mChargingControlLimitPref = prefSet.findPreference(CHARGING_CONTROL_LIMIT_PREF);
++        mChargingControlBypassPref = prefSet.findPreference(CHARGING_CONTROL_BYPASS_PREF);
++
++        if (mChargingControlBypassPref != null) {
++            boolean bypassSupported = supportsBypass();
++            mChargingControlBypassPref.setVisible(bypassSupported);
++            if (bypassSupported) {
++                mChargingControlBypassPref.setOnPreferenceChangeListener(this);
++            }
++        }
+ 
+         if (mChargingControlLimitPref != null) {
+             if (mHealthInterface.allowFineGrainedSettings()) {
+@@ -115,6 +133,12 @@ public class ChargingControlSettings extends SettingsPreferenceFragment implemen
+     @Override
+     public void onResume() {
+         super.onResume();
++        if (mChargingControlEnabledPref != null) {
++            mChargingControlEnabledPref.setChecked(mHealthInterface.getEnabled());
++        }
++        if (mChargingControlBypassPref != null && mChargingControlBypassPref.isVisible()) {
++            mChargingControlBypassPref.setChecked(isBypassActive());
++        }
+         refreshUi();
+     }
+ 
+@@ -167,6 +191,10 @@ public class ChargingControlSettings extends SettingsPreferenceFragment implemen
+             mChargingControlLimitPref.setValue(
+                     mChargingControlLimitPref.getSetting());
+         }
++
++        if (mChargingControlBypassPref != null && mChargingControlBypassPref.isVisible()) {
++            mChargingControlBypassPref.setChecked(isBypassActive());
++        }
+     }
+ 
+     private void refreshUi() {
+@@ -236,21 +264,95 @@ public class ChargingControlSettings extends SettingsPreferenceFragment implemen
+     @Override
+     public boolean onPreferenceChange(final Preference preference, final Object objValue) {
+         if (preference == mChargingControlEnabledPref) {
+-            mHealthInterface.setEnabled((Boolean) objValue);
++            boolean enableControl = Boolean.TRUE.equals(objValue);
++            if (enableControl && isBypassActive()) {
++                setChargingEnabledHal(true);
++                if (mChargingControlBypassPref != null) {
++                    mChargingControlBypassPref.setChecked(false);
++                }
++            }
++            mHealthInterface.setEnabled(enableControl);
+         } else if (preference == mChargingControlModePref) {
+             final int chargingControlMode = Integer.parseInt((String) objValue);
+             mHealthInterface.setMode(chargingControlMode);
+             refreshUi(chargingControlMode);
++        } else if (preference == mChargingControlBypassPref) {
++            boolean enableBypass = Boolean.TRUE.equals(objValue);
++            if (enableBypass) {
++                if (mHealthInterface.getEnabled()) {
++                    mHealthInterface.setEnabled(false);
++                    if (mChargingControlEnabledPref != null) {
++                        mChargingControlEnabledPref.setChecked(false);
++                    }
++                }
++                return setChargingEnabledHal(false);
++            } else {
++                return setChargingEnabledHal(true);
++            }
+         }
+         return true;
+     }
+ 
+     private void resetToDefaults() {
++        if (supportsBypass()) {
++            setChargingEnabledHal(true);
++        }
+         mHealthInterface.reset();
+ 
+         refreshValues();
+     }
+ 
++    private static IChargingControl getChargingControlHal() {
++        return IChargingControl.Stub.asInterface(
++                ServiceManager.checkService(IChargingControl.DESCRIPTOR + "/default"));
++    }
++
++    private static boolean supportsBypass() {
++        IChargingControl hal = getChargingControlHal();
++        if (hal == null) {
++            return false;
++        }
++        try {
++            return (hal.getSupportedMode() & ChargingControlSupportedMode.BYPASS) != 0;
++        } catch (RemoteException e) {
++            Log.e(TAG, "Failed to query charging control supported modes", e);
++            return false;
++        }
++    }
++
++    private boolean isBypassActive() {
++        if (mHealthInterface.getEnabled()) {
++            return false;
++        }
++        IChargingControl hal = getChargingControlHal();
++        if (hal == null) {
++            return false;
++        }
++        try {
++            return !hal.getChargingEnabled();
++        } catch (RemoteException e) {
++            Log.e(TAG, "Failed to read charging state from HAL", e);
++            return false;
++        }
++    }
++
++    private static boolean setChargingEnabledHal(boolean enabled) {
++        IChargingControl hal = getChargingControlHal();
++        if (hal == null) {
++            return false;
++        }
++        try {
++            if (hal.getChargingEnabled() == enabled) {
++                return true;
++            }
++            hal.setChargingEnabled(enabled);
++            return true;
++        } catch (RemoteException e) {
++            Log.e(TAG, "Failed to set charging enabled=" + enabled, e);
++            return false;
++        }
++    }
++
+     private CharSequence[] concatStringArrays(CharSequence[] array1, CharSequence[] array2) {
+         return Stream.concat(Arrays.stream(array1), Arrays.stream(array2)).toArray(size ->
+                 (CharSequence[]) Array.newInstance(CharSequence.class, size));
+@@ -268,6 +370,7 @@ public class ChargingControlSettings extends SettingsPreferenceFragment implemen
+                 result.add(CHARGING_CONTROL_START_TIME_PREF);
+                 result.add(CHARGING_CONTROL_TARGET_TIME_PREF);
+                 result.add(CHARGING_CONTROL_LIMIT_PREF);
++                result.add(CHARGING_CONTROL_BYPASS_PREF);
+             }
+             return result;
+         }
+-- 
+2.56.1.windows.1
+

@@ -69,24 +69,21 @@
     <string name="thermal_gaming">Gaming</string>
     <string name="thermal_streaming">Streaming</string>
 
-    <!-- Charging control -->
-    <string name="charging_control_title">Charging control</string>
-    <string name="charging_control_summary">Limit charging level or enable bypass power</string>
-    <string name="charging_control_enable">Enable charging control</string>
-    <string name="charging_control_bypass_title">Bypass charging</string>
-    <string name="charging_control_bypass_summary">Power the device from USB without charging the battery</string>
-    <string name="charging_control_bypass_unsupported">Bypass mode is not reported by the charging HAL</string>
-    <string name="charging_control_limit_title">Charging limit</string>
-    <string name="charging_control_limit_summary">Stop charging at %1$d%%, resume below %2$d%%</string>
-    <string name="charging_control_status_title">Current status</string>
+    <!-- Bypass charging tile -->
     <string name="charging_control_status_unavailable">Charging control HAL is unavailable</string>
-    <string name="charging_control_status_disabled">Charging control is disabled (charging normally)</string>
-    <string name="charging_control_status_bypass">Bypass mode active: battery charging paused</string>
-    <string name="charging_control_status_paused">Target %1$d%% reached: battery charging paused</string>
-    <string name="charging_control_status_active">Monitoring battery level (limit %1$d%%)</string>
     <string name="bypass_charging_tile_label">Bypass charging</string>
     <string name="bypass_charging_tile_on">Active</string>
     <string name="bypass_charging_tile_off">Off</string>
+
+    <!-- Fingerprint payment -->
+    <string name="fingerprint_pay_title">Fingerprint payment</string>
+    <string name="fingerprint_pay_summary">Manage WeChat and Alipay fingerprint payment services</string>
+    <string name="fingerprint_pay_intro">Disabled by default to keep memory usage at zero when unused. Changes take effect immediately without reboot.</string>
+    <string name="fingerprint_pay_wechat_title">WeChat fingerprint payment</string>
+    <string name="fingerprint_pay_wechat_summary">Toggle Tencent Soter HAL and SoterService on demand</string>
+    <string name="fingerprint_pay_alipay_title">Alipay fingerprint payment</string>
+    <string name="fingerprint_pay_alipay_summary">Toggle Xiaomi mlipay HAL and IFAAService on demand</string>
+    <string name="fingerprint_pay_footer">Standard Android lockscreen and Play biometrics are unaffected when these services are disabled.</string>
 
     <!-- SDM Display color -->
     <string name="display_color_title">Display color</string>
