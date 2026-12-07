@@ -1,0 +1,85 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+     Copyright (C) 2023-2024 Paranoid Android
+     Copyright (C) 2026 The LineageOS Project
+
+     SPDX-License-Identifier: Apache-2.0
+-->
+<PreferenceScreen
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:title="@string/dolby_title">
+
+    <Preference
+        android:key="dolby_status"
+        android:selectable="false"
+        android:summary="@string/dolby_status_unavailable" />
+
+    <com.android.settingslib.widget.MainSwitchPreference
+        android:defaultValue="true"
+        android:key="dolby_enable"
+        android:title="@string/dolby_enable" />
+
+    <ListPreference
+        android:defaultValue="0"
+        android:entries="@array/dolby_profile_entries"
+        android:entryValues="@array/dolby_profile_values"
+        android:key="dolby_profile"
+        android:title="@string/dolby_profile_title"
+        app:useSimpleSummaryProvider="true" />
+
+    <PreferenceCategory
+        android:title="@string/dolby_category_settings">
+
+        <ListPreference
+            android:entries="@array/dolby_preset_entries"
+            android:entryValues="@array/dolby_preset_values"
+            android:key="dolby_preset"
+            android:title="@string/dolby_preset"
+            app:useSimpleSummaryProvider="true" />
+
+        <ListPreference
+            android:entries="@array/dolby_ieq_entries"
+            android:entryValues="@array/dolby_ieq_values"
+            android:key="dolby_ieq"
+            android:title="@string/dolby_ieq"
+            app:useSimpleSummaryProvider="true" />
+
+        <SwitchPreferenceCompat
+            android:key="dolby_spk_virtualizer"
+            android:title="@string/dolby_spk_virtualizer" />
+
+        <SwitchPreferenceCompat
+            android:key="dolby_virtualizer"
+            android:title="@string/dolby_hp_virtualizer" />
+
+        <ListPreference
+            android:dependency="dolby_virtualizer"
+            android:entries="@array/dolby_stereo_entries"
+            android:entryValues="@array/dolby_stereo_values"
+            android:key="dolby_stereo"
+            android:title="@string/dolby_stereo_widening"
+            app:useSimpleSummaryProvider="true" />
+
+        <ListPreference
+            android:entries="@array/dolby_dialogue_entries"
+            android:entryValues="@array/dolby_dialogue_values"
+            android:key="dolby_dialogue"
+            android:title="@string/dolby_dialogue_enhancer"
+            app:useSimpleSummaryProvider="true" />
+
+        <SwitchPreferenceCompat
+            android:key="dolby_bass"
+            android:title="@string/dolby_bass_enhancer" />
+
+        <SwitchPreferenceCompat
+            android:key="dolby_volume"
+            android:title="@string/dolby_volume_leveler" />
+
+        <Preference
+            android:key="dolby_reset"
+            android:title="@string/dolby_reset_profile" />
+
+    </PreferenceCategory>
+
+</PreferenceScreen>

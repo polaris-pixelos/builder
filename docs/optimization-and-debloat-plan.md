@@ -16,10 +16,10 @@
    - 验证 `fpc1020` 指纹冷启无 `mDevice == nullptr` 崩溃；`system_suspend` 4 处 `sysfs_wakeup` 无 AVC；
    - 验证 Phase 1A/1B（`XiaomiParts` 非永驻、`mlipay`/`soter` 默认全关 0 进程、设置页面点开切换立即生效、充电控制原生旁路无覆写、`custom_strings` 中文无缺漏）；
    - 验证 Phase 2A「设置 → 系统 → 设备性能与优化」（内核预设、ZRAM 2G/3G/4G/LZ4/ZSTD 重启生效、PixelOS M3 重构版分应用温控弹窗与搜索/重置）；
+   - 验证 Phase 3 杜比全景声（「设置 → 声音与振动 → 杜比全景声」无桌面图标与常驻异常、`libswdap.so` 加载与 `vendor.dolby.hardware.dms@2.0-service` 通信无 AVC、无 `Dirac` 残留）；
    - 观察 NFC 冷启 `phNxpNciHal_write_unlocked` 时序与 `HealthLoop: wakealarm_event` 日志。
-3. **内核回移植原生墓碑通信（`BINDER_FREEZE` / `BINDER_GET_FROZEN_INFO`）**：
-   - `9d4b969` 实测内核已支持 cgroup v2 `cgroup.freeze`（`/sys/fs/cgroup/apps/*/cgroup.freeze` 存在），但 `drivers/android/binder.c` 缺少 `BINDER_FREEZE` / `BINDER_GET_FROZEN_INFO` ioctl 回移植，导致 `logcat` 报 `E Freezer : Unable to read freezer info: Invalid argument`，`dumpsys activity` 显示 `use_freezer=false`，且 PixelOS 开发者选项的 `CachedAppsFreezerPreferenceController`（「暂停执行已缓存的应用」）自动隐藏；
-   - 回移植后无需自造切换入口，原生墓碑冻结与开发者选项入口将自动解锁。
+3. **内核 `BINDER_FREEZE` / `BINDER_GET_FROZEN_INFO` 实机验收（`kernel_xiaomi_sdm845` `33bf1986f` 已本地就绪，待推送触发 CI）**：
+   - 验证 `dumpsys activity` 中 `use_freezer=true`、无 `E Freezer : Unable to read freezer info: Invalid argument` 报错，且开发者选项「暂停执行已缓存的应用」正常显现与冻结生效。
 
 ---
 
@@ -39,14 +39,8 @@
 
 ---
 
-## 三、Phase 3：Dolby Atmos 音效接入与存储微调
+## 三、Phase 3：可选存储与镜像减重（Dolby Atmos 已完成接入，待整包编测）
 
-- **Dolby Atmos 替换 Dirac（32 位效果库 + 64 位 DMS 服务，无桌面图标）**：
-  - 架构事实：SDM845 的 `android.hardware.audio.service` 运行在 **32 位**，无法在同进程内通过“64→32 兼容层” `dlopen` 64 位 `libswdap.so`；正确路线是 **32 位 `vendor/lib/soundfx/libswdap.so` 通过 HIDL hwbinder 跨进程调用 64 位 `vendor.dolby.hardware.dms@2.0-service`**。
-  - 已验证可用源码（2026-12-07 GitHub 源码实查）：
-    1. `AxionAOSP/android_vendor_xiaomi_sdm845-common`（`lineage-22.2`）提供真 32 位 `vendor/lib/soundfx/libswdap.so`（+ 双架构 `libdapparamstorage.so`、`vendor.dolby.hardware.dms@2.0.so` 与 64 位 `vendor.dolby.hardware.dms@2.0-service`）；
-    2. `crdroidandroid/android_hardware_dolby`（`16.0-raphael` 分支）提供完整的 `hardware/dolby` 源码骨架（32 位 `libswdap.so`、`sepolicy`、`configs`、VINTF 与开源设置 UI，可删掉 `LAUNCHER` 入口及 `android:persistent="true"`，仅保留 `category.ia.sound` 集成在「设置 → 声音与振动」）。
-  - 下步计划：拉取并核验 `16.0-raphael` / `AxionAOSP` 32 位 blobs 符号依赖，集成无桌面图标、非永驻版 Dolby，同步清理 Dirac 源码与 [audio_effects.xml](../trees/device/xiaomi/sdm845-common/audio/audio_effects.xml) 条目。
 - **可选镜像/内核打包减重**：
   - 评估在自定义 Recovery 场景下关闭 `/vendor/etc/recovery.img` 打包（释出 `/vendor` ~`35 MB` EROFS）；
   - 精简内核 DTB 打包，避免 `beryllium-*.dtb` 一并写入 `Image.gz-dtb`。
