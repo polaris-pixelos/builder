@@ -143,6 +143,11 @@ public final class ThermalUtils {
         writeValue(finalString);
     }
 
+    protected void resetAllProfiles(Context context) {
+        mSharedPrefs.edit().remove(THERMAL_CONTROL).apply();
+        syncService(context);
+    }
+
     protected int getStateForPackage(String packageName) {
         String value = getValue();
         String[] modes = value.split(":");

@@ -6,7 +6,6 @@
 
 package org.lineageos.settings.perf;
 
-import android.app.AppOpsManager;
 import android.content.ContentResolver;
 import android.content.Context;
 import android.os.SystemProperties;
@@ -95,30 +94,5 @@ public final class PerformanceUtils {
         ContentResolver cr = context.getContentResolver();
         Settings.Global.putString(cr, SETTING_CACHED_APPS_FREEZER,
                 enabled ? "enabled" : "disabled");
-    }
-
-    public static boolean isAppBackgroundRestricted(Context context, int uid, String packageName) {
-        AppOpsManager appOps = context.getSystemService(AppOpsManager.class);
-        if (appOps == null) {
-            return false;
-        }
-        int mode = appOps.unsafeCheckOpNoThrow(
-                AppOpsManager.OPSTR_RUN_ANY_IN_BACKGROUND, uid, packageName);
-        return mode == AppOpsManager.MODE_IGNORED;
-    }
-
-    public static void setAppBackgroundRestricted(
-            Context context, int uid, String packageName, boolean restricted) {
-        AppOpsManager appOps = context.getSystemService(AppOpsManager.class);
-        if (appOps == null) {
-            return;
-        }
-        try {
-            int code = AppOpsManager.strOpToOp(AppOpsManager.OPSTR_RUN_ANY_IN_BACKGROUND);
-            appOps.setMode(code, uid, packageName,
-                    restricted ? AppOpsManager.MODE_IGNORED : AppOpsManager.MODE_ALLOWED);
-        } catch (SecurityException | IllegalArgumentException e) {
-            Log.e(TAG, "Failed to update background restriction for " + packageName, e);
-        }
     }
 }

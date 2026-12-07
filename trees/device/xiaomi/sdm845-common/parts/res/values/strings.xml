@@ -68,6 +68,14 @@
     <string name="thermal_dialer">Dialer</string>
     <string name="thermal_gaming">Gaming</string>
     <string name="thermal_streaming">Streaming</string>
+    <string name="thermal_search_hint">Search apps</string>
+    <string name="thermal_reset_all">Reset all</string>
+    <string name="thermal_reset_confirm_title">Reset all thermal profiles?</string>
+    <string name="thermal_reset_confirm_message">All per-app thermal profiles will be restored to Default.</string>
+    <string name="thermal_loading">Loading apps…</string>
+    <string name="thermal_empty">No matching apps</string>
+    <string name="thermal_category_custom">Customized</string>
+    <string name="thermal_category_all">All apps</string>
 
     <!-- Bypass charging tile -->
     <string name="charging_control_status_unavailable">Charging control HAL is unavailable</string>
@@ -107,7 +115,7 @@
 
     <!-- Device performance & optimization -->
     <string name="perf_hub_title">Performance &amp; optimization</string>
-    <string name="perf_hub_summary">Kernel presets, RAM Plus (ZRAM), thermal profiles, and background control</string>
+    <string name="perf_hub_summary">Kernel presets, RAM Plus (ZRAM), thermal profiles, and app freezer</string>
     <string name="perf_kernel_category">Kernel &amp; scheduling</string>
     <string name="perf_profile_title">Kernel performance preset</string>
     <string name="perf_profile_powersave">Power saver</string>
@@ -125,13 +133,7 @@
     <string name="zram_status_title">Active ZRAM status</string>
     <string name="zram_status_active">Currently active: %1$d MB swap. Changes take effect after reboot.</string>
     <string name="zram_status_inactive">Currently inactive (0 MB). Changes take effect after reboot.</string>
-    <string name="perf_thermal_bg_category">Thermal &amp; background</string>
+    <string name="perf_thermal_bg_category">Thermal &amp; app freezing</string>
     <string name="perf_cached_freezer_title">Suspend execution for cached apps</string>
-    <string name="perf_cached_freezer_summary">Freeze cached background apps using cgroup v2 freezer (requires reboot to apply)</string>
-    <string name="bg_apps_title">Background restrictions</string>
-    <string name="bg_apps_summary">Restrict background execution for user-installed apps</string>
-    <string name="bg_apps_loading">Loading installed apps…</string>
-    <string name="bg_apps_empty">No user-installed apps found</string>
-    <string name="bg_apps_restricted">Restricted in background</string>
-    <string name="bg_apps_allowed">Allowed in background</string>
+    <string name="perf_cached_freezer_summary">Freeze cached background processes natively via cgroup v2 freezer (requires reboot)</string>
 </resources>

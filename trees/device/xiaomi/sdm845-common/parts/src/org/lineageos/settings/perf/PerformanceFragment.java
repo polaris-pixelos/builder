@@ -24,7 +24,6 @@ public class PerformanceFragment extends PreferenceFragmentCompat
     private static final String KEY_ZRAM_STATUS = "zram_status";
     private static final String KEY_THERMAL_PROFILES = "perf_thermal_profiles";
     private static final String KEY_CACHED_FREEZER = "perf_cached_freezer";
-    private static final String KEY_BG_APPS = "perf_bg_apps";
 
     private ListPreference mProfilePref;
     private ListPreference mZramSizePref;
@@ -32,7 +31,6 @@ public class PerformanceFragment extends PreferenceFragmentCompat
     private Preference mZramStatusPref;
     private Preference mThermalPref;
     private SwitchPreferenceCompat mFreezerPref;
-    private Preference mBgAppsPref;
 
     @Override
     public void onCreatePreferences(Bundle savedInstanceState, String rootKey) {
@@ -44,7 +42,6 @@ public class PerformanceFragment extends PreferenceFragmentCompat
         mZramStatusPref = findPreference(KEY_ZRAM_STATUS);
         mThermalPref = findPreference(KEY_THERMAL_PROFILES);
         mFreezerPref = findPreference(KEY_CACHED_FREEZER);
-        mBgAppsPref = findPreference(KEY_BG_APPS);
 
         if (mProfilePref != null) {
             mProfilePref.setOnPreferenceChangeListener(this);
@@ -60,9 +57,6 @@ public class PerformanceFragment extends PreferenceFragmentCompat
         }
         if (mFreezerPref != null) {
             mFreezerPref.setOnPreferenceChangeListener(this);
-        }
-        if (mBgAppsPref != null) {
-            mBgAppsPref.setOnPreferenceClickListener(this);
         }
 
         refreshUi();
@@ -104,13 +98,8 @@ public class PerformanceFragment extends PreferenceFragmentCompat
 
     @Override
     public boolean onPreferenceClick(Preference preference) {
-        String key = preference.getKey();
-        if (KEY_THERMAL_PROFILES.equals(key)) {
+        if (KEY_THERMAL_PROFILES.equals(preference.getKey())) {
             startActivity(new Intent(requireContext(), ThermalActivity.class));
-            return true;
-        }
-        if (KEY_BG_APPS.equals(key)) {
-            startActivity(new Intent(requireContext(), BackgroundAppsActivity.class));
             return true;
         }
         return false;

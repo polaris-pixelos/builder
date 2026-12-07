@@ -1,5 +1,5 @@
-/**
- * Copyright (C) 2020-2021 The LineageOS Project
+/*
+ * Copyright (C) 2020-2026 The LineageOS Project
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -16,420 +16,287 @@
 
 package org.lineageos.settings.thermal;
 
-import android.annotation.Nullable;
+import android.app.AlertDialog;
 import android.content.Context;
 import android.content.Intent;
-import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageManager;
 import android.content.pm.ResolveInfo;
+import android.graphics.drawable.Drawable;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.text.TextUtils;
-import android.util.TypedValue;
-import android.view.LayoutInflater;
-import android.view.View;
-import android.view.ViewGroup;
-import android.widget.AdapterView;
-import android.widget.BaseAdapter;
-import android.widget.ImageView;
-import android.widget.ListView;
-import android.widget.SectionIndexer;
-import android.widget.Spinner;
-import android.widget.TextView;
+import android.view.Menu;
+import android.view.MenuInflater;
+import android.view.MenuItem;
+import android.widget.SearchView;
 
-import androidx.annotation.NonNull;
+import androidx.preference.ListPreference;
+import androidx.preference.Preference;
+import androidx.preference.PreferenceCategory;
 import androidx.preference.PreferenceFragmentCompat;
-import androidx.recyclerview.widget.RecyclerView;
-import androidx.recyclerview.widget.LinearLayoutManager;
-
-import com.android.settingslib.applications.ApplicationsState;
+import androidx.preference.PreferenceScreen;
 
 import org.lineageos.settings.R;
 
+import java.text.Collator;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
-public class ThermalSettingsFragment extends PreferenceFragmentCompat
-        implements ApplicationsState.Callbacks {
+public class ThermalSettingsFragment extends PreferenceFragmentCompat {
 
-    private AllPackagesAdapter mAllPackagesAdapter;
-    private ApplicationsState mApplicationsState;
-    private ApplicationsState.Session mSession;
-    private ActivityFilter mActivityFilter;
-    private Map<String, ApplicationsState.AppEntry> mEntryMap =
-            new HashMap<String, ApplicationsState.AppEntry>();
+    private static final int MENU_SEARCH = Menu.FIRST;
+    private static final int MENU_RESET = Menu.FIRST + 1;
 
-    private RecyclerView mAppsRecyclerView;
+    private static final class AppEntry {
+        final String packageName;
+        final String label;
+        final Drawable icon;
+        int state;
 
+        AppEntry(String packageName, String label, Drawable icon, int state) {
+            this.packageName = packageName;
+            this.label = label;
+            this.icon = icon;
+            this.state = state;
+        }
+    }
+
+    private final Handler mMainHandler = new Handler(Looper.getMainLooper());
+    private final List<AppEntry> mAllApps = new ArrayList<>();
+    private ExecutorService mExecutor;
     private ThermalUtils mThermalUtils;
+    private String mQuery = "";
+    private boolean mLoaded = false;
 
     @Override
     public void onCreatePreferences(Bundle savedInstanceState, String rootKey) {
-    }
-
-    @Override
-    public void onCreate(Bundle savedInstanceState) {
-        super.onCreate(savedInstanceState);
-
-        mApplicationsState = ApplicationsState.getInstance(getActivity().getApplication());
-        mSession = mApplicationsState.newSession(this);
-        mSession.onResume();
-        mActivityFilter = new ActivityFilter(getActivity().getPackageManager());
-
-        mAllPackagesAdapter = new AllPackagesAdapter(getActivity());
-
-        mThermalUtils = new ThermalUtils(getActivity());
-    }
-
-    @Override
-    public View onCreateView(LayoutInflater inflater, ViewGroup container,
-            Bundle savedInstanceState) {
-        return inflater.inflate(R.layout.thermal_layout, container, false);
-    }
-
-    @Override
-    public void onViewCreated(final View view, @Nullable Bundle savedInstanceState) {
-        super.onViewCreated(view, savedInstanceState);
-
-        mAppsRecyclerView = view.findViewById(R.id.thermal_rv_view);
-        mAppsRecyclerView.setLayoutManager(new LinearLayoutManager(getActivity()));
-        mAppsRecyclerView.setAdapter(mAllPackagesAdapter);
-    }
-
-
-    @Override
-    public void onResume() {
-        super.onResume();
-        getActivity().setTitle(getResources().getString(R.string.thermal_title));
-        rebuild();
+        setPreferencesFromResource(R.xml.thermal_settings, rootKey);
+        setHasOptionsMenu(true);
+        mThermalUtils = new ThermalUtils(requireContext());
+        mExecutor = Executors.newSingleThreadExecutor();
+        loadAppsAsync();
     }
 
     @Override
     public void onDestroy() {
         super.onDestroy();
-
-        mSession.onPause();
-        mSession.onDestroy();
-    }
-
-    @Override
-    public void onPackageListChanged() {
-        mActivityFilter.updateLauncherInfoList();
-        rebuild();
-    }
-
-    @Override
-    public void onRebuildComplete(ArrayList<ApplicationsState.AppEntry> entries) {
-        if (entries != null) {
-            handleAppEntries(entries);
-            mAllPackagesAdapter.notifyDataSetChanged();
+        if (mExecutor != null) {
+            mExecutor.shutdownNow();
+            mExecutor = null;
         }
     }
 
     @Override
-    public void onLoadEntriesCompleted() {
-        rebuild();
+    public void onCreateOptionsMenu(Menu menu, MenuInflater inflater) {
+        MenuItem searchItem = menu.add(Menu.NONE, MENU_SEARCH, Menu.NONE, R.string.thermal_search_hint);
+        searchItem.setIcon(R.drawable.ic_search);
+        searchItem.setShowAsAction(
+                MenuItem.SHOW_AS_ACTION_IF_ROOM | MenuItem.SHOW_AS_ACTION_COLLAPSE_ACTION_VIEW);
+        SearchView searchView = new SearchView(requireContext());
+        searchView.setQueryHint(getString(R.string.thermal_search_hint));
+        searchView.setOnQueryTextListener(new SearchView.OnQueryTextListener() {
+            @Override
+            public boolean onQueryTextSubmit(String query) {
+                updateFilter(query);
+                return true;
+            }
+
+            @Override
+            public boolean onQueryTextChange(String newText) {
+                updateFilter(newText);
+                return true;
+            }
+        });
+        searchItem.setActionView(searchView);
+
+        menu.add(Menu.NONE, MENU_RESET, Menu.NONE, R.string.thermal_reset_all)
+                .setShowAsAction(MenuItem.SHOW_AS_ACTION_NEVER);
     }
 
     @Override
-    public void onAllSizesComputed() {
+    public boolean onOptionsItemSelected(MenuItem item) {
+        if (item.getItemId() == MENU_RESET) {
+            confirmResetAll();
+            return true;
+        }
+        return super.onOptionsItemSelected(item);
     }
 
-    @Override
-    public void onLauncherInfoChanged() {
+    private void updateFilter(String query) {
+        mQuery = query == null ? "" : query.trim().toLowerCase(Locale.ROOT);
+        if (mLoaded) {
+            renderList();
+        }
     }
 
-    @Override
-    public void onPackageIconChanged() {
+    private void confirmResetAll() {
+        Context context = getContext();
+        if (context == null) {
+            return;
+        }
+        new AlertDialog.Builder(context)
+                .setTitle(R.string.thermal_reset_confirm_title)
+                .setMessage(R.string.thermal_reset_confirm_message)
+                .setNegativeButton(android.R.string.cancel, null)
+                .setPositiveButton(R.string.thermal_reset_all, (dialog, which) -> {
+                    mThermalUtils.resetAllProfiles(context);
+                    for (AppEntry entry : mAllApps) {
+                        entry.state = ThermalUtils.STATE_DEFAULT;
+                    }
+                    renderList();
+                })
+                .show();
     }
 
-    @Override
-    public void onPackageSizeChanged(String packageName) {
+    private void loadAppsAsync() {
+        PreferenceScreen screen = getPreferenceScreen();
+        Context context = getContext();
+        if (screen == null || context == null) {
+            return;
+        }
+
+        screen.removeAll();
+        Preference loading = new Preference(context);
+        loading.setSelectable(false);
+        loading.setSummary(R.string.thermal_loading);
+        screen.addPreference(loading);
+
+        final Context appContext = context.getApplicationContext();
+        mExecutor.execute(() -> {
+            List<AppEntry> loaded = collectLauncherApps(appContext, mThermalUtils);
+            mMainHandler.post(() -> {
+                if (!isAdded()) {
+                    return;
+                }
+                mAllApps.clear();
+                mAllApps.addAll(loaded);
+                mLoaded = true;
+                renderList();
+            });
+        });
     }
 
-    @Override
-    public void onRunningStateChanged(boolean running) {
+    private static List<AppEntry> collectLauncherApps(Context context, ThermalUtils thermalUtils) {
+        PackageManager pm = context.getPackageManager();
+        Intent launcherIntent = new Intent(Intent.ACTION_MAIN, null)
+                .addCategory(Intent.CATEGORY_LAUNCHER);
+        List<ResolveInfo> resolved = pm.queryIntentActivities(
+                launcherIntent, PackageManager.ResolveInfoFlags.of(0));
+
+        Map<String, AppEntry> dedup = new HashMap<>();
+        String selfPkg = context.getPackageName();
+        for (ResolveInfo info : resolved) {
+            if (info.activityInfo == null || info.activityInfo.applicationInfo == null) {
+                continue;
+            }
+            String pkg = info.activityInfo.packageName;
+            if (selfPkg.equals(pkg) || dedup.containsKey(pkg)) {
+                continue;
+            }
+            String label = info.activityInfo.applicationInfo.loadLabel(pm).toString();
+            Drawable icon = info.activityInfo.applicationInfo.loadIcon(pm);
+            int state = thermalUtils.getStateForPackage(pkg);
+            dedup.put(pkg, new AppEntry(pkg, label, icon, state));
+        }
+
+        Collator collator = Collator.getInstance();
+        List<AppEntry> result = new ArrayList<>(dedup.values());
+        result.sort((a, b) -> collator.compare(a.label, b.label));
+        return result;
     }
 
-    private void handleAppEntries(List<ApplicationsState.AppEntry> entries) {
-        final ArrayList<String> sections = new ArrayList<String>();
-        final ArrayList<Integer> positions = new ArrayList<Integer>();
-        final PackageManager pm = getActivity().getPackageManager();
-        String lastSectionIndex = null;
-        int offset = 0;
+    private void renderList() {
+        if (!isAdded()) {
+            return;
+        }
+        Context context = getContext();
+        PreferenceScreen screen = getPreferenceScreen();
+        if (context == null || screen == null) {
+            return;
+        }
 
-        for (int i = 0; i < entries.size(); i++) {
-            final ApplicationInfo info = entries.get(i).info;
-            final String label = (String) info.loadLabel(pm);
-            final String sectionIndex;
+        screen.removeAll();
+        List<AppEntry> custom = new ArrayList<>();
+        List<AppEntry> normal = new ArrayList<>();
 
-            if (!info.enabled) {
-                sectionIndex = "--"; // XXX
-            } else if (TextUtils.isEmpty(label)) {
-                sectionIndex = "";
+        for (AppEntry entry : mAllApps) {
+            if (!TextUtils.isEmpty(mQuery)
+                    && !entry.label.toLowerCase(Locale.ROOT).contains(mQuery)
+                    && !entry.packageName.toLowerCase(Locale.ROOT).contains(mQuery)) {
+                continue;
+            }
+            if (entry.state != ThermalUtils.STATE_DEFAULT) {
+                custom.add(entry);
             } else {
-                sectionIndex = label.substring(0, 1).toUpperCase();
+                normal.add(entry);
             }
+        }
 
-            if (lastSectionIndex == null ||
-                    !TextUtils.equals(sectionIndex, lastSectionIndex)) {
-                sections.add(sectionIndex);
-                positions.add(offset);
-                lastSectionIndex = sectionIndex;
+        if (custom.isEmpty() && normal.isEmpty()) {
+            Preference empty = new Preference(context);
+            empty.setSelectable(false);
+            empty.setSummary(R.string.thermal_empty);
+            screen.addPreference(empty);
+            return;
+        }
+
+        if (!custom.isEmpty()) {
+            PreferenceCategory customCat = new PreferenceCategory(context);
+            customCat.setTitle(R.string.thermal_category_custom);
+            screen.addPreference(customCat);
+            for (AppEntry entry : custom) {
+                customCat.addPreference(buildAppPreference(context, entry));
             }
-
-            offset++;
         }
 
-        mAllPackagesAdapter.setEntries(entries, sections, positions);
-        mEntryMap.clear();
-        for (ApplicationsState.AppEntry e : entries) {
-            mEntryMap.put(e.info.packageName, e);
-        }
-    }
-
-    private void rebuild() {
-        mSession.rebuild(mActivityFilter, ApplicationsState.ALPHA_COMPARATOR);
-    }
-
-    private int getStateDrawable(int state) {
-        switch (state) {
-            case ThermalUtils.STATE_BENCHMARK:
-                return R.drawable.ic_thermal_benchmark;
-            case ThermalUtils.STATE_BROWSER:
-                return R.drawable.ic_thermal_browser;
-            case ThermalUtils.STATE_CAMERA:
-                return R.drawable.ic_thermal_camera;
-            case ThermalUtils.STATE_DIALER:
-                return R.drawable.ic_thermal_dialer;
-            case ThermalUtils.STATE_GAMING:
-                return R.drawable.ic_thermal_gaming;
-            case ThermalUtils.STATE_STREAMING:
-                return R.drawable.ic_thermal_streaming;
-            case ThermalUtils.STATE_DEFAULT:
-            default:
-                return R.drawable.ic_thermal_default;
-        }
-    }
-
-    private class ViewHolder extends RecyclerView.ViewHolder {
-        private TextView title;
-        private Spinner mode;
-        private ImageView icon;
-        private View rootView;
-        private ImageView stateIcon;
-
-        private ViewHolder(View view) {
-            super(view);
-            this.title = view.findViewById(R.id.app_name);
-            this.mode = view.findViewById(R.id.app_mode);
-            this.icon = view.findViewById(R.id.app_icon);
-            this.stateIcon = view.findViewById(R.id.state);
-            this.rootView = view;
-
-            view.setTag(this);
-        }
-    }
-
-    private class ModeAdapter extends BaseAdapter {
-
-        private final LayoutInflater inflater;
-        private final int[] items = {
-                R.string.thermal_default,
-                R.string.thermal_benchmark,
-                R.string.thermal_browser,
-                R.string.thermal_camera,
-                R.string.thermal_dialer,
-                R.string.thermal_gaming,
-                R.string.thermal_streaming
-        };
-
-        private ModeAdapter(Context context) {
-            inflater = LayoutInflater.from(context);
-        }
-
-        @Override
-        public int getCount() {
-            return items.length;
-        }
-
-        @Override
-        public Object getItem(int position) {
-            return items[position];
-        }
-
-        @Override
-        public long getItemId(int position) {
-            return 0;
-        }
-
-        @Override
-        public View getView(int position, View convertView, ViewGroup parent) {
-            TextView view;
-            if (convertView != null) {
-                view = (TextView) convertView;
+        if (!normal.isEmpty()) {
+            if (!custom.isEmpty()) {
+                PreferenceCategory allCat = new PreferenceCategory(context);
+                allCat.setTitle(R.string.thermal_category_all);
+                screen.addPreference(allCat);
+                for (AppEntry entry : normal) {
+                    allCat.addPreference(buildAppPreference(context, entry));
+                }
             } else {
-                view = (TextView) inflater.inflate(android.R.layout.simple_spinner_dropdown_item,
-                        parent, false);
-            }
-
-            view.setText(items[position]);
-            view.setTextSize(14f);
-
-            return view;
-        }
-    }
-
-    private class AllPackagesAdapter extends RecyclerView.Adapter<ViewHolder>
-            implements AdapterView.OnItemSelectedListener, SectionIndexer {
-
-        private List<ApplicationsState.AppEntry> mEntries = new ArrayList<>();
-        private String[] mSections;
-        private int[] mPositions;
-
-        public AllPackagesAdapter(Context context) {
-            mActivityFilter = new ActivityFilter(context.getPackageManager());
-        }
-
-        @Override
-        public int getItemCount() {
-            return mEntries.size();
-        }
-
-        @Override
-        public long getItemId(int position) {
-            return mEntries.get(position).id;
-        }
-
-        @NonNull
-        @Override
-        public ViewHolder onCreateViewHolder(@NonNull ViewGroup parent, int viewType) {
-            ViewHolder holder = new ViewHolder(LayoutInflater.from(parent.getContext())
-                    .inflate(R.layout.thermal_list_item, parent, false));
-            Context context = holder.itemView.getContext();
-            holder.mode.setAdapter(new ModeAdapter(context));
-            holder.mode.setOnItemSelectedListener(this);
-            return holder;
-        }
-
-        @Override
-        public void onBindViewHolder(ViewHolder holder, int position) {
-            ApplicationsState.AppEntry entry = mEntries.get(position);
-
-            if (entry == null) {
-                return;
-            }
-
-            holder.title.setText(entry.label);
-            holder.title.setOnClickListener(v -> holder.mode.performClick());
-            mApplicationsState.ensureIcon(entry);
-            holder.icon.setImageDrawable(entry.icon);
-            int packageState = mThermalUtils.getStateForPackage(entry.info.packageName);
-            holder.mode.setSelection(packageState, false);
-            holder.mode.setTag(entry);
-            holder.stateIcon.setImageResource(getStateDrawable(packageState));
-        }
-
-        private void setEntries(List<ApplicationsState.AppEntry> entries,
-                List<String> sections, List<Integer> positions) {
-            mEntries = entries;
-            mSections = sections.toArray(new String[sections.size()]);
-            mPositions = new int[positions.size()];
-            for (int i = 0; i < positions.size(); i++) {
-                mPositions[i] = positions.get(i);
-            }
-            notifyDataSetChanged();
-        }
-
-
-        @Override
-        public void onItemSelected(AdapterView<?> parent, View view, int position, long id) {
-            final ApplicationsState.AppEntry entry = (ApplicationsState.AppEntry) parent.getTag();
-            int currentState = mThermalUtils.getStateForPackage(entry.info.packageName);
-            if (currentState != position) {
-                mThermalUtils.writePackage(entry.info.packageName, position);
-                ThermalUtils.syncService(getContext());
-                notifyDataSetChanged();
-            }
-        }
-
-        @Override
-        public void onNothingSelected(AdapterView<?> parent) {
-        }
-
-        @Override
-        public int getPositionForSection(int section) {
-            if (section < 0 || section >= mSections.length) {
-                return -1;
-            }
-
-            return mPositions[section];
-        }
-
-        @Override
-        public int getSectionForPosition(int position) {
-            if (position < 0 || position >= getItemCount()) {
-                return -1;
-            }
-
-            final int index = Arrays.binarySearch(mPositions, position);
-
-            /*
-             * Consider this example: section positions are 0, 3, 5; the supplied
-             * position is 4. The section corresponding to position 4 starts at
-             * position 3, so the expected return value is 1. Binary search will not
-             * find 4 in the array and thus will return -insertPosition-1, i.e. -3.
-             * To get from that number to the expected value of 1 we need to negate
-             * and subtract 2.
-             */
-            return index >= 0 ? index : -index - 2;
-        }
-
-        @Override
-        public Object[] getSections() {
-            return mSections;
-        }
-    }
-
-    private class ActivityFilter implements ApplicationsState.AppFilter {
-
-        private final PackageManager mPackageManager;
-        private final List<String> mLauncherResolveInfoList = new ArrayList<String>();
-
-        private ActivityFilter(PackageManager packageManager) {
-            this.mPackageManager = packageManager;
-
-            updateLauncherInfoList();
-        }
-
-        public void updateLauncherInfoList() {
-            Intent i = new Intent(Intent.ACTION_MAIN);
-            i.addCategory(Intent.CATEGORY_LAUNCHER);
-            List<ResolveInfo> resolveInfoList = mPackageManager.queryIntentActivities(i, 0);
-
-            synchronized (mLauncherResolveInfoList) {
-                mLauncherResolveInfoList.clear();
-                for (ResolveInfo ri : resolveInfoList) {
-                    mLauncherResolveInfoList.add(ri.activityInfo.packageName);
+                for (AppEntry entry : normal) {
+                    screen.addPreference(buildAppPreference(context, entry));
                 }
             }
         }
+    }
 
-        @Override
-        public void init() {
-        }
+    private ListPreference buildAppPreference(Context context, AppEntry entry) {
+        ListPreference pref = new ListPreference(context);
+        pref.setPersistent(false);
+        pref.setKey(entry.packageName);
+        pref.setTitle(entry.label);
+        pref.setDialogTitle(entry.label);
+        pref.setIcon(entry.icon);
+        pref.setEntries(R.array.thermal_profile_entries);
+        pref.setEntryValues(R.array.thermal_profile_values);
+        pref.setValue(String.valueOf(entry.state));
+        updatePrefSummary(pref, entry.state);
+        pref.setOnPreferenceChangeListener((p, newValue) -> {
+            int newState = Integer.parseInt((String) newValue);
+            entry.state = newState;
+            mThermalUtils.writePackage(entry.packageName, newState);
+            ThermalUtils.syncService(context);
+            renderList();
+            return true;
+        });
+        return pref;
+    }
 
-        @Override
-        public boolean filterApp(ApplicationsState.AppEntry entry) {
-            boolean show = !mAllPackagesAdapter.mEntries.contains(entry.info.packageName);
-            if (show) {
-                synchronized (mLauncherResolveInfoList) {
-                    show = mLauncherResolveInfoList.contains(entry.info.packageName);
-                }
-            }
-            return show;
+    private void updatePrefSummary(ListPreference pref, int state) {
+        CharSequence[] entries = pref.getEntries();
+        if (entries != null && state >= 0 && state < entries.length) {
+            pref.setSummary(entries[state]);
         }
     }
 }

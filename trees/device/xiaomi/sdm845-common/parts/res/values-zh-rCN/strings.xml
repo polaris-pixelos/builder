@@ -15,6 +15,14 @@
     <string name="thermal_dialer">通话</string>
     <string name="thermal_gaming">游戏模式</string>
     <string name="thermal_streaming">流媒体</string>
+    <string name="thermal_search_hint">搜索应用</string>
+    <string name="thermal_reset_all">全部重置</string>
+    <string name="thermal_reset_confirm_title">重置所有温控配置？</string>
+    <string name="thermal_reset_confirm_message">所有应用的自定义温控配置将恢复为默认档位。</string>
+    <string name="thermal_loading">正在加载应用…</string>
+    <string name="thermal_empty">没有匹配的应用</string>
+    <string name="thermal_category_custom">已自定义</string>
+    <string name="thermal_category_all">全部应用</string>
 
     <!-- Bypass charging tile -->
     <string name="charging_control_status_unavailable">充电控制 HAL 不可用</string>
@@ -54,7 +62,7 @@
 
     <!-- Device performance & optimization -->
     <string name="perf_hub_title">设备性能与优化</string>
-    <string name="perf_hub_summary">内核调度预设、RAM Plus (ZRAM)、温控配置与后台限制</string>
+    <string name="perf_hub_summary">内核调度预设、RAM Plus (ZRAM)、温控配置与原生墓碑冻结</string>
     <string name="perf_kernel_category">内核与调度</string>
     <string name="perf_profile_title">内核性能预设</string>
     <string name="perf_profile_powersave">省电模式</string>
@@ -72,13 +80,7 @@
     <string name="zram_status_title">当前 ZRAM 状态</string>
     <string name="zram_status_active">当前生效：%1$d MB；修改容量或算法后需重启生效。</string>
     <string name="zram_status_inactive">当前未启用（0 MB）；修改配置后需重启生效。</string>
-    <string name="perf_thermal_bg_category">温控与后台管理</string>
-    <string name="perf_cached_freezer_title">暂停缓存应用执行</string>
-    <string name="perf_cached_freezer_summary">使用原生 cgroup v2 冻结后台缓存进程（修改后需重启生效）</string>
-    <string name="bg_apps_title">应用后台限制</string>
-    <string name="bg_apps_summary">管理用户已安装应用的后台运行限制</string>
-    <string name="bg_apps_loading">正在加载已安装应用…</string>
-    <string name="bg_apps_empty">未找到用户安装的应用</string>
-    <string name="bg_apps_restricted">已限制后台运行</string>
-    <string name="bg_apps_allowed">允许后台运行</string>
+    <string name="perf_thermal_bg_category">温控与后台冻结</string>
+    <string name="perf_cached_freezer_title">暂停缓存应用执行（原生墓碑）</string>
+    <string name="perf_cached_freezer_summary">通过内核 cgroup v2 freezer 冻结后台缓存进程（修改后需重启生效）</string>
 </resources>

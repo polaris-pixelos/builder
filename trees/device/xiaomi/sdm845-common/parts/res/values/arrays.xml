@@ -134,4 +134,25 @@
         <item>lz4</item>
         <item>zstd</item>
     </string-array>
+
+    <!-- Per-app thermal profiles -->
+    <string-array name="thermal_profile_entries" translatable="false">
+        <item>@string/thermal_default</item>
+        <item>@string/thermal_benchmark</item>
+        <item>@string/thermal_browser</item>
+        <item>@string/thermal_camera</item>
+        <item>@string/thermal_dialer</item>
+        <item>@string/thermal_gaming</item>
+        <item>@string/thermal_streaming</item>
+    </string-array>
+
+    <string-array name="thermal_profile_values" translatable="false">
+        <item>0</item>
+        <item>1</item>
+        <item>2</item>
+        <item>3</item>
+        <item>4</item>
+        <item>5</item>
+        <item>6</item>
+    </string-array>
 </resources>

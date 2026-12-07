@@ -6,4 +6,4 @@
 -->
 <PreferenceScreen
     xmlns:android="http://schemas.android.com/apk/res/android"
-    android:title="@string/bg_apps_title" />
+    android:title="@string/thermal_title" />

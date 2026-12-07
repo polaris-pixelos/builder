@@ -15,7 +15,7 @@
 2. **整包下一轮编译实机回归**：
    - 验证 `fpc1020` 指纹冷启无 `mDevice == nullptr` 崩溃；`system_suspend` 4 处 `sysfs_wakeup` 无 AVC；
    - 验证 Phase 1A/1B（`XiaomiParts` 非永驻、`mlipay`/`soter` 默认全关 0 进程、设置页面点开切换立即生效、充电控制原生旁路无覆写、`custom_strings` 中文无缺漏）；
-   - 验证 Phase 2A「设置 → 系统 → 设备性能与优化」（内核预设、ZRAM 2G/3G/4G/LZ4/ZSTD 重启生效、Cached Apps Freezer 与用户应用后台限制）；
+   - 验证 Phase 2A「设置 → 系统 → 设备性能与优化」（内核预设、ZRAM 2G/3G/4G/LZ4/ZSTD 重启生效、原生 `cached_apps_freezer` 墓碑开关、PixelOS M3 重构版分应用温控弹窗与搜索/重置）；
    - 观察 NFC 冷启 `phNxpNciHal_write_unlocked` 时序与 `HealthLoop: wakealarm_event` 日志。
 
 ---
@@ -23,9 +23,11 @@
 ## 二、Phase 2B：可选高收益精简（GMS 与高通后台服务）
 
 ### 2.1 Pixel / GMS 重型与低频组件裁剪（采用 Soong `overrides`）
-- **实机 PSS 基准（`9d4b969` `dumpsys meminfo`）**：
-  - **第一梯队**：`DevicePersonalizationAiAiPrebuiltPixel2025`（61M / **`104.4 MB` PSS**，连带 `DeviceIntelligenceNetworkPrebuiltAstrea` 20M）、重型壁纸全家桶（`PixelWallpapers2025` 82M + `PixelLiveWallpaperPrebuilt` 58M + `MagicPortraitWallpapers` 44M + `WallpaperAIPrebuilt` 10M + `WallpaperEmojiPrebuilt-foldable-wallpaper` 7M，共 `/product` `201 MB`）、`GoogleTTS`（43M / **`76.5 MB` PSS**）、`WellbeingPrebuilt`（**`54.9 MB` PSS**）。
-  - **第二梯队（按需）**：`SoundAmplifierPrebuilt`、`ScribePrebuilt`、`SafetyHubPrebuilt`、`talkback`、`SwitchAccessPrebuilt`、`HotwordEnrollment*WCD9340`、`AndroidAutoStubPrebuilt`；另原生 `org.protonaosp.columbus`（`9.4 MB` PERS）/ `com.android.touch.gestures`（`6.9 MB` PERS）也可视需求取舍。
+- **实机 PSS 基准（`9d4b969` `dumpsys meminfo`）** 与 **Google One 兼容性清单**：
+  - **不可裁（保 Google One / 备份 / 帐号核心）**：保留 GmsCore、Google Photos、Google Drive、Google Contacts/Calendar Sync、SetupWizard/Restore。
+  - **可安全裁剪（不影响 Google One，仅按个人功能取舍）**：
+    - **第一梯队**：`DevicePersonalizationAiAiPrebuiltPixel2025`（61M / **`104.4 MB` PSS**，Pixel 离线智能/Live Caption/Now Playing，连带 `DeviceIntelligenceNetworkPrebuiltAstrea` 20M）、重型壁纸全家桶（`PixelWallpapers2025` 82M + `PixelLiveWallpaperPrebuilt` 58M + `MagicPortraitWallpapers` 44M + `WallpaperAIPrebuilt` 10M + `WallpaperEmojiPrebuilt-foldable-wallpaper` 7M，共 `/product` `201 MB`）、`GoogleTTS`（43M / **`76.5 MB` PSS**）、`WellbeingPrebuilt`（数字健康，**`54.9 MB` PSS**）。
+    - **第二梯队（按需）**：`SoundAmplifierPrebuilt`、`ScribePrebuilt`、`SafetyHubPrebuilt`、`talkback`、`SwitchAccessPrebuilt`、`AndroidAutoStubPrebuilt`；另高通/社区 `PowerOffAlarm`（`77 MB` RSS）/`org.protonaosp.columbus`（`73 MB` RSS / `9.4 MB` PERS）/ `com.android.touch.gestures`（`71 MB` RSS / `6.9 MB` PERS）/`vppservice`（`4 MB` RSS）也可视需求取舍。
 - **实施约束**：不改 `vendor/custom`，通过 [parts/Android.bp](../trees/device/xiaomi/sdm845-common/parts/Android.bp) 的 Soong `overrides` 机制剔除，剔除 `Wellbeing` / `AiAi` 后必须实机逐项点开设置菜单确认无 `ContentProvider` 缺失崩溃。
 
 ### 2.2 高通 DPM / CNE 策略服务（先关后删）
@@ -37,7 +39,8 @@
 ## 三、Phase 3：Dolby Atmos 音效接入与存储微调
 
 - **Dolby Atmos 替换 Dirac（二选一，无桌面图标）**：
-  - 评估合入适配 SDM845 / Android 17 的 Dolby Atmos 音频库与均衡/场景控制，仅接入 **设置 → 声音与振动**（不生成桌面图标、不保留多余独立 App），同时彻底移除冲突的 `Dirac` 源码与 [audio_effects.xml](../trees/device/xiaomi/sdm845-common/audio/audio_effects.xml) 条目。
+  - 2026-12-07 实查阻塞点：`crdroidandroid/android_hardware_dolby@17.0-everpal` 仅包含 **64 位** `proprietary/vendor/lib64/soundfx/libswdap.so` 且附带 `android:persistent="true"` + 桌面 `LAUNCHER` 图标的 `LunarisDolby`；而实机 SDM845 的 `android.hardware.audio.service` 加载自定义音效均在 **32 位** `/vendor/lib/soundfx/`（`libdirac.so`、`libasphere.so`、`libshoebox.so`）。
+  - 下步计划：需寻找验证真正包含 **32 位 ARM `libswdap.so`** + `vendor.dolby.hardware.dms@2.0` 的同代设备提取包，再配合极简无桌面图标、非永驻的 `category.ia.sound` 设置页集成，并同步移除冲突的 `Dirac` 源码与 [audio_effects.xml](../trees/device/xiaomi/sdm845-common/audio/audio_effects.xml) 条目。
 - **可选镜像/内核打包减重**：
   - 评估在自定义 Recovery 场景下关闭 `/vendor/etc/recovery.img` 打包（释出 `/vendor` ~`35 MB` EROFS）；
   - 精简内核 DTB 打包，避免 `beryllium-*.dtb` 一并写入 `Image.gz-dtb`。
