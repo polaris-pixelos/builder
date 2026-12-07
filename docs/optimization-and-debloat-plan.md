@@ -19,7 +19,7 @@
    - 验证 Phase 1A/1B（`XiaomiParts` 非永驻、`mlipay`/`soter` 默认全关 0 进程、设置页面点开切换立即生效、充电控制原生旁路无覆写、`custom_strings` 中文无缺漏）；
    - 验证「设置 → 安全与隐私 → 更多安全与隐私设置」下 `伪装 (Spoofing)` 与 `指纹支付` 在关闭开发者选项时可见、可搜索且可正常生效；
    - 验证 Phase 2A「设置 → 系统 → 设备性能与优化」（内核预设、ZRAM 2G/3G/4G/LZ4/ZSTD 重启生效、PixelOS M3 重构版分应用温控弹窗与搜索/重置）；
-   - 验证 Phase 3 杜比全景声（「设置 → 声音与振动 → 杜比全景声」无桌面图标与常驻异常、`libswdap.so` 加载与 `vendor.dolby.hardware.dms@2.0-service` 通信无 AVC、无 `Dirac` 残留）及 `Stk`/`BasicDreams`/`BookmarkProvider`/`SimAppDialog` 已从镜像剔除；
+   - 验证 Phase 3 杜比全景声（「设置 → 声音与振动 → 杜比全景声」无桌面图标与常驻异常、`libswdap.so` 加载与 `vendor.dolby.hardware.dms@2.0-service` 通信无 AVC、无 `Dirac` 残留）及 `Stk`/`BasicDreams`/`BookmarkProvider`/`SimAppDialog`/`TouchGestures` 已从镜像剔除；
    - 观察 NFC 冷启 `phNxpNciHal_write_unlocked` 时序与 `HealthLoop: wakealarm_event` 日志。
 
 ---
@@ -31,7 +31,7 @@
   - **不可裁（保 Google One / 备份 / 帐号核心）**：保留 GmsCore、Google Photos、Google Drive、Google Contacts/Calendar Sync、SetupWizard/Restore。
   - **可安全裁剪（不影响 Google One，仅按个人功能取舍）**：
     - **第一梯队**：`DevicePersonalizationAiAiPrebuiltPixel2025`（61M / **`104.4 MB` PSS**，Pixel 离线智能/Live Caption/Now Playing，连带 `DeviceIntelligenceNetworkPrebuiltAstrea` 20M）、重型壁纸全家桶（`PixelWallpapers2025` 82M + `PixelLiveWallpaperPrebuilt` 58M + `MagicPortraitWallpapers` 44M + `WallpaperAIPrebuilt` 10M + `WallpaperEmojiPrebuilt-foldable-wallpaper` 7M，共 `/product` `201 MB`）、`GoogleTTS`（43M / **`76.5 MB` PSS**）、`WellbeingPrebuilt`（数字健康，**`54.9 MB` PSS**）。
-    - **第二梯队（按需）**：`SoundAmplifierPrebuilt`、`ScribePrebuilt`、`SafetyHubPrebuilt`、`talkback`、`SwitchAccessPrebuilt`、`AndroidAutoStubPrebuilt`；另高通/社区 `PowerOffAlarm`（`77 MB` RSS）/`org.protonaosp.columbus`（`73 MB` RSS / `9.4 MB` PERS）/ `com.android.touch.gestures`（`71 MB` RSS / `6.9 MB` PERS）/`vppservice`（`4 MB` RSS）也可视需求取舍。
+    - **第二梯队（按需）**：`SoundAmplifierPrebuilt`、`ScribePrebuilt`、`SafetyHubPrebuilt`、`talkback`、`SwitchAccessPrebuilt`、`AndroidAutoStubPrebuilt`；另高通/社区 `PowerOffAlarm`（`77 MB` RSS）/`org.protonaosp.columbus`（`73 MB` RSS / `9.4 MB` PERS）/`vppservice`（`4 MB` RSS）也可视需求取舍。
 - **实施约束**：不改 `vendor/custom`，通过 [parts/Android.bp](../trees/device/xiaomi/sdm845-common/parts/Android.bp) 的 Soong `overrides` 机制剔除，剔除 `Wellbeing` / `AiAi` 后必须实机逐项点开设置菜单确认无 `ContentProvider` 缺失崩溃。
 
 ### 2.2 高通 DPM / CNE 策略服务（先关后删）
