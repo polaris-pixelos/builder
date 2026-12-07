@@ -24,4 +24,3 @@ odm                                          /odm                    ext4    ro,
 /dev/block/bootdevice/by-name/recovery       /recovery               emmc    defaults                                                                                          recoveryonly
 
 /devices/platform/soc/a600000.ssusb/a600000.dwc3/xhci-hcd.*.auto*    /storage/usbotg    vfat    nosuid,nodev    wait,voldmanaged=usbotg:auto
-/dev/block/zram0                             none                    swap    defaults                                                                                          zramsize=50%

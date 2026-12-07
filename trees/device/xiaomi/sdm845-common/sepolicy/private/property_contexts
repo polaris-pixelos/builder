@@ -9,3 +9,7 @@ settingsdebug.instant.packages u:object_r:settingslib_prop:s0
 
 # XiaomiParts on-demand payment HALs
 persist.sys.xiaomi.pay.        u:object_r:xiaomiparts_pay_prop:s0
+
+# XiaomiParts performance hub & ZRAM
+persist.sys.xiaomi.perf.       u:object_r:xiaomiparts_perf_prop:s0
+persist.sys.xiaomi.zram.       u:object_r:xiaomiparts_perf_prop:s0

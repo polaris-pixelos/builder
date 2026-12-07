@@ -18,6 +18,10 @@
   *;
 }
 
+-keep class org.lineageos.settings.perf.* {
+  *;
+}
+
 -keep class org.lineageos.settings.thermal.* {
   *;
 }

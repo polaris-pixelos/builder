@@ -1,0 +1,79 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+     Copyright (C) 2026 The LineageOS Project
+
+     SPDX-License-Identifier: Apache-2.0
+-->
+<PreferenceScreen
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:title="@string/perf_hub_title">
+
+    <PreferenceCategory
+        android:key="perf_kernel_category"
+        android:title="@string/perf_kernel_category">
+
+        <ListPreference
+            android:defaultValue="balanced"
+            android:entries="@array/perf_profile_entries"
+            android:entryValues="@array/perf_profile_values"
+            android:key="perf_profile"
+            android:persistent="false"
+            android:title="@string/perf_profile_title"
+            app:useSimpleSummaryProvider="true" />
+
+    </PreferenceCategory>
+
+    <PreferenceCategory
+        android:key="perf_zram_category"
+        android:title="@string/perf_zram_category">
+
+        <ListPreference
+            android:defaultValue="3g"
+            android:entries="@array/zram_size_entries"
+            android:entryValues="@array/zram_size_values"
+            android:key="zram_size"
+            android:persistent="false"
+            android:title="@string/zram_size_title"
+            app:useSimpleSummaryProvider="true" />
+
+        <ListPreference
+            android:defaultValue="lz4"
+            android:entries="@array/zram_comp_entries"
+            android:entryValues="@array/zram_comp_values"
+            android:key="zram_comp"
+            android:persistent="false"
+            android:title="@string/zram_comp_title"
+            app:useSimpleSummaryProvider="true" />
+
+        <Preference
+            android:key="zram_status"
+            android:selectable="false"
+            android:title="@string/zram_status_title" />
+
+    </PreferenceCategory>
+
+    <PreferenceCategory
+        android:key="perf_thermal_bg_category"
+        android:title="@string/perf_thermal_bg_category">
+
+        <Preference
+            android:key="perf_thermal_profiles"
+            android:summary="@string/thermal_summary"
+            android:title="@string/thermal_title" />
+
+        <SwitchPreferenceCompat
+            android:defaultValue="true"
+            android:key="perf_cached_freezer"
+            android:persistent="false"
+            android:summary="@string/perf_cached_freezer_summary"
+            android:title="@string/perf_cached_freezer_title" />
+
+        <Preference
+            android:key="perf_bg_apps"
+            android:summary="@string/bg_apps_summary"
+            android:title="@string/bg_apps_title" />
+
+    </PreferenceCategory>
+
+</PreferenceScreen>

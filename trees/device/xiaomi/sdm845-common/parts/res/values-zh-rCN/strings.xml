@@ -51,4 +51,34 @@
     <!-- Doze help dialog -->
     <string name="doze_settings_help_title">帮助</string>
     <string name="doze_settings_help_text">这些功能利用传感器事件在息屏状态下显示通知。仅当收到通知时才会启用对应传感器，从而降低功耗；拿起手机、挥手或从口袋取出时可短暂唤醒屏幕预览通知。</string>
+
+    <!-- Device performance & optimization -->
+    <string name="perf_hub_title">设备性能与优化</string>
+    <string name="perf_hub_summary">内核调度预设、RAM Plus (ZRAM)、温控配置与后台限制</string>
+    <string name="perf_kernel_category">内核与调度</string>
+    <string name="perf_profile_title">内核性能预设</string>
+    <string name="perf_profile_powersave">省电模式</string>
+    <string name="perf_profile_balanced">均衡模式（默认）</string>
+    <string name="perf_profile_performance">性能模式</string>
+    <string name="perf_zram_category">RAM Plus（内存扩展）</string>
+    <string name="zram_size_title">ZRAM 压缩内存容量</string>
+    <string name="zram_size_off">关闭（0 GB）</string>
+    <string name="zram_size_2g">2 GB</string>
+    <string name="zram_size_3g">3 GB（默认 50%）</string>
+    <string name="zram_size_4g">4 GB</string>
+    <string name="zram_comp_title">压缩算法</string>
+    <string name="zram_comp_lz4">LZ4（更快响应）</string>
+    <string name="zram_comp_zstd">ZSTD（更高压缩率）</string>
+    <string name="zram_status_title">当前 ZRAM 状态</string>
+    <string name="zram_status_active">当前生效：%1$d MB；修改容量或算法后需重启生效。</string>
+    <string name="zram_status_inactive">当前未启用（0 MB）；修改配置后需重启生效。</string>
+    <string name="perf_thermal_bg_category">温控与后台管理</string>
+    <string name="perf_cached_freezer_title">暂停缓存应用执行</string>
+    <string name="perf_cached_freezer_summary">使用原生 cgroup v2 冻结后台缓存进程（修改后需重启生效）</string>
+    <string name="bg_apps_title">应用后台限制</string>
+    <string name="bg_apps_summary">管理用户已安装应用的后台运行限制</string>
+    <string name="bg_apps_loading">正在加载已安装应用…</string>
+    <string name="bg_apps_empty">未找到用户安装的应用</string>
+    <string name="bg_apps_restricted">已限制后台运行</string>
+    <string name="bg_apps_allowed">允许后台运行</string>
 </resources>

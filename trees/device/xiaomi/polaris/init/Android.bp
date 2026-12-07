@@ -11,6 +11,24 @@ prebuilt_etc {
 }
 
 prebuilt_etc {
+    name: "fstab.zram_2g",
+    src: "fstab.zram_2g",
+    soc_specific: true,
+}
+
+prebuilt_etc {
+    name: "fstab.zram_3g",
+    src: "fstab.zram_3g",
+    soc_specific: true,
+}
+
+prebuilt_etc {
+    name: "fstab.zram_4g",
+    src: "fstab.zram_4g",
+    soc_specific: true,
+}
+
+prebuilt_etc {
     name: "init.target.rc",
     src: "init.target.rc",
     sub_dir: "init/hw",

@@ -258,6 +258,60 @@ on property:sys.boot_completed=1 && property:init.svc.console=running
 on property:init.svc.recovery=running
     trigger enable-low-power
 
+on xiaomi-perf-powersave
+    write /sys/devices/system/cpu/cpu0/cpufreq/schedutil/up_rate_limit_us 2000
+    write /sys/devices/system/cpu/cpu0/cpufreq/schedutil/down_rate_limit_us 5000
+    write /sys/devices/system/cpu/cpu0/cpufreq/schedutil/hispeed_load 95
+    write /sys/devices/system/cpu/cpu4/cpufreq/schedutil/up_rate_limit_us 2000
+    write /sys/devices/system/cpu/cpu4/cpufreq/schedutil/down_rate_limit_us 5000
+    write /sys/devices/system/cpu/cpu4/cpufreq/schedutil/hispeed_load 95
+    write /sys/devices/system/cpu/cpu4/core_ctl/min_cpus 1
+    write /dev/stune/top-app/schedtune.boost 0
+    write /proc/sys/kernel/sched_upmigrate 98
+    write /proc/sys/kernel/sched_downmigrate 90
+    write /proc/sys/vm/swappiness 60
+
+on xiaomi-perf-balanced
+    write /sys/devices/system/cpu/cpu0/cpufreq/schedutil/up_rate_limit_us 500
+    write /sys/devices/system/cpu/cpu0/cpufreq/schedutil/down_rate_limit_us 20000
+    write /sys/devices/system/cpu/cpu0/cpufreq/schedutil/hispeed_load 90
+    write /sys/devices/system/cpu/cpu4/cpufreq/schedutil/up_rate_limit_us 500
+    write /sys/devices/system/cpu/cpu4/cpufreq/schedutil/down_rate_limit_us 20000
+    write /sys/devices/system/cpu/cpu4/cpufreq/schedutil/hispeed_load 90
+    write /sys/devices/system/cpu/cpu4/core_ctl/min_cpus 2
+    write /dev/stune/top-app/schedtune.boost 10
+    write /proc/sys/kernel/sched_upmigrate 95
+    write /proc/sys/kernel/sched_downmigrate 85
+    write /proc/sys/vm/swappiness 100
+
+on xiaomi-perf-performance
+    write /sys/devices/system/cpu/cpu0/cpufreq/schedutil/up_rate_limit_us 500
+    write /sys/devices/system/cpu/cpu0/cpufreq/schedutil/down_rate_limit_us 40000
+    write /sys/devices/system/cpu/cpu0/cpufreq/schedutil/hispeed_load 80
+    write /sys/devices/system/cpu/cpu4/cpufreq/schedutil/up_rate_limit_us 500
+    write /sys/devices/system/cpu/cpu4/cpufreq/schedutil/down_rate_limit_us 40000
+    write /sys/devices/system/cpu/cpu4/cpufreq/schedutil/hispeed_load 80
+    write /sys/devices/system/cpu/cpu4/core_ctl/min_cpus 4
+    write /dev/stune/top-app/schedtune.boost 15
+    write /proc/sys/kernel/sched_upmigrate 85
+    write /proc/sys/kernel/sched_downmigrate 70
+    write /proc/sys/vm/swappiness 100
+
+on property:sys.boot_completed=1 && property:persist.sys.xiaomi.perf.profile=powersave
+    trigger xiaomi-perf-powersave
+
+on property:sys.boot_completed=1 && property:persist.sys.xiaomi.perf.profile=performance
+    trigger xiaomi-perf-performance
+
+on property:persist.sys.xiaomi.perf.profile=powersave
+    trigger xiaomi-perf-powersave
+
+on property:persist.sys.xiaomi.perf.profile=balanced
+    trigger xiaomi-perf-balanced
+
+on property:persist.sys.xiaomi.perf.profile=performance
+    trigger xiaomi-perf-performance
+
 service vendor.power_off_alarm /vendor/bin/power_off_alarm
     class core
     group system

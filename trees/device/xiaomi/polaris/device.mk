@@ -57,7 +57,10 @@ PRODUCT_COPY_FILES += \
 # Device fstab
 PRODUCT_PACKAGES += \
     fstab.qcom \
-    fstab.qcom.ramdisk
+    fstab.qcom.ramdisk \
+    fstab.zram_2g \
+    fstab.zram_3g \
+    fstab.zram_4g
 
 # Device init scripts
 PRODUCT_PACKAGES += \

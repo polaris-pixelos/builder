@@ -104,4 +104,34 @@
     <!-- Doze help dialog (removed from Lineage 24 devicesettings resources) -->
     <string name="doze_settings_help_title">Help</string>
     <string name="doze_settings_help_text">These features use sensor events to show ambient display notifications. The selected sensor is enabled only when a notification arrives, helping reduce battery usage. Pick-up, hand-wave, and pocket gestures can wake the screen briefly to show notifications.</string>
+
+    <!-- Device performance & optimization -->
+    <string name="perf_hub_title">Performance &amp; optimization</string>
+    <string name="perf_hub_summary">Kernel presets, RAM Plus (ZRAM), thermal profiles, and background control</string>
+    <string name="perf_kernel_category">Kernel &amp; scheduling</string>
+    <string name="perf_profile_title">Kernel performance preset</string>
+    <string name="perf_profile_powersave">Power saver</string>
+    <string name="perf_profile_balanced">Balanced (default)</string>
+    <string name="perf_profile_performance">Performance</string>
+    <string name="perf_zram_category">RAM Plus (ZRAM)</string>
+    <string name="zram_size_title">Memory extension size</string>
+    <string name="zram_size_off">Off (0 GB)</string>
+    <string name="zram_size_2g">2 GB</string>
+    <string name="zram_size_3g">3 GB (default 50%)</string>
+    <string name="zram_size_4g">4 GB</string>
+    <string name="zram_comp_title">Compression algorithm</string>
+    <string name="zram_comp_lz4">LZ4 (faster)</string>
+    <string name="zram_comp_zstd">ZSTD (higher ratio)</string>
+    <string name="zram_status_title">Active ZRAM status</string>
+    <string name="zram_status_active">Currently active: %1$d MB swap. Changes take effect after reboot.</string>
+    <string name="zram_status_inactive">Currently inactive (0 MB). Changes take effect after reboot.</string>
+    <string name="perf_thermal_bg_category">Thermal &amp; background</string>
+    <string name="perf_cached_freezer_title">Suspend execution for cached apps</string>
+    <string name="perf_cached_freezer_summary">Freeze cached background apps using cgroup v2 freezer (requires reboot to apply)</string>
+    <string name="bg_apps_title">Background restrictions</string>
+    <string name="bg_apps_summary">Restrict background execution for user-installed apps</string>
+    <string name="bg_apps_loading">Loading installed apps…</string>
+    <string name="bg_apps_empty">No user-installed apps found</string>
+    <string name="bg_apps_restricted">Restricted in background</string>
+    <string name="bg_apps_allowed">Allowed in background</string>
 </resources>

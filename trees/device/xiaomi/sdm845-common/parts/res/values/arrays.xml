@@ -95,4 +95,43 @@
         <item>"0,4,2,0,-2,-2,4"</item>
         <item>"2,0,0,-2,-4,0,0"</item>
     </string-array>
+
+    <!-- Kernel performance preset entries -->
+    <string-array name="perf_profile_entries" translatable="false">
+        <item>@string/perf_profile_powersave</item>
+        <item>@string/perf_profile_balanced</item>
+        <item>@string/perf_profile_performance</item>
+    </string-array>
+
+    <string-array name="perf_profile_values" translatable="false">
+        <item>powersave</item>
+        <item>balanced</item>
+        <item>performance</item>
+    </string-array>
+
+    <!-- RAM Plus (ZRAM) size entries -->
+    <string-array name="zram_size_entries" translatable="false">
+        <item>@string/zram_size_off</item>
+        <item>@string/zram_size_2g</item>
+        <item>@string/zram_size_3g</item>
+        <item>@string/zram_size_4g</item>
+    </string-array>
+
+    <string-array name="zram_size_values" translatable="false">
+        <item>off</item>
+        <item>2g</item>
+        <item>3g</item>
+        <item>4g</item>
+    </string-array>
+
+    <!-- ZRAM compression algorithm entries -->
+    <string-array name="zram_comp_entries" translatable="false">
+        <item>@string/zram_comp_lz4</item>
+        <item>@string/zram_comp_zstd</item>
+    </string-array>
+
+    <string-array name="zram_comp_values" translatable="false">
+        <item>lz4</item>
+        <item>zstd</item>
+    </string-array>
 </resources>
