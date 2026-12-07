@@ -33,28 +33,10 @@ vendor/lib/libacdbloader.so
 vendor/lib/libcsd-client.so
 
 # Camera
-vendor/etc/camera/MIUI_Time.ttf
-vendor/etc/camera/Miui-Light.ttf
-vendor/etc/camera/age_gender_bg
 vendor/etc/camera/beauty_ui9_intelligent_params.config
 vendor/etc/camera/camxoverridesettings.txt
-vendor/etc/camera/crown_156_128.bin
-vendor/etc/camera/dualcamera.png
 vendor/etc/camera/eyelineblush.cng
-vendor/etc/camera/face_goodly_208_180
-vendor/etc/camera/face_ravishing_238_224
-vendor/etc/camera/face_splendid_274_200
-vendor/etc/camera/female_bg.png
-vendor/etc/camera/female_icon.png
 vendor/etc/camera/hdr_ui9_params.config
-vendor/etc/camera/lf_facerank_model.bin
-vendor/etc/camera/male_bg.png
-vendor/etc/camera/male_icon.png
-vendor/etc/camera/people_gender.dat
-vendor/etc/camera/score_bg.png
-vendor/etc/camera/score_icon.png
-vendor/etc/camera/sdm_ys_32p_120_21_5_perturb50.bin
-vendor/etc/camera/watermark_font_2300_3199.dat
 vendor/lib/camera/components/etc/GpuKernelRepo.pb
 vendor/lib/camera/components/etc/model_back.dlc
 vendor/lib/camera/components/etc/model_front.dlc
@@ -235,11 +217,6 @@ vendor/lib/libpn553_fw.so
 vendor/etc/qdcm_calib_data_ebbg_fhd_video_dsi_panel.xml
 vendor/etc/qdcm_calib_data_jdi_fhd_video_dsi_panel.xml
 
-# Secure element
-vendor/bin/hw/vendor.qti.secure_element@1.0-service
-vendor/etc/init/vendor.qti.secure_element@1.0-service.rc
-vendor/lib64/hw/android.hardware.secure_element@1.0-impl.so
-
 # Sensors
 vendor/lib64/libnotifyaudiohal.so
 vendor/lib64/libultrasound.so
@@ -285,10 +262,6 @@ vendor/etc/sensors/config/sns_smd.json
 vendor/etc/sensors/hals.conf
 vendor/etc/sensors/sns_reg_config
 vendor/etc/elliptic_sensor.xml
-
-# Snapdragon Computer Vision Engine
-vendor/lib/libscveFaceLandmarks.so
-vendor/lib/libscveFaceRecognition.so
 
 # Thermal configs
 vendor/etc/thermal-engine-sdm845-arvr.conf
