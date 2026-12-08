@@ -11,12 +11,13 @@ import android.os.Bundle;
 
 import androidx.preference.ListPreference;
 import androidx.preference.Preference;
-import androidx.preference.PreferenceFragmentCompat;
+
+import com.android.settingslib.widget.SettingsBasePreferenceFragment;
 
 import org.lineageos.settings.R;
 import org.lineageos.settings.thermal.ThermalActivity;
 
-public class PerformanceFragment extends PreferenceFragmentCompat
+public class PerformanceFragment extends SettingsBasePreferenceFragment
         implements Preference.OnPreferenceChangeListener, Preference.OnPreferenceClickListener {
 
     private static final String KEY_ZRAM_STATUS = "zram_status";

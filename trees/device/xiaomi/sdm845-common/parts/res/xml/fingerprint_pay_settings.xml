@@ -26,9 +26,8 @@
         android:summary="@string/fingerprint_pay_alipay_summary"
         android:title="@string/fingerprint_pay_alipay_title" />
 
-    <Preference
+    <com.android.settingslib.widget.FooterPreference
         android:key="fingerprint_pay_footer"
-        android:selectable="false"
-        android:summary="@string/fingerprint_pay_footer" />
+        android:title="@string/fingerprint_pay_footer" />
 
 </PreferenceScreen>

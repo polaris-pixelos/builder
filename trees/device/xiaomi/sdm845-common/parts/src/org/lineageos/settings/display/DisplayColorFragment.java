@@ -13,8 +13,9 @@ import android.util.Log;
 import androidx.preference.ListPreference;
 import androidx.preference.Preference;
 import androidx.preference.PreferenceCategory;
-import androidx.preference.PreferenceFragmentCompat;
 import androidx.preference.SeekBarPreference;
+
+import com.android.settingslib.widget.SettingsBasePreferenceFragment;
 
 import org.lineageos.settings.R;
 
@@ -25,7 +26,7 @@ import vendor.lineage.livedisplay.FloatRange;
 import vendor.lineage.livedisplay.HSIC;
 import vendor.lineage.livedisplay.IPictureAdjustment;
 
-public class DisplayColorFragment extends PreferenceFragmentCompat
+public class DisplayColorFragment extends SettingsBasePreferenceFragment
         implements Preference.OnPreferenceChangeListener {
 
     private static final String TAG = "DisplayColorFragment";

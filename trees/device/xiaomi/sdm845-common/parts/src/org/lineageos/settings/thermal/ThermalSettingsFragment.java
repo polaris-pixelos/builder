@@ -16,7 +16,6 @@
 
 package org.lineageos.settings.thermal;
 
-import android.app.AlertDialog;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
@@ -31,11 +30,13 @@ import android.view.MenuInflater;
 import android.view.MenuItem;
 import android.widget.SearchView;
 
+import androidx.appcompat.app.AlertDialog;
 import androidx.preference.ListPreference;
 import androidx.preference.Preference;
 import androidx.preference.PreferenceCategory;
-import androidx.preference.PreferenceFragmentCompat;
 import androidx.preference.PreferenceScreen;
+
+import com.android.settingslib.widget.SettingsBasePreferenceFragment;
 
 import org.lineageos.settings.R;
 
@@ -48,7 +49,7 @@ import java.util.Map;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
-public class ThermalSettingsFragment extends PreferenceFragmentCompat {
+public class ThermalSettingsFragment extends SettingsBasePreferenceFragment {
 
     private static final int MENU_SEARCH = Menu.FIRST;
     private static final int MENU_RESET = Menu.FIRST + 1;
