@@ -42,7 +42,7 @@ apt-get install -y -qq --no-install-recommends \
   bc bison build-essential ccache curl flex g++-multilib gcc-multilib \
   git git-lfs gnupg gperf imagemagick jq lib32ncurses-dev lib32z1-dev \
   libelf-dev libncurses6 libncurses-dev libssl-dev libxml2 libxml2-utils \
-  lz4 lzop mdadm pngcrush python3 python-is-python3 rsync schedtool \
+  lz4 lzop mdadm pngcrush python3 python-is-python3 rclone rsync schedtool \
   squashfs-tools tar unzip wget xsltproc zip zlib1g-dev
 
 MOUNT_DEV=""

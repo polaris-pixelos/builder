@@ -132,16 +132,24 @@ git status
 
 ---
 
-## 7. GCP 按需临时 Runner（`build-rom.yml` 零闲置费用方案）
+## 7. GCP 按需临时 Runner 与 Cloudflare R2（零闲置费用方案）
 
-[`.github/workflows/build-rom.yml`](../.github/workflows/build-rom.yml) 支持 `gcp-*` 按需临时构建模式（`c3d-standard-30-lssd` / `n2d-standard-{16,32}` Spot 或 On-Demand），通过 Workload Identity Federation (OIDC) 零密钥鉴权：仅在触发构建时挂载 Local NVMe SSD 组成 RAID-0 编译，编完（含失败/取消）即自动关机并删机与全盘，平时月租为 `$0`。
+[`.github/workflows/build-rom.yml`](../.github/workflows/build-rom.yml) 支持 `gcp-*` 按需临时构建模式（`c3d-highmem-30-lssd` Spot / `c2d-standard-32` On-Demand / `c3d-standard-30-lssd` / `n2d-standard-{16,32}`），通过 Workload Identity Federation (OIDC) 零密钥鉴权：仅在触发构建时挂载 Local NVMe SSD 组成 RAID-0 编译，编完（含失败/取消）即自动关机并删机与全盘，平时月租为 `$0`。
+
+默认 `release_mode: r2` 会由 GCP 构建机直接将完整 `PixelOS_*.zip` 与 `SHA256SUMS.txt` 上传至 Cloudflare R2（绕开 GitHub 单文件 2 GiB 限制并自动清理超出保留数 `R2_KEEP_BUILDS` 的旧版本），同时自动将本次构建产出的纯净 `boot.img` 覆盖更新到 GitHub `base-assets` Release 供独立内核 CI 使用，并在勾选 `update_ota` 时更新并推送 [`ota/polaris.json`](../ota/polaris.json)。
 
 在仓库 **Settings → Secrets and variables → Actions** 中配置以下条目：
 
 | 类型 | 名称 | 说明 |
 | :--- | :--- | :--- |
-| **Variable** | `GCP_PROJECT_ID` | 目标 GCP 项目 ID（如 `strong-minutia-504007-v0`） |
+| **Variable** | `GCP_PROJECT_ID` | 目标 GCP 项目 ID（`strong-minutia-504007-v0`） |
 | **Variable** | `GCP_WIF_PROVIDER` | WIF Provider 全路径（`projects/<PROJECT_NUMBER>/locations/global/workloadIdentityPools/github-pool/providers/github-provider`） |
 | **Variable** | `GCP_SERVICE_ACCOUNT` | 具备 `roles/compute.instanceAdmin.v1` 的构建专用 Service Account 邮箱 |
+| **Variable** | `R2_BUCKET` | Cloudflare R2 存储桶名称（`release_mode=r2` 必填） |
+| **Variable** | `R2_PUBLIC_URL` | R2 公开自定义域名根 URL，不含末尾 `/`（`release_mode=r2` 必填） |
+| **Variable** | `R2_KEEP_BUILDS` | 可选：R2 保留最新构建目录数（默认 `2`，避免超出 10 GB 免费额度） |
 | **Secret** | `RUNNER_ADMIN_TOKEN` | 仅带本仓库 `Administration: Read & write` 权限的 Fine-grained PAT（用于申请一次性 `--ephemeral` runner 注册 token） |
-| **Secret** | `SIGNING_KEYS_TAR_B64` | 可选：`tar -czf - -C ~/polaris-pixelos/keys . \| base64 -w0` 编码的个人 `release-keys` 签名包 |
+| **Secret** | `SIGNING_KEYS_TAR_B64` | 正式 `release-keys` 签名压缩包 Base64（发布模式下必填，拒绝回退 `test-keys`） |
+| **Secret** | `R2_ACCOUNT_ID` | Cloudflare Account ID（`release_mode=r2` 必填） |
+| **Secret** | `R2_ACCESS_KEY_ID` | 仅限目标 R2 存储桶读写权限的 S3 Access Key ID（`release_mode=r2` 必填） |
+| **Secret** | `R2_SECRET_ACCESS_KEY` | 对应 R2 S3 Secret Access Key（`release_mode=r2` 必填） |

@@ -4,21 +4,23 @@ on:
   workflow_dispatch:
     inputs:
       runner_target:
-        description: 'Runner Target (gcp-* auto-provisions & deletes NVMe Spot/On-Demand VM; local-self-hosted uses existing runner)'
+        description: 'Runner Target (gcp-* auto-provisions & deletes NVMe VM; local-self-hosted uses existing runner)'
         required: true
         type: choice
-        default: 'gcp-c3d-30-spot'
+        default: 'gcp-c3d-30-highmem-spot'
         options:
+          - 'gcp-c3d-30-highmem-spot'
+          - 'gcp-c2d-32-ondemand'
           - 'gcp-c3d-30-spot'
           - 'gcp-c3d-30-ondemand'
           - 'gcp-n2d-16-spot'
           - 'gcp-n2d-32-spot'
           - 'local-self-hosted'
       gcp_zone:
-        description: 'GCP Zone for ephemeral runner (e.g. us-central1-a / us-central1-b / us-central1-c)'
+        description: 'Optional GCP Zone override (empty = auto: europe-north2-a for highmem C3D, us-central1-a otherwise)'
         required: false
         type: string
-        default: 'us-central1-a'
+        default: ''
       variant:
         description: 'Build Variant (userdebug: daily testing / user: release build / eng)'
         required: true
@@ -29,12 +31,13 @@ on:
           - 'user'
           - 'eng'
       release_mode:
-        description: 'Publish Mode (release: GitHub Release / local_only: keep files on runner)'
+        description: 'Publish Mode (r2: full zip to R2 + boot.img to base-assets; github_release: split >2GiB; local_only)'
         required: true
         type: choice
-        default: 'release'
+        default: 'r2'
         options:
-          - 'release'
+          - 'r2'
+          - 'github_release'
           - 'local_only'
       sync_source:
         description: 'Run repo sync via prepare-workspace.sh before building'
@@ -88,12 +91,18 @@ jobs:
       - name: Checkout Builder Repo
         uses: actions/checkout@v7
 
-      - name: Validate Required GCP & Runner Configuration
+      - name: Validate Required GCP, R2 & Signing Configuration
         env:
           RUNNER_ADMIN_TOKEN: ${{ secrets.RUNNER_ADMIN_TOKEN }}
           GCP_PROJECT_ID: ${{ vars.GCP_PROJECT_ID }}
           GCP_WIF_PROVIDER: ${{ vars.GCP_WIF_PROVIDER }}
           GCP_SERVICE_ACCOUNT: ${{ vars.GCP_SERVICE_ACCOUNT }}
+          SIGNING_KEYS_TAR_B64: ${{ secrets.SIGNING_KEYS_TAR_B64 }}
+          R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
+          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          R2_BUCKET: ${{ vars.R2_BUCKET }}
+          R2_PUBLIC_URL: ${{ vars.R2_PUBLIC_URL }}
         run: |
           missing=0
           for var_name in RUNNER_ADMIN_TOKEN GCP_PROJECT_ID GCP_WIF_PROVIDER GCP_SERVICE_ACCOUNT; do
@@ -102,8 +111,19 @@ jobs:
               missing=1
             fi
           done
+          if [ "${{ inputs.release_mode }}" != "local_only" ] && [ -z "${SIGNING_KEYS_TAR_B64:-}" ]; then
+            echo "[-] Missing required GitHub secret SIGNING_KEYS_TAR_B64 for publish mode '${{ inputs.release_mode }}' (refusing test-keys fallback)."
+            missing=1
+          fi
+          if [ "${{ inputs.release_mode }}" = "r2" ]; then
+            for var_name in R2_ACCOUNT_ID R2_ACCESS_KEY_ID R2_SECRET_ACCESS_KEY R2_BUCKET R2_PUBLIC_URL; do
+              if [ -z "${!var_name:-}" ]; then
+                echo "[-] Missing required R2 secret/variable for release_mode=r2: $var_name"
+                missing=1
+              fi
+            done
+          fi
           if [ "$missing" -ne 0 ]; then
-            echo "    Configure secrets.RUNNER_ADMIN_TOKEN and vars.{GCP_PROJECT_ID,GCP_WIF_PROVIDER,GCP_SERVICE_ACCOUNT}."
             exit 1
           fi
 
@@ -123,34 +143,53 @@ jobs:
         run: |
           TARGET="${{ inputs.runner_target }}"
           ZONE="${{ inputs.gcp_zone }}"
-          [ -z "$ZONE" ] && ZONE="us-central1-a"
 
           case "$TARGET" in
+            gcp-c3d-30-highmem-spot)
+              MACHINE_TYPE="c3d-highmem-30-lssd"
+              PROV_MODEL="SPOT"
+              EXTRA_LSSD=0
+              DEFAULT_ZONE="europe-north2-a"
+              ;;
+            gcp-c2d-32-ondemand)
+              MACHINE_TYPE="c2d-standard-32"
+              PROV_MODEL="STANDARD"
+              EXTRA_LSSD=2
+              DEFAULT_ZONE="us-central1-a"
+              ;;
             gcp-c3d-30-spot)
               MACHINE_TYPE="c3d-standard-30-lssd"
               PROV_MODEL="SPOT"
               EXTRA_LSSD=0
+              DEFAULT_ZONE="us-central1-a"
               ;;
             gcp-c3d-30-ondemand)
               MACHINE_TYPE="c3d-standard-30-lssd"
               PROV_MODEL="STANDARD"
               EXTRA_LSSD=0
+              DEFAULT_ZONE="us-central1-a"
               ;;
             gcp-n2d-16-spot)
               MACHINE_TYPE="n2d-standard-16"
               PROV_MODEL="SPOT"
               EXTRA_LSSD=2
+              DEFAULT_ZONE="us-central1-a"
               ;;
             gcp-n2d-32-spot)
               MACHINE_TYPE="n2d-standard-32"
               PROV_MODEL="SPOT"
               EXTRA_LSSD=2
+              DEFAULT_ZONE="us-central1-a"
               ;;
             *)
               echo "[-] Unsupported runner_target: $TARGET"
               exit 1
               ;;
           esac
+
+          if [ -z "$ZONE" ]; then
+            ZONE="$DEFAULT_ZONE"
+          fi
 
           INSTANCE_NAME="polaris-rom-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
           RUNNER_LABEL="gcp-run-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
@@ -308,39 +347,50 @@ jobs:
             mkdir -p "$TEMP_KEYS"
             chmod 700 "$TEMP_KEYS"
             echo "[+] Decoding signing keys from GitHub Secret into temporary directory..."
-            printf '%s' "$SIGNING_KEYS_TAR_B64" | base64 -d | tar -xzf - -C "$TEMP_KEYS"
-            if [ ! -f "$TEMP_KEYS/releasekey.pk8" ]; then
+            printf '%s' "$SIGNING_KEYS_TAR_B64" | tr -d '[:space:]' | base64 -d | tar -xzf - -C "$TEMP_KEYS"
+            FOUND_PK8="$(find "$TEMP_KEYS" -maxdepth 3 -name 'releasekey.pk8' | head -n 1 || true)"
+            if [ -z "$FOUND_PK8" ]; then
               echo "[-] Error: SIGNING_KEYS_TAR_B64 archive missing releasekey.pk8!"
               exit 1
             fi
-            chmod 600 "$TEMP_KEYS"/*.pk8 2>/dev/null || true
-            echo "STAGED_KEYS_DIR=$TEMP_KEYS" >> "$GITHUB_ENV"
+            FOUND_KEYS_DIR="$(dirname "$FOUND_PK8")"
+            find "$TEMP_KEYS" -type f \( -name '*.pk8' -o -name '*.jks' -o -name '*.keystore' \) -exec chmod 600 {} + 2>/dev/null || true
+            echo "STAGED_KEYS_DIR=$FOUND_KEYS_DIR" >> "$GITHUB_ENV"
+            echo "TEMP_KEYS_ROOT=$TEMP_KEYS" >> "$GITHUB_ENV"
             echo "TEMP_KEYS_USED=true" >> "$GITHUB_ENV"
           elif [ -f "$ORG_KEYS/releasekey.pk8" ]; then
             echo "[+] Using pre-staged runner signing keys in $ORG_KEYS"
             echo "STAGED_KEYS_DIR=$ORG_KEYS" >> "$GITHUB_ENV"
             echo "TEMP_KEYS_USED=false" >> "$GITHUB_ENV"
+          elif [ "${{ inputs.release_mode }}" != "local_only" ]; then
+            echo "[-] Error: release_mode '${{ inputs.release_mode }}' requires release-keys (SIGNING_KEYS_TAR_B64 or local keys/); refusing test-keys fallback!"
+            exit 1
           else
-            echo "[!] Warning: No SIGNING_KEYS_TAR_B64 secret or local keys/ found; falling back to test-keys."
+            echo "[!] Warning: No SIGNING_KEYS_TAR_B64 secret or local keys/ found; falling back to test-keys for local_only build."
             echo "STAGED_KEYS_DIR=" >> "$GITHUB_ENV"
             echo "TEMP_KEYS_USED=false" >> "$GITHUB_ENV"
           fi
 
       - name: Build PixelOS ROM
+        env:
+          R2_PUBLIC_URL: ${{ vars.R2_PUBLIC_URL }}
         run: |
           BUILD_ARGS=(
             --aosp-dir "$AOSP_DIR"
-            --variant "${{ github.event.inputs.variant }}"
+            --variant "${{ inputs.variant }}"
             --release-tag "$RELEASE_TAG"
           )
-          if [ "${{ github.event.inputs.installclean }}" = "true" ] && [ -d "${AOSP_DIR}/out" ]; then
+          if [ "${{ inputs.installclean }}" = "true" ] && [ -d "${AOSP_DIR}/out" ]; then
             BUILD_ARGS+=(--installclean)
           fi
           if [ -n "${STAGED_KEYS_DIR:-}" ]; then
             BUILD_ARGS+=(--keys-dir "$STAGED_KEYS_DIR")
           fi
-          if [ "${{ github.event.inputs.update_ota }}" = "true" ]; then
+          if [ "${{ inputs.update_ota }}" = "true" ]; then
             BUILD_ARGS+=(--update-ota)
+            if [ "${{ inputs.release_mode }}" = "r2" ] && [ -n "${R2_PUBLIC_URL:-}" ]; then
+              BUILD_ARGS+=(--ota-base-url "${R2_PUBLIC_URL%/}/${RELEASE_TAG}")
+            fi
           fi
 
           ./scripts/build.sh "${BUILD_ARGS[@]}"
@@ -368,22 +418,123 @@ jobs:
           {
             echo "### PixelOS seventeen Build Summary (\`polaris\`)"
             echo "- **Runner Target**: \`${{ inputs.runner_target }}\`"
-            echo "- **Variant**: \`${{ github.event.inputs.variant }}\`"
+            echo "- **Variant**: \`${{ inputs.variant }}\`"
             echo "- **Signed With**: \`$( [ -n "${STAGED_KEYS_DIR:-}" ] && echo 'release-keys' || echo 'test-keys' )\`"
             echo "- **ROM Zip**: \`${ROM_NAME}\` (${ROM_SIZE} bytes)"
             echo "- **ROM SHA256**: \`${ROM_SHA256}\`"
-            echo "- **Clean boot.img SHA256**: \`${BOOT_IMG_SHA256:-$BOOT_SHA256}\`"
+            echo "- **Clean boot.img SHA256**: \`${BOOT_SHA256}\`"
           } >> "$GITHUB_STEP_SUMMARY"
 
+      - name: Upload Complete ROM to Cloudflare R2
+        if: ${{ inputs.release_mode == 'r2' }}
+        env:
+          R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
+          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          R2_BUCKET: ${{ vars.R2_BUCKET }}
+          R2_PUBLIC_URL: ${{ vars.R2_PUBLIC_URL }}
+          R2_KEEP_BUILDS: ${{ vars.R2_KEEP_BUILDS }}
+        run: |
+          if ! command -v rclone >/dev/null 2>&1; then
+            echo "[+] Installing rclone for Cloudflare R2 upload..."
+            sudo apt-get update -qq
+            sudo apt-get install -y -qq rclone
+          fi
+
+          export RCLONE_CONFIG_R2_TYPE=s3
+          export RCLONE_CONFIG_R2_PROVIDER=Cloudflare
+          export RCLONE_CONFIG_R2_ACCESS_KEY_ID="${R2_ACCESS_KEY_ID}"
+          export RCLONE_CONFIG_R2_SECRET_ACCESS_KEY="${R2_SECRET_ACCESS_KEY}"
+          export RCLONE_CONFIG_R2_ENDPOINT="https://${R2_ACCOUNT_ID}.r2.cloudflarestorage.com"
+          export RCLONE_CONFIG_R2_NO_CHECK_BUCKET=true
+          export RCLONE_CONFIG_R2_ACL=private
+
+          STAGE_R2="$RUNNER_TEMP/r2-stage"
+          rm -rf "$STAGE_R2"
+          mkdir -p "$STAGE_R2"
+          {
+            echo "$ROM_SHA256  $ROM_ZIP_NAME"
+            echo "$BOOT_SHA256  boot.img"
+          } > "$STAGE_R2/SHA256SUMS.txt"
+
+          echo "[+] Uploading complete ROM zip to r2:${R2_BUCKET}/${RELEASE_TAG}/${ROM_ZIP_NAME}..."
+          rclone copyto "$ROM_ZIP_PATH" "r2:${R2_BUCKET}/${RELEASE_TAG}/${ROM_ZIP_NAME}" \
+            --s3-upload-cutoff 64M --s3-chunk-size 64M --transfers 4 --retries 3
+          rclone copyto "$STAGE_R2/SHA256SUMS.txt" "r2:${R2_BUCKET}/${RELEASE_TAG}/SHA256SUMS.txt" --retries 3
+          rm -rf "$STAGE_R2"
+
+          KEEP_N="${R2_KEEP_BUILDS:-2}"
+          if [[ "$KEEP_N" =~ ^[0-9]+$ ]] && [ "$KEEP_N" -ge 1 ]; then
+            mapfile -t R2_DIRS < <(rclone lsf "r2:${R2_BUCKET}/" --dirs-only | sed 's:/$::' | grep '^polaris-rom-' | sort -r || true)
+            if [ "${#R2_DIRS[@]}" -gt "$KEEP_N" ]; then
+              for old_dir in "${R2_DIRS[@]:$KEEP_N}"; do
+                [ "$old_dir" = "$RELEASE_TAG" ] && continue
+                echo "[*] Pruning old R2 build directory: r2:${R2_BUCKET}/${old_dir}"
+                rclone purge "r2:${R2_BUCKET}/${old_dir}" || true
+              done
+            fi
+          fi
+
+          DIRECT_URL="${R2_PUBLIC_URL%/}/${RELEASE_TAG}/${ROM_ZIP_NAME}"
+          echo "R2_ROM_URL=$DIRECT_URL" >> "$GITHUB_ENV"
+          {
+            echo "- **R2 Direct URL**: ${DIRECT_URL}"
+            echo "- **R2 SHA256SUMS**: ${R2_PUBLIC_URL%/}/${RELEASE_TAG}/SHA256SUMS.txt"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Update base-assets Clean boot.img Release
+        if: ${{ inputs.release_mode != 'local_only' }}
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          echo "[+] Updating base-assets/boot.img on GitHub Releases..."
+          RESP_JSON="$RUNNER_TEMP/base_assets.json"
+          HTTP_CODE="$(curl -sS -o "$RESP_JSON" -w '%{http_code}' \
+            -H "Accept: application/vnd.github+json" \
+            -H "Authorization: Bearer ${GH_TOKEN}" \
+            "https://api.github.com/repos/${GITHUB_REPOSITORY}/releases/tags/base-assets")"
+
+          if [ "$HTTP_CODE" = "404" ]; then
+            echo "[+] Creating base-assets release..."
+            curl -fsS -o "$RESP_JSON" -X POST \
+              -H "Accept: application/vnd.github+json" \
+              -H "Authorization: Bearer ${GH_TOKEN}" \
+              -d '{"tag_name":"base-assets","name":"Base Assets","body":"Clean ROM boot.img base for standalone kernel builds."}' \
+              "https://api.github.com/repos/${GITHUB_REPOSITORY}/releases"
+          elif [ "$HTTP_CODE" -lt 200 ] || [ "$HTTP_CODE" -ge 300 ]; then
+            echo "[-] Failed to query base-assets release (HTTP $HTTP_CODE)"
+            cat "$RESP_JSON"
+            exit 1
+          fi
+
+          OLD_ASSET_IDS="$(jq -r '.assets[]? | select(.name == "boot.img") | .id' "$RESP_JSON")"
+          for asset_id in $OLD_ASSET_IDS; do
+            [ -n "$asset_id" ] || continue
+            echo "[*] Deleting previous base-assets boot.img asset id=$asset_id..."
+            curl -fsS -X DELETE \
+              -H "Accept: application/vnd.github+json" \
+              -H "Authorization: Bearer ${GH_TOKEN}" \
+              "https://api.github.com/repos/${GITHUB_REPOSITORY}/releases/assets/${asset_id}"
+          done
+
+          UPLOAD_URL="$(jq -r '.upload_url' "$RESP_JSON" | sed 's/{?name,label}$//')"
+          curl -fsS -X POST \
+            -H "Authorization: Bearer ${GH_TOKEN}" \
+            -H "Content-Type: application/octet-stream" \
+            --data-binary "@${BOOT_IMG_PATH}" \
+            "${UPLOAD_URL}?name=boot.img" >/dev/null
+          rm -f "$RESP_JSON"
+          echo "[+] Updated https://github.com/${GITHUB_REPOSITORY}/releases/download/base-assets/boot.img (SHA256: ${BOOT_SHA256})"
+
       - name: Stage Release Files (Handle 2 GiB GitHub Asset Limit)
-        if: ${{ github.event.inputs.release_mode == 'release' }}
+        if: ${{ inputs.release_mode == 'github_release' }}
         run: |
           RELEASE_STAGE="$RUNNER_TEMP/release-stage"
           rm -rf "$RELEASE_STAGE"
           mkdir -p "$RELEASE_STAGE"
 
           cp -f "$BOOT_IMG_PATH" "$RELEASE_STAGE/boot.img"
-          if [ "${{ github.event.inputs.update_ota }}" = "true" ] && [ -f "ota/polaris.json" ]; then
+          if [ "${{ inputs.update_ota }}" = "true" ] && [ -f "ota/polaris.json" ]; then
             cp -f "ota/polaris.json" "$RELEASE_STAGE/polaris.json"
           fi
           {
@@ -404,7 +555,7 @@ jobs:
           echo "RELEASE_STAGE=$RELEASE_STAGE" >> "$GITHUB_ENV"
 
       - name: Publish PixelOS ROM Release
-        if: ${{ github.event.inputs.release_mode == 'release' }}
+        if: ${{ inputs.release_mode == 'github_release' }}
         uses: softprops/action-gh-release@v3
         with:
           tag_name: ${{ env.RELEASE_TAG }}
@@ -412,7 +563,7 @@ jobs:
           body: |
             ### PixelOS `seventeen` (`polaris`) ROM Build
             - **Device**: `Xiaomi Mi MIX 2S (polaris)`
-            - **Variant**: `${{ github.event.inputs.variant }}`
+            - **Variant**: `${{ inputs.variant }}`
             - **ROM File**: `${{ env.ROM_ZIP_NAME }}` (`${{ env.ROM_ZIP_SIZE }}` bytes)
             - **ROM SHA256**: `${{ env.ROM_SHA256 }}`
             - **Clean `boot.img` SHA256**: `${{ env.BOOT_SHA256 }}`
@@ -427,17 +578,31 @@ jobs:
           files: |
             ${{ env.RELEASE_STAGE }}/*
 
+      - name: Commit Updated OTA Metadata
+        if: ${{ inputs.update_ota && inputs.release_mode != 'local_only' }}
+        run: |
+          if ! git diff --quiet -- ota/polaris.json; then
+            git config user.name "polaris-ci"
+            git config user.email "ci@polaris-pixelos.local"
+            git add ota/polaris.json
+            git commit -m "ota(polaris): update ${RELEASE_TAG} [skip ci]"
+            git push origin "HEAD:${GITHUB_REF_NAME}"
+            echo "[+] Pushed updated ota/polaris.json for ${RELEASE_TAG}"
+          else
+            echo "[*] ota/polaris.json unchanged; skipping push."
+          fi
+
       - name: Cleanup Temporary Signing Keys and Stage
         if: always()
         run: |
-          if [ "${TEMP_KEYS_USED:-false}" = "true" ] && [ -n "${STAGED_KEYS_DIR:-}" ]; then
+          if [ "${TEMP_KEYS_USED:-false}" = "true" ]; then
             LINK_PATH="${AOSP_DIR}/vendor/lineage-priv/keys"
-            if [ -L "$LINK_PATH" ] && [ "$(readlink -f "$LINK_PATH")" = "$(readlink -f "$STAGED_KEYS_DIR")" ]; then
+            if [ -n "${STAGED_KEYS_DIR:-}" ] && [ -L "$LINK_PATH" ] && [ "$(readlink -f "$LINK_PATH")" = "$(readlink -f "$STAGED_KEYS_DIR")" ]; then
               rm -f "$LINK_PATH"
             fi
-            rm -rf "$STAGED_KEYS_DIR"
+            rm -rf "${TEMP_KEYS_ROOT:-$STAGED_KEYS_DIR}"
           fi
-          rm -rf "$RUNNER_TEMP/release-stage"
+          rm -rf "$RUNNER_TEMP/release-stage" "$RUNNER_TEMP/r2-stage" "$RUNNER_TEMP/base_assets.json"
 
   teardown-gcp:
     needs: [provision-gcp, build]

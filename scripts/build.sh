@@ -12,6 +12,8 @@ KEYS_DIR="${KEYS_DIR:-}"
 UPDATE_OTA=0
 RELEASE_TAG="${RELEASE_TAG:-}"
 GITHUB_REPO="${GITHUB_REPO:-polaris-pixelos/builder}"
+OTA_URL="${OTA_URL:-}"
+OTA_BASE_URL="${OTA_BASE_URL:-}"
 
 usage() {
   cat <<'EOF'
@@ -32,6 +34,8 @@ Options:
   --update-ota           Update ota/polaris.json with output artifact metadata
   --release-tag <tag>    GitHub release tag used in OTA download URL
   --github-repo <o/r>    GitHub owner/repo for OTA URL (default: polaris-pixelos/builder)
+  --ota-url <url>        Explicit download URL to write into ota/polaris.json
+  --ota-base-url <url>   Base URL prefix; final OTA URL becomes <url>/<zip_name>
   -h, --help             Show this help
 EOF
 }
@@ -45,6 +49,8 @@ while [[ $# -gt 0 ]]; do
     --update-ota) UPDATE_OTA=1; shift ;;
     --release-tag) RELEASE_TAG="$2"; shift 2 ;;
     --github-repo) GITHUB_REPO="$2"; shift 2 ;;
+    --ota-url) OTA_URL="$2"; shift 2 ;;
+    --ota-base-url) OTA_BASE_URL="$2"; shift 2 ;;
     -h|--help) usage; exit 0 ;;
     *) echo "Unknown option: $1" >&2; usage; exit 1 ;;
   esac
@@ -181,6 +187,13 @@ if [[ ${UPDATE_OTA} -eq 1 ]]; then
   OTA_FILE="${ROM_BUILDER_DIR}/ota/polaris.json"
   TAG="${RELEASE_TAG:-$(date +%Y%m%d)}"
   NOW_TS="$(date +%s)"
+  if [[ -n "${OTA_URL}" ]]; then
+    RESOLVED_OTA_URL="${OTA_URL}"
+  elif [[ -n "${OTA_BASE_URL}" ]]; then
+    RESOLVED_OTA_URL="${OTA_BASE_URL%/}/${ZIP_NAME}"
+  else
+    RESOLVED_OTA_URL="https://github.com/${GITHUB_REPO}/releases/download/${TAG}/${ZIP_NAME}"
+  fi
   cat > "${OTA_FILE}" <<EOF
 {
   "response": [
@@ -191,11 +204,11 @@ if [[ ${UPDATE_OTA} -eq 1 ]]; then
       "md5": "${ZIP_MD5}",
       "romtype": "UNOFFICIAL",
       "size": ${ZIP_SIZE},
-      "url": "https://github.com/${GITHUB_REPO}/releases/download/${TAG}/${ZIP_NAME}",
+      "url": "${RESOLVED_OTA_URL}",
       "version": "17"
     }
   ]
 }
 EOF
-  echo "[+] Updated ${OTA_FILE} (tag=${TAG})"
+  echo "[+] Updated ${OTA_FILE} (tag=${TAG}, url=${RESOLVED_OTA_URL})"
 fi
