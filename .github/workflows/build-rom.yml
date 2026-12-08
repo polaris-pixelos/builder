@@ -231,7 +231,7 @@ jobs:
             --no-scopes
             --max-run-duration=4h
             --instance-termination-action=DELETE
-            --metadata="runner-repo=${GITHUB_REPOSITORY},runner-name=${INSTANCE_NAME},runner-labels=gcp-ephemeral,${RUNNER_LABEL}"
+            --metadata="^|^runner-repo=${GITHUB_REPOSITORY}|runner-name=${INSTANCE_NAME}|runner-labels=gcp-ephemeral,${RUNNER_LABEL}"
             --metadata-from-file="startup-script=scripts/gcp-runner-startup.sh,runner-reg-token=${RUNNER_TEMP}/reg_token"
             --quiet
           )
