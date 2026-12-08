@@ -333,7 +333,7 @@ jobs:
               git -C "$AOSP_DIR/system/media" clean -fdx
             fi
 
-            PREP_ARGS=(--aosp-dir "$AOSP_DIR" -j"${SYNC_JOBS:-4}")
+            PREP_ARGS=(--aosp-dir "$AOSP_DIR" --jobs "${SYNC_JOBS:-4}")
             if [ "${{ github.event.inputs.clean_other_devices }}" = "true" ]; then
               PREP_ARGS+=(--clean-other-devices)
             fi

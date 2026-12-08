@@ -40,6 +40,7 @@ while [[ $# -gt 0 ]]; do
     --reset-tracked) RESET_TRACKED=1; shift ;;
     --skip-sync) SKIP_SYNC=1; shift ;;
     -j|--jobs) JOBS="$2"; shift 2 ;;
+    -j*) JOBS="${1#-j}"; shift ;;
     -h|--help) usage; exit 0 ;;
     *) echo "Unknown option: $1" >&2; usage; exit 1 ;;
   esac
