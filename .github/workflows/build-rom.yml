@@ -7,8 +7,9 @@ on:
         description: 'Runner Target (gcp-* auto-provisions & deletes NVMe VM; local-self-hosted uses existing runner)'
         required: true
         type: choice
-        default: 'gcp-c3d-30-highmem-spot'
+        default: 'gcp-n2-12-ondemand'
         options:
+          - 'gcp-n2-12-ondemand'
           - 'gcp-c3d-30-highmem-spot'
           - 'gcp-c2d-32-ondemand'
           - 'gcp-c3d-30-spot'
@@ -143,8 +144,16 @@ jobs:
         run: |
           TARGET="${{ inputs.runner_target }}"
           ZONE="${{ inputs.gcp_zone }}"
+          MAX_RUN_DURATION="4h"
 
           case "$TARGET" in
+            gcp-n2-12-ondemand)
+              MACHINE_TYPE="n2-custom-12-81920"
+              PROV_MODEL="STANDARD"
+              EXTRA_LSSD=2
+              DEFAULT_ZONE="us-central1-a"
+              MAX_RUN_DURATION="6h"
+              ;;
             gcp-c3d-30-highmem-spot)
               MACHINE_TYPE="c3d-highmem-30-lssd"
               PROV_MODEL="SPOT"
@@ -229,7 +238,7 @@ jobs:
             --provisioning-model="$PROV_MODEL"
             --no-service-account
             --no-scopes
-            --max-run-duration=4h
+            --max-run-duration="$MAX_RUN_DURATION"
             --instance-termination-action=DELETE
             --metadata="^|^runner-repo=${GITHUB_REPOSITORY}|runner-name=${INSTANCE_NAME}|runner-labels=gcp-ephemeral,${RUNNER_LABEL}"
             --metadata-from-file="startup-script=scripts/gcp-runner-startup.sh,runner-reg-token=${RUNNER_TEMP}/reg_token"
@@ -252,7 +261,7 @@ jobs:
     needs: [provision-gcp]
     if: ${{ !failure() && !cancelled() && (inputs.runner_target == 'local-self-hosted' || needs.provision-gcp.result == 'success') }}
     runs-on: ${{ inputs.runner_target != 'local-self-hosted' && fromJSON(format('["self-hosted","linux","x64","{0}"]', needs.provision-gcp.outputs.runner_label)) || fromJSON('["self-hosted","linux","x64"]') }}
-    timeout-minutes: 210
+    timeout-minutes: ${{ inputs.runner_target == 'gcp-n2-12-ondemand' && 340 || 210 }}
     steps:
       - name: Checkout Builder Repo
         uses: actions/checkout@v7
