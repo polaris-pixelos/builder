@@ -114,10 +114,26 @@ fi
 echo "[*] Installing ${MANIFEST_SRC} -> ${LOCAL_MANIFESTS_DIR}/polaris-17.xml"
 cp "${MANIFEST_SRC}" "${LOCAL_MANIFESTS_DIR}/polaris-17.xml"
 
-# 5. Sync
+# 5. Sync (retry with lower concurrency if AOSP/GitHub throttles initial fetch)
 if [[ ${SKIP_SYNC} -eq 0 ]]; then
-  echo "[*] Running repo sync (-j${JOBS})..."
-  repo sync -c --force-sync --no-clone-bundle --no-tags -j"${JOBS}"
+  sync_jobs="${JOBS}"
+  sync_ok=0
+  for attempt in 1 2 3; do
+    echo "[*] Running repo sync (attempt ${attempt}/3, -j${sync_jobs})..."
+    if repo sync -c --force-sync --no-clone-bundle --no-tags -j"${sync_jobs}"; then
+      sync_ok=1
+      break
+    fi
+    if [[ ${attempt} -lt 3 ]]; then
+      echo "[!] repo sync failed on attempt ${attempt}; retrying in 5s with -j4..." >&2
+      sync_jobs=4
+      sleep 5
+    fi
+  done
+  if [[ ${sync_ok} -ne 1 ]]; then
+    echo "[-] Error: repo sync failed after 3 attempts." >&2
+    exit 1
+  fi
 else
   echo "[*] Skipping repo sync (--skip-sync)."
 fi
