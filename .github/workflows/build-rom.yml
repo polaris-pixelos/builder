@@ -3,6 +3,22 @@ name: Build PixelOS ROM
 on:
   workflow_dispatch:
     inputs:
+      runner_target:
+        description: 'Runner Target (gcp-* auto-provisions & deletes NVMe Spot/On-Demand VM; local-self-hosted uses existing runner)'
+        required: true
+        type: choice
+        default: 'gcp-c3d-30-spot'
+        options:
+          - 'gcp-c3d-30-spot'
+          - 'gcp-c3d-30-ondemand'
+          - 'gcp-n2d-16-spot'
+          - 'gcp-n2d-32-spot'
+          - 'local-self-hosted'
+      gcp_zone:
+        description: 'GCP Zone for ephemeral runner (e.g. us-central1-a / us-central1-b / us-central1-c)'
+        required: false
+        type: string
+        default: 'us-central1-a'
       variant:
         description: 'Build Variant (userdebug: daily testing / user: release build / eng)'
         required: true
@@ -31,7 +47,7 @@ on:
         type: boolean
         default: false
       installclean:
-        description: 'Run m installclean before compiling ROM'
+        description: 'Run m installclean before compiling ROM (skipped when out/ does not exist)'
         required: false
         type: boolean
         default: true
@@ -41,63 +57,219 @@ on:
         type: boolean
         default: false
       aosp_dir:
-        description: 'Optional PixelOS source root override (empty = vars.AOSP_DIR, ../pixelos, or ~/polaris-pixelos/pixelos)'
+        description: 'Optional PixelOS source root override (empty = /mnt/build/pixelos on GCP or vars.AOSP_DIR)'
         required: false
         type: string
         default: ''
       ccache_dir:
-        description: 'Optional ccache directory override (empty = vars.CCACHE_DIR or <aosp_parent>/ccache)'
+        description: 'Optional ccache directory override (local-self-hosted only; disabled on ephemeral GCP)'
         required: false
         type: string
         default: ''
 
 permissions:
   contents: write
+  id-token: write
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
+  provision-gcp:
+    if: ${{ inputs.runner_target != 'local-self-hosted' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    outputs:
+      instance_name: ${{ steps.create.outputs.instance_name }}
+      zone: ${{ steps.create.outputs.zone }}
+      runner_label: ${{ steps.create.outputs.runner_label }}
+    steps:
+      - name: Checkout Builder Repo
+        uses: actions/checkout@v7
+
+      - name: Validate Required GCP & Runner Configuration
+        env:
+          RUNNER_ADMIN_TOKEN: ${{ secrets.RUNNER_ADMIN_TOKEN }}
+          GCP_PROJECT_ID: ${{ vars.GCP_PROJECT_ID }}
+          GCP_WIF_PROVIDER: ${{ vars.GCP_WIF_PROVIDER }}
+          GCP_SERVICE_ACCOUNT: ${{ vars.GCP_SERVICE_ACCOUNT }}
+        run: |
+          missing=0
+          for var_name in RUNNER_ADMIN_TOKEN GCP_PROJECT_ID GCP_WIF_PROVIDER GCP_SERVICE_ACCOUNT; do
+            if [ -z "${!var_name:-}" ]; then
+              echo "[-] Missing required GitHub secret/variable: $var_name"
+              missing=1
+            fi
+          done
+          if [ "$missing" -ne 0 ]; then
+            echo "    Configure secrets.RUNNER_ADMIN_TOKEN and vars.{GCP_PROJECT_ID,GCP_WIF_PROVIDER,GCP_SERVICE_ACCOUNT}."
+            exit 1
+          fi
+
+      - name: Authenticate to Google Cloud (WIF)
+        uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ vars.GCP_WIF_PROVIDER }}
+          service_account: ${{ vars.GCP_SERVICE_ACCOUNT }}
+
+      - name: Set Up gcloud CLI
+        uses: google-github-actions/setup-gcloud@v2
+
+      - name: Create Ephemeral GCP Build VM
+        id: create
+        env:
+          RUNNER_ADMIN_TOKEN: ${{ secrets.RUNNER_ADMIN_TOKEN }}
+        run: |
+          TARGET="${{ inputs.runner_target }}"
+          ZONE="${{ inputs.gcp_zone }}"
+          [ -z "$ZONE" ] && ZONE="us-central1-a"
+
+          case "$TARGET" in
+            gcp-c3d-30-spot)
+              MACHINE_TYPE="c3d-standard-30-lssd"
+              PROV_MODEL="SPOT"
+              EXTRA_LSSD=0
+              ;;
+            gcp-c3d-30-ondemand)
+              MACHINE_TYPE="c3d-standard-30-lssd"
+              PROV_MODEL="STANDARD"
+              EXTRA_LSSD=0
+              ;;
+            gcp-n2d-16-spot)
+              MACHINE_TYPE="n2d-standard-16"
+              PROV_MODEL="SPOT"
+              EXTRA_LSSD=2
+              ;;
+            gcp-n2d-32-spot)
+              MACHINE_TYPE="n2d-standard-32"
+              PROV_MODEL="SPOT"
+              EXTRA_LSSD=2
+              ;;
+            *)
+              echo "[-] Unsupported runner_target: $TARGET"
+              exit 1
+              ;;
+          esac
+
+          INSTANCE_NAME="polaris-rom-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          RUNNER_LABEL="gcp-run-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+
+          HTTP_CODE="$(curl -sS -o "$RUNNER_TEMP/reg_resp.json" -w '%{http_code}' -X POST \
+            -H "Accept: application/vnd.github+json" \
+            -H "Authorization: Bearer ${RUNNER_ADMIN_TOKEN}" \
+            -H "X-GitHub-Api-Version: 2022-11-28" \
+            "https://api.github.com/repos/${GITHUB_REPOSITORY}/actions/runners/registration-token")"
+
+          if [ "$HTTP_CODE" -lt 200 ] || [ "$HTTP_CODE" -ge 300 ]; then
+            echo "[-] Failed to obtain GitHub runner registration token (HTTP $HTTP_CODE)"
+            cat "$RUNNER_TEMP/reg_resp.json"
+            rm -f "$RUNNER_TEMP/reg_resp.json"
+            exit 1
+          fi
+
+          REG_TOKEN="$(jq -r '.token // empty' "$RUNNER_TEMP/reg_resp.json")"
+          rm -f "$RUNNER_TEMP/reg_resp.json"
+          if [ -z "$REG_TOKEN" ]; then
+            echo "[-] Runner registration token missing in GitHub API response"
+            exit 1
+          fi
+          printf '%s' "$REG_TOKEN" > "$RUNNER_TEMP/reg_token"
+          chmod 600 "$RUNNER_TEMP/reg_token"
+
+          GCLOUD_ARGS=(
+            compute instances create "$INSTANCE_NAME"
+            --project="${{ vars.GCP_PROJECT_ID }}"
+            --zone="$ZONE"
+            --machine-type="$MACHINE_TYPE"
+            --image-family=ubuntu-2404-lts-amd64
+            --image-project=ubuntu-os-cloud
+            --boot-disk-size=25GB
+            --boot-disk-type=pd-balanced
+            --network-tier=STANDARD
+            --provisioning-model="$PROV_MODEL"
+            --no-service-account
+            --no-scopes
+            --max-run-duration=4h
+            --instance-termination-action=DELETE
+            --metadata="runner-repo=${GITHUB_REPOSITORY},runner-name=${INSTANCE_NAME},runner-labels=gcp-ephemeral,${RUNNER_LABEL}"
+            --metadata-from-file="startup-script=scripts/gcp-runner-startup.sh,runner-reg-token=${RUNNER_TEMP}/reg_token"
+            --quiet
+          )
+
+          for ((i=0; i<EXTRA_LSSD; i++)); do
+            GCLOUD_ARGS+=(--local-ssd=interface=NVME)
+          done
+
+          echo "[+] Creating ${MACHINE_TYPE} (${PROV_MODEL}) in ${ZONE} as ${INSTANCE_NAME}..."
+          gcloud "${GCLOUD_ARGS[@]}"
+          rm -f "$RUNNER_TEMP/reg_token"
+
+          echo "instance_name=$INSTANCE_NAME" >> "$GITHUB_OUTPUT"
+          echo "zone=$ZONE" >> "$GITHUB_OUTPUT"
+          echo "runner_label=$RUNNER_LABEL" >> "$GITHUB_OUTPUT"
+
   build:
-    # Self-hosted x86_64 Linux runner with >= 48 GB RAM+Swap and initialized PixelOS seventeen tree
-    runs-on: [self-hosted, linux, x64]
+    needs: [provision-gcp]
+    if: ${{ !failure() && !cancelled() && (inputs.runner_target == 'local-self-hosted' || needs.provision-gcp.result == 'success') }}
+    runs-on: ${{ inputs.runner_target != 'local-self-hosted' && fromJSON(format('["self-hosted","linux","x64","{0}"]', needs.provision-gcp.outputs.runner_label)) || fromJSON('["self-hosted","linux","x64"]') }}
+    timeout-minutes: 210
     steps:
       - name: Checkout Builder Repo
         uses: actions/checkout@v7
 
       - name: Resolve Paths and Check Runner Environment
         run: |
+          IS_GCP="false"
+          if [ "${{ inputs.runner_target }}" != "local-self-hosted" ]; then
+            IS_GCP="true"
+          fi
+
           AOSP_DIR="${{ github.event.inputs.aosp_dir }}"
           [ -z "$AOSP_DIR" ] && AOSP_DIR="${{ vars.AOSP_DIR }}"
           if [ -z "$AOSP_DIR" ]; then
-            PARENT_DIR="$(dirname "$GITHUB_WORKSPACE")"
-            if [ -d "${PARENT_DIR}/pixelos/.repo" ]; then
-              AOSP_DIR="${PARENT_DIR}/pixelos"
-            elif [ -d "$HOME/polaris-pixelos/pixelos/.repo" ]; then
-              AOSP_DIR="$HOME/polaris-pixelos/pixelos"
+            if [ "$IS_GCP" = "true" ]; then
+              AOSP_DIR="/mnt/build/pixelos"
             else
-              AOSP_DIR="${PARENT_DIR}/pixelos"
+              PARENT_DIR="$(dirname "$GITHUB_WORKSPACE")"
+              if [ -d "${PARENT_DIR}/pixelos/.repo" ]; then
+                AOSP_DIR="${PARENT_DIR}/pixelos"
+              elif [ -d "$HOME/polaris-pixelos/pixelos/.repo" ]; then
+                AOSP_DIR="$HOME/polaris-pixelos/pixelos"
+              else
+                AOSP_DIR="${PARENT_DIR}/pixelos"
+              fi
             fi
           fi
 
           if [ ! -d "${AOSP_DIR}/.repo" ]; then
-            echo "[-] Error: AOSP_DIR '${AOSP_DIR}' does not contain an initialized .repo/ tree."
-            echo "    Initialize PixelOS seventeen first, or set vars.AOSP_DIR / input aosp_dir."
-            exit 1
+            if [ "$IS_GCP" = "true" ]; then
+              echo "[+] Initializing shallow PixelOS seventeen tree in ${AOSP_DIR}..."
+              mkdir -p "$AOSP_DIR"
+              (cd "$AOSP_DIR" && repo init -u https://github.com/PixelOS-AOSP/android_manifest.git -b seventeen --git-lfs --depth=1)
+            else
+              echo "[-] Error: AOSP_DIR '${AOSP_DIR}' does not contain an initialized .repo/ tree."
+              echo "    Initialize PixelOS seventeen first, or set vars.AOSP_DIR / input aosp_dir."
+              exit 1
+            fi
           fi
 
-          CCACHE_DIR="${{ github.event.inputs.ccache_dir }}"
-          [ -z "$CCACHE_DIR" ] && CCACHE_DIR="${{ vars.CCACHE_DIR }}"
-          [ -z "$CCACHE_DIR" ] && CCACHE_DIR="$(dirname "$AOSP_DIR")/ccache"
-          mkdir -p "$CCACHE_DIR"
+          if [ "$IS_GCP" = "true" ]; then
+            echo "CCACHE_DISABLE=1" >> "$GITHUB_ENV"
+            echo "SYNC_JOBS=16" >> "$GITHUB_ENV"
+          else
+            CCACHE_DIR="${{ github.event.inputs.ccache_dir }}"
+            [ -z "$CCACHE_DIR" ] && CCACHE_DIR="${{ vars.CCACHE_DIR }}"
+            [ -z "$CCACHE_DIR" ] && CCACHE_DIR="$(dirname "$AOSP_DIR")/ccache"
+            mkdir -p "$CCACHE_DIR"
+            echo "CCACHE_DIR=$CCACHE_DIR" >> "$GITHUB_ENV"
+            echo "SYNC_JOBS=4" >> "$GITHUB_ENV"
+          fi
 
           RELEASE_TAG="polaris-rom-$(date +%Y%m%d-%H%M)"
           echo "AOSP_DIR=$AOSP_DIR" >> "$GITHUB_ENV"
-          echo "CCACHE_DIR=$CCACHE_DIR" >> "$GITHUB_ENV"
           echo "RELEASE_TAG=$RELEASE_TAG" >> "$GITHUB_ENV"
           echo "[+] AOSP_DIR   : $AOSP_DIR"
-          echo "[+] CCACHE_DIR : $CCACHE_DIR"
           echo "[+] RELEASE_TAG: $RELEASE_TAG"
           free -h
           df -h "$AOSP_DIR"
@@ -113,7 +285,7 @@ jobs:
               git -C "$AOSP_DIR/system/media" clean -fdx
             fi
 
-            PREP_ARGS=(--aosp-dir "$AOSP_DIR" -j4)
+            PREP_ARGS=(--aosp-dir "$AOSP_DIR" -j"${SYNC_JOBS:-4}")
             if [ "${{ github.event.inputs.clean_other_devices }}" = "true" ]; then
               PREP_ARGS+=(--clean-other-devices)
             fi
@@ -161,7 +333,7 @@ jobs:
             --variant "${{ github.event.inputs.variant }}"
             --release-tag "$RELEASE_TAG"
           )
-          if [ "${{ github.event.inputs.installclean }}" = "true" ]; then
+          if [ "${{ github.event.inputs.installclean }}" = "true" ] && [ -d "${AOSP_DIR}/out" ]; then
             BUILD_ARGS+=(--installclean)
           fi
           if [ -n "${STAGED_KEYS_DIR:-}" ]; then
@@ -195,11 +367,12 @@ jobs:
 
           {
             echo "### PixelOS seventeen Build Summary (\`polaris\`)"
+            echo "- **Runner Target**: \`${{ inputs.runner_target }}\`"
             echo "- **Variant**: \`${{ github.event.inputs.variant }}\`"
             echo "- **Signed With**: \`$( [ -n "${STAGED_KEYS_DIR:-}" ] && echo 'release-keys' || echo 'test-keys' )\`"
             echo "- **ROM Zip**: \`${ROM_NAME}\` (${ROM_SIZE} bytes)"
             echo "- **ROM SHA256**: \`${ROM_SHA256}\`"
-            echo "- **Clean boot.img SHA256**: \`${BOOT_SHA256}\`"
+            echo "- **Clean boot.img SHA256**: \`${BOOT_IMG_SHA256:-$BOOT_SHA256}\`"
           } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Stage Release Files (Handle 2 GiB GitHub Asset Limit)
@@ -265,3 +438,28 @@ jobs:
             rm -rf "$STAGED_KEYS_DIR"
           fi
           rm -rf "$RUNNER_TEMP/release-stage"
+
+  teardown-gcp:
+    needs: [provision-gcp, build]
+    if: ${{ always() && inputs.runner_target != 'local-self-hosted' && needs.provision-gcp.outputs.instance_name != '' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Authenticate to Google Cloud (WIF)
+        uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ vars.GCP_WIF_PROVIDER }}
+          service_account: ${{ vars.GCP_SERVICE_ACCOUNT }}
+
+      - name: Set Up gcloud CLI
+        uses: google-github-actions/setup-gcloud@v2
+
+      - name: Delete Ephemeral GCP VM
+        run: |
+          echo "[+] Deleting ephemeral VM ${{ needs.provision-gcp.outputs.instance_name }} in ${{ needs.provision-gcp.outputs.zone }}..."
+          gcloud compute instances delete "${{ needs.provision-gcp.outputs.instance_name }}" \
+            --project="${{ vars.GCP_PROJECT_ID }}" \
+            --zone="${{ needs.provision-gcp.outputs.zone }}" \
+            --delete-disks=all \
+            --no-graceful-shutdown \
+            --quiet || true

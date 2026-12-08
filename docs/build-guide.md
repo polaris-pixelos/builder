@@ -129,3 +129,19 @@ git status
    - **不要删除 [`base-assets`](https://github.com/polaris-pixelos/builder/releases/tag/base-assets) Release 标签**（`BASE_BOOT_URL` 指向该固定下载链接，删除会导致内核 CI 下载 404 报错）。
    - 整包编译完成后（`build.sh` 会同步输出干净 `boot.img` 路径与 SHA256），请将 `$AOSP_DIR/out/target/product/polaris/boot.img` 直接上传**覆盖替换** `base-assets` Release 中的旧 `boot.img`，使独立线刷包内置匹配的 PixelOS 17 EROFS Ramdisk 与 cmdline。
    - 在 `base-assets/boot.img` 完成替换前，独立内核 CI 产物**仅可使用卡刷包 `BakaSU-polaris-*.zip`**（保留手机当前 Ramdisk），切勿刷入旧底座打包的独立 `BakaSU-polaris-boot-*.img`。
+
+---
+
+## 7. GCP 按需临时 Runner（`build-rom.yml` 零闲置费用方案）
+
+[`.github/workflows/build-rom.yml`](../.github/workflows/build-rom.yml) 支持 `gcp-*` 按需临时构建模式（`c3d-standard-30-lssd` / `n2d-standard-{16,32}` Spot 或 On-Demand），通过 Workload Identity Federation (OIDC) 零密钥鉴权：仅在触发构建时挂载 Local NVMe SSD 组成 RAID-0 编译，编完（含失败/取消）即自动关机并删机与全盘，平时月租为 `$0`。
+
+在仓库 **Settings → Secrets and variables → Actions** 中配置以下条目：
+
+| 类型 | 名称 | 说明 |
+| :--- | :--- | :--- |
+| **Variable** | `GCP_PROJECT_ID` | 目标 GCP 项目 ID（如 `strong-minutia-504007-v0`） |
+| **Variable** | `GCP_WIF_PROVIDER` | WIF Provider 全路径（`projects/<PROJECT_NUMBER>/locations/global/workloadIdentityPools/github-pool/providers/github-provider`） |
+| **Variable** | `GCP_SERVICE_ACCOUNT` | 具备 `roles/compute.instanceAdmin.v1` 的构建专用 Service Account 邮箱 |
+| **Secret** | `RUNNER_ADMIN_TOKEN` | 仅带本仓库 `Administration: Read & write` 权限的 Fine-grained PAT（用于申请一次性 `--ephemeral` runner 注册 token） |
+| **Secret** | `SIGNING_KEYS_TAR_B64` | 可选：`tar -czf - -C ~/polaris-pixelos/keys . \| base64 -w0` 编码的个人 `release-keys` 签名包 |
