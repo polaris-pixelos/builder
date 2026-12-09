@@ -8,6 +8,7 @@ ORG_DIR="$(cd "${ROM_BUILDER_DIR}/.." && pwd)"
 AOSP_DIR="${AOSP_DIR:-}"
 VARIANT="userdebug"
 INSTALLCLEAN=0
+PREFLIGHT=0
 KEYS_DIR="${KEYS_DIR:-}"
 UPDATE_OTA=0
 RELEASE_TAG="${RELEASE_TAG:-}"
@@ -30,6 +31,7 @@ Options:
   --aosp-dir <path>      Path to PixelOS seventeen source root (default: $AOSP_DIR or ../pixelos)
   --variant <v>          Build variant: userdebug (default), user, or eng
   --installclean         Run 'm installclean' before building
+  --preflight            Build selinux_policy + XiaomiParts + USB HAL first to fail fast
   --keys-dir <path>      Optional signing keys directory (default: ../keys if releasekey.pk8 exists)
   --update-ota           Update ota/polaris.json with output artifact metadata
   --release-tag <tag>    GitHub release tag used in OTA download URL
@@ -45,6 +47,7 @@ while [[ $# -gt 0 ]]; do
     --aosp-dir) AOSP_DIR="$2"; shift 2 ;;
     --variant) VARIANT="$2"; shift 2 ;;
     --installclean) INSTALLCLEAN=1; shift ;;
+    --preflight) PREFLIGHT=1; shift ;;
     --keys-dir) KEYS_DIR="$2"; shift 2 ;;
     --update-ota) UPDATE_OTA=1; shift ;;
     --release-tag) RELEASE_TAG="$2"; shift 2 ;;
@@ -154,6 +157,11 @@ set -u
 if [[ ${INSTALLCLEAN} -eq 1 ]]; then
   echo "[*] Running m installclean..."
   m installclean
+fi
+
+if [[ ${PREFLIGHT} -eq 1 ]]; then
+  echo "[*] Running fast preflight check (selinux_policy, XiaomiParts, android.hardware.usb-service.qti)..."
+  m selinux_policy XiaomiParts android.hardware.usb-service.qti
 fi
 
 echo "[*] Starting PixelOS seventeen build for polaris (${VARIANT})..."

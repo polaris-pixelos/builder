@@ -33,7 +33,7 @@
 ### 1.2 待实机交互验证项（底层已确认生效，待界面点测）
 - **已由 `9d4b969` 日志确认生效**：`ro.build.tags=release-keys`、`Enforcing` 0 `avc: denied`、`arm-memlat-mon` 6 枚 devfreq 调速器全注册（`-13` 已消除）、`zram0`（`2795 MiB`）、`BBR+FQ`、`bpfloader`/`use_freezer=true`（`E Freezer` 已消除）、杜比全景声 `vendor.dolby.hardware.dms@2.0-service` + `DAP` 音效与 Play 商店更新 WebView（`145.0.7632.218`）正常。
 - **待下轮整包重编后实机验证的已合入修复（`2026-12-08`）**：
-  - **USB 文件传输（MTP）灰色不可选**：`4.19` 内核启用 `CONFIG_TYPEC=y` 暴露 `typec/port0` 而非 `/sys/class/dual_role_usb/`，已由 `android.hardware.usb@1.3-service.dual_role_usb` 迁移至 AIDL `android.hardware.usb-service.qti` 并补齐 `ueventd.qcom.rc` / `genfs_contexts` 权限，待重编实测切换 MTP 与 USB 角色；
+  - **USB 文件传输（MTP）灰色不可选**：`4.19` 内核启用 `CONFIG_TYPEC=y` 暴露 `typec/port0` 而非 `/sys/class/dual_role_usb/`，已由 `android.hardware.usb@1.3-service.dual_role_usb` 迁移至 AIDL `android.hardware.usb-service.qti` 并补齐 `ueventd.qcom.rc` / `genfs_contexts`（`sysfs_typec`）权限，待重编实测切换 MTP 与 USB 角色；
   - **`XiaomiParts` PixelOS 17 M3 Expressive 风格统一**：全量 6 个 Fragment 改继承 `SettingsBasePreferenceFragment`、底部说明改用 `FooterPreference`、`ThermalSettingsFragment` 弹窗改用 `androidx.appcompat.app.AlertDialog`、移除「指纹支付」与同页不搭的图标，待实机复核卡片圆角、间距与图标对齐；
   - **SurfaceFlinger 三缓冲与 duration 调度**：[system.prop](../trees/device/xiaomi/sdm845-common/system.prop) 已切为 `max_frame_buffer_acquired_buffers=3` 与 `debug.sf.use_phase_offsets_as_durations=1`，待实机复测掉帧与 `presentToPresent` 直方图。
 - **待人工点按设置页与内核 CI 验证**：

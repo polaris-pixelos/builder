@@ -379,6 +379,7 @@ jobs:
           df -h "$AOSP_DIR"
 
       - name: Sync Workspace, Device Trees, and Patches
+        id: sync_workspace
         run: |
           if [ "${{ inputs.runner_target }}" != "local-self-hosted" ] && [ ! -d "${AOSP_DIR}/.repo" ]; then
             echo "[+] Initializing shallow PixelOS seventeen tree in ${AOSP_DIR}..."
@@ -451,6 +452,7 @@ jobs:
             --aosp-dir "$AOSP_DIR"
             --variant "${{ inputs.variant }}"
             --release-tag "$RELEASE_TAG"
+            --preflight
           )
           if [ "${{ inputs.installclean }}" = "true" ] && [ -d "${AOSP_DIR}/out" ]; then
             BUILD_ARGS+=(--installclean)
@@ -669,7 +671,7 @@ jobs:
           fi
 
       - name: Save Build Cache to GCS
-        if: ${{ !cancelled() && steps.build_rom.outcome == 'success' && inputs.runner_target != 'local-self-hosted' && vars.GCS_CACHE_BUCKET != '' }}
+        if: ${{ !cancelled() && steps.sync_workspace.outcome == 'success' && inputs.runner_target != 'local-self-hosted' && vars.GCS_CACHE_BUCKET != '' }}
         env:
           GCS_CACHE_BUCKET: ${{ vars.GCS_CACHE_BUCKET }}
         run: |
@@ -680,12 +682,16 @@ jobs:
             exit 0
           fi
 
+          if [ "${{ steps.build_rom.outcome }}" != "success" ]; then
+            echo "[!] Build step did not succeed (${{ steps.build_rom.outcome }}); preserving partial out + ccache + source in GCS for resume..."
+          fi
+
           BUILD_PARENT="$(dirname "$AOSP_DIR")"
           AOSP_BASENAME="$(basename "$AOSP_DIR")"
           SRC_OBJ="gs://${GCS_CACHE_BUCKET}/v1/pixelos-src.tar.zst"
           OUT_OBJ="gs://${GCS_CACHE_BUCKET}/v1/polaris-out-ccache.tar.zst"
 
-          if [ "${{ github.event.inputs.sync_source }}" = "true" ] || [ "${CACHE_SRC_RESTORED:-false}" != "true" ]; then
+          if [ -d "${AOSP_DIR}/.repo" ] && { [ "${{ github.event.inputs.sync_source }}" = "true" ] || [ "${CACHE_SRC_RESTORED:-false}" != "true" ]; }; then
             T0="$(date +%s)"
             echo "[+] Streaming source archive -> ${SRC_OBJ}..."
             tar -cf - -C "$BUILD_PARENT" \
@@ -696,24 +702,31 @@ jobs:
               | gcloud storage cp - "$SRC_OBJ"
             echo "[+] Source cache uploaded in $(( $(date +%s) - T0 ))s."
           else
-            echo "[*] sync_source=false and source cache already restored; skipping source re-upload."
+            echo "[*] Skipping source re-upload (sync_source=${{ github.event.inputs.sync_source }}, CACHE_SRC_RESTORED=${CACHE_SRC_RESTORED:-false})."
           fi
 
           T1="$(date +%s)"
-          PACK_PATHS=("${AOSP_BASENAME}/out")
+          PACK_PATHS=()
+          if [ -d "${AOSP_DIR}/out" ]; then
+            PACK_PATHS+=("${AOSP_BASENAME}/out")
+          fi
           if [ -n "${CCACHE_DIR:-}" ] && [ -d "$CCACHE_DIR" ]; then
             CCACHE_PARENT="$(dirname "$CCACHE_DIR")"
             if [ "$CCACHE_PARENT" = "$BUILD_PARENT" ]; then
               PACK_PATHS+=("$(basename "$CCACHE_DIR")")
             fi
           fi
-          echo "[+] Streaming out + ccache archive (${PACK_PATHS[*]}) -> ${OUT_OBJ}..."
-          tar -cf - -C "$BUILD_PARENT" \
-            --exclude="${AOSP_BASENAME}/out/target/product/polaris/PixelOS_*.zip*" \
-            "${PACK_PATHS[@]}" \
-            | zstd -T0 -1 -q \
-            | gcloud storage cp - "$OUT_OBJ"
-          echo "[+] Build output cache uploaded in $(( $(date +%s) - T1 ))s."
+          if [ ${#PACK_PATHS[@]} -gt 0 ]; then
+            echo "[+] Streaming out + ccache archive (${PACK_PATHS[*]}) -> ${OUT_OBJ}..."
+            tar -cf - -C "$BUILD_PARENT" \
+              --exclude="${AOSP_BASENAME}/out/target/product/polaris/PixelOS_*.zip*" \
+              "${PACK_PATHS[@]}" \
+              | zstd -T0 -1 -q \
+              | gcloud storage cp - "$OUT_OBJ"
+            echo "[+] Build output cache uploaded in $(( $(date +%s) - T1 ))s."
+          else
+            echo "[*] Neither out/ nor ccache/ exists yet; skipping out+ccache upload."
+          fi
           gcloud storage ls -l "gs://${GCS_CACHE_BUCKET}/v1/" || true
 
       - name: Cleanup Temporary Signing Keys and Stage
