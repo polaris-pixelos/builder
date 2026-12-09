@@ -43,7 +43,11 @@ apt-get install -y -qq --no-install-recommends \
   git git-lfs gnupg gperf imagemagick jq lib32ncurses-dev lib32z1-dev \
   libelf-dev libncurses6 libncurses-dev libssl-dev libxml2 libxml2-utils \
   lz4 lzop mdadm pngcrush python3 python-is-python3 rclone rsync schedtool \
-  squashfs-tools tar unzip wget xsltproc zip zlib1g-dev
+  squashfs-tools tar unzip wget xsltproc zip zlib1g-dev zstd
+
+if ! command -v gcloud >/dev/null 2>&1 && [[ -x /snap/bin/gcloud ]]; then
+  ln -sf /snap/bin/gcloud /usr/local/bin/gcloud
+fi
 
 MOUNT_DEV=""
 if [[ ${#NVME_DEVS[@]} -ge 2 ]]; then
@@ -82,7 +86,7 @@ fi
 echo "runner ALL=(ALL) NOPASSWD:ALL" > /etc/sudoers.d/runner
 chmod 440 /etc/sudoers.d/runner
 
-mkdir -p /mnt/build/actions-runner /mnt/build/work /mnt/build/pixelos
+mkdir -p /mnt/build/actions-runner /mnt/build/work /mnt/build/pixelos /mnt/build/ccache
 chown -R runner:runner /mnt/build
 
 sudo -u runner -H git config --global user.name "polaris-ci"

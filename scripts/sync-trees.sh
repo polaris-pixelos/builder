@@ -68,7 +68,8 @@ for tree in "${TREES[@]}"; do
     fi
     mkdir -p "${DST}"
     echo "[*] Syncing ${SRC} -> ${DST}"
-    rsync -a --delete --exclude='.git' "${SRC}/" "${DST}/"
+    # Compare by checksum without -t so unchanged files preserve cached mtimes for Ninja incremental builds
+    rsync -rlpgoDc --delete --exclude='.git' "${SRC}/" "${DST}/"
   fi
 done
 

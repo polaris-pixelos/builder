@@ -66,7 +66,7 @@ on:
         type: string
         default: ''
       ccache_dir:
-        description: 'Optional ccache directory override (local-self-hosted only; disabled on ephemeral GCP)'
+        description: 'Optional ccache directory override (local-self-hosted only; GCP GCS cache uses /mnt/build/ccache)'
         required: false
         type: string
         default: ''
@@ -141,6 +141,8 @@ jobs:
         id: create
         env:
           RUNNER_ADMIN_TOKEN: ${{ secrets.RUNNER_ADMIN_TOKEN }}
+          GCS_CACHE_BUCKET: ${{ vars.GCS_CACHE_BUCKET }}
+          GCS_CACHE_SA: ${{ vars.GCS_CACHE_SA }}
         run: |
           TARGET="${{ inputs.runner_target }}"
           ZONE="${{ inputs.gcp_zone }}"
@@ -152,7 +154,7 @@ jobs:
               PROV_MODEL="STANDARD"
               EXTRA_LSSD=2
               DEFAULT_ZONE="us-central1-a"
-              MAX_RUN_DURATION="6h"
+              MAX_RUN_DURATION="12h"
               ;;
             gcp-c3d-30-highmem-spot)
               MACHINE_TYPE="c3d-highmem-30-lssd"
@@ -236,14 +238,22 @@ jobs:
             --boot-disk-type=pd-balanced
             --network-tier=STANDARD
             --provisioning-model="$PROV_MODEL"
-            --no-service-account
-            --no-scopes
             --max-run-duration="$MAX_RUN_DURATION"
             --instance-termination-action=DELETE
             --metadata="^|^runner-repo=${GITHUB_REPOSITORY}|runner-name=${INSTANCE_NAME}|runner-labels=gcp-ephemeral,${RUNNER_LABEL}"
             --metadata-from-file="startup-script=scripts/gcp-runner-startup.sh,runner-reg-token=${RUNNER_TEMP}/reg_token"
             --quiet
           )
+
+          if [ -n "${GCS_CACHE_BUCKET:-}" ] && [ -n "${GCS_CACHE_SA:-}" ]; then
+            echo "[+] Attaching least-privilege GCS cache SA (${GCS_CACHE_SA}) for gs://${GCS_CACHE_BUCKET}"
+            GCLOUD_ARGS+=(
+              --service-account="$GCS_CACHE_SA"
+              --scopes=https://www.googleapis.com/auth/devstorage.read_write
+            )
+          else
+            GCLOUD_ARGS+=(--no-service-account --no-scopes)
+          fi
 
           for ((i=0; i<EXTRA_LSSD; i++)); do
             GCLOUD_ARGS+=(--local-ssd=interface=NVME)
@@ -261,12 +271,14 @@ jobs:
     needs: [provision-gcp]
     if: ${{ !failure() && !cancelled() && (inputs.runner_target == 'local-self-hosted' || needs.provision-gcp.result == 'success') }}
     runs-on: ${{ inputs.runner_target != 'local-self-hosted' && fromJSON(format('["self-hosted","linux","x64","{0}"]', needs.provision-gcp.outputs.runner_label)) || fromJSON('["self-hosted","linux","x64"]') }}
-    timeout-minutes: ${{ inputs.runner_target == 'gcp-n2-12-ondemand' && 340 || 210 }}
+    timeout-minutes: ${{ inputs.runner_target == 'gcp-n2-12-ondemand' && 700 || 210 }}
     steps:
       - name: Checkout Builder Repo
         uses: actions/checkout@v7
 
       - name: Resolve Paths and Check Runner Environment
+        env:
+          GCS_CACHE_BUCKET: ${{ vars.GCS_CACHE_BUCKET }}
         run: |
           IS_GCP="false"
           if [ "${{ inputs.runner_target }}" != "local-self-hosted" ]; then
@@ -290,21 +302,23 @@ jobs:
             fi
           fi
 
-          if [ ! -d "${AOSP_DIR}/.repo" ]; then
-            if [ "$IS_GCP" = "true" ]; then
-              echo "[+] Initializing shallow PixelOS seventeen tree in ${AOSP_DIR}..."
-              mkdir -p "$AOSP_DIR"
-              (cd "$AOSP_DIR" && repo init -u https://github.com/PixelOS-AOSP/android_manifest.git -b seventeen --git-lfs --depth=1)
-            else
-              echo "[-] Error: AOSP_DIR '${AOSP_DIR}' does not contain an initialized .repo/ tree."
-              echo "    Initialize PixelOS seventeen first, or set vars.AOSP_DIR / input aosp_dir."
-              exit 1
-            fi
+          mkdir -p "$AOSP_DIR"
+          if [ "$IS_GCP" != "true" ] && [ ! -d "${AOSP_DIR}/.repo" ]; then
+            echo "[-] Error: AOSP_DIR '${AOSP_DIR}' does not contain an initialized .repo/ tree."
+            echo "    Initialize PixelOS seventeen first, or set vars.AOSP_DIR / input aosp_dir."
+            exit 1
           fi
 
           if [ "$IS_GCP" = "true" ]; then
-            echo "CCACHE_DISABLE=1" >> "$GITHUB_ENV"
             echo "SYNC_JOBS=8" >> "$GITHUB_ENV"
+            if [ -n "${GCS_CACHE_BUCKET:-}" ]; then
+              CCACHE_DIR="$(dirname "$AOSP_DIR")/ccache"
+              mkdir -p "$CCACHE_DIR"
+              echo "CCACHE_DIR=$CCACHE_DIR" >> "$GITHUB_ENV"
+              ccache -M 30G || true
+            else
+              echo "CCACHE_DISABLE=1" >> "$GITHUB_ENV"
+            fi
           else
             CCACHE_DIR="${{ github.event.inputs.ccache_dir }}"
             [ -z "$CCACHE_DIR" ] && CCACHE_DIR="${{ vars.CCACHE_DIR }}"
@@ -322,8 +336,56 @@ jobs:
           free -h
           df -h "$AOSP_DIR"
 
+      - name: Restore Build Cache from GCS
+        if: ${{ inputs.runner_target != 'local-self-hosted' && vars.GCS_CACHE_BUCKET != '' }}
+        env:
+          GCS_CACHE_BUCKET: ${{ vars.GCS_CACHE_BUCKET }}
+        run: |
+          set -euo pipefail
+          export PATH="$PATH:/snap/bin"
+          if ! command -v gcloud >/dev/null 2>&1; then
+            echo "[!] Warning: gcloud CLI not found on VM; skipping GCS cache restore."
+            echo "CACHE_SRC_RESTORED=false" >> "$GITHUB_ENV"
+            exit 0
+          fi
+
+          BUILD_PARENT="$(dirname "$AOSP_DIR")"
+          SRC_OBJ="gs://${GCS_CACHE_BUCKET}/v1/pixelos-src.tar.zst"
+          OUT_OBJ="gs://${GCS_CACHE_BUCKET}/v1/polaris-out-ccache.tar.zst"
+
+          if gcloud storage ls "$SRC_OBJ" >/dev/null 2>&1; then
+            T0="$(date +%s)"
+            echo "[+] Streaming source cache from ${SRC_OBJ} -> ${AOSP_DIR}..."
+            gcloud storage cp "$SRC_OBJ" - | zstd -d -T0 -q | tar -xf - -C "$BUILD_PARENT"
+            echo "[+] Source cache restored in $(( $(date +%s) - T0 ))s."
+            echo "CACHE_SRC_RESTORED=true" >> "$GITHUB_ENV"
+          else
+            echo "[*] No source cache found at ${SRC_OBJ} (first run or cleared)."
+            echo "CACHE_SRC_RESTORED=false" >> "$GITHUB_ENV"
+          fi
+
+          if gcloud storage ls "$OUT_OBJ" >/dev/null 2>&1; then
+            T1="$(date +%s)"
+            echo "[+] Streaming out + ccache from ${OUT_OBJ} -> ${BUILD_PARENT}..."
+            gcloud storage cp "$OUT_OBJ" - | zstd -d -T0 -q | tar -xf - -C "$BUILD_PARENT"
+            echo "[+] Build output cache restored in $(( $(date +%s) - T1 ))s."
+            if command -v ccache >/dev/null 2>&1 && [ -n "${CCACHE_DIR:-}" ]; then
+              ccache -M 30G || true
+              ccache -s || true
+            fi
+          else
+            echo "[*] No out/ccache archive found at ${OUT_OBJ}."
+          fi
+          df -h "$AOSP_DIR"
+
       - name: Sync Workspace, Device Trees, and Patches
         run: |
+          if [ "${{ inputs.runner_target }}" != "local-self-hosted" ] && [ ! -d "${AOSP_DIR}/.repo" ]; then
+            echo "[+] Initializing shallow PixelOS seventeen tree in ${AOSP_DIR}..."
+            mkdir -p "$AOSP_DIR"
+            (cd "$AOSP_DIR" && repo init -u https://github.com/PixelOS-AOSP/android_manifest.git -b seventeen --git-lfs --depth=1)
+          fi
+
           if [ "${{ github.event.inputs.sync_source }}" = "true" ]; then
             echo "[+] Reverting previously applied patches before repo sync..."
             ./scripts/apply-patches.sh --aosp-dir "$AOSP_DIR" --revert || true
@@ -381,6 +443,7 @@ jobs:
           fi
 
       - name: Build PixelOS ROM
+        id: build_rom
         env:
           R2_PUBLIC_URL: ${{ vars.R2_PUBLIC_URL }}
         run: |
@@ -403,6 +466,10 @@ jobs:
           fi
 
           ./scripts/build.sh "${BUILD_ARGS[@]}"
+
+          echo "[*] Disk footprint after PixelOS build:"
+          du -sh "$AOSP_DIR" "${AOSP_DIR}/out" "${CCACHE_DIR:-/nonexistent}" 2>/dev/null || true
+          df -h "$AOSP_DIR"
 
           OUT_DIR_TARGET="${AOSP_DIR}/out/target/product/polaris"
           ROM_ZIP="$(ls -1t "${OUT_DIR_TARGET}"/PixelOS_*.zip 2>/dev/null | head -n 1 || true)"
@@ -600,6 +667,54 @@ jobs:
           else
             echo "[*] ota/polaris.json unchanged; skipping push."
           fi
+
+      - name: Save Build Cache to GCS
+        if: ${{ !cancelled() && steps.build_rom.outcome == 'success' && inputs.runner_target != 'local-self-hosted' && vars.GCS_CACHE_BUCKET != '' }}
+        env:
+          GCS_CACHE_BUCKET: ${{ vars.GCS_CACHE_BUCKET }}
+        run: |
+          set -euo pipefail
+          export PATH="$PATH:/snap/bin"
+          if ! command -v gcloud >/dev/null 2>&1; then
+            echo "[!] Warning: gcloud CLI not found on VM; skipping GCS cache upload."
+            exit 0
+          fi
+
+          BUILD_PARENT="$(dirname "$AOSP_DIR")"
+          AOSP_BASENAME="$(basename "$AOSP_DIR")"
+          SRC_OBJ="gs://${GCS_CACHE_BUCKET}/v1/pixelos-src.tar.zst"
+          OUT_OBJ="gs://${GCS_CACHE_BUCKET}/v1/polaris-out-ccache.tar.zst"
+
+          if [ "${{ github.event.inputs.sync_source }}" = "true" ] || [ "${CACHE_SRC_RESTORED:-false}" != "true" ]; then
+            T0="$(date +%s)"
+            echo "[+] Streaming source archive -> ${SRC_OBJ}..."
+            tar -cf - -C "$BUILD_PARENT" \
+              --exclude="${AOSP_BASENAME}/out" \
+              --exclude="${AOSP_BASENAME}/vendor/lineage-priv/keys" \
+              "$AOSP_BASENAME" \
+              | zstd -T0 -1 -q \
+              | gcloud storage cp - "$SRC_OBJ"
+            echo "[+] Source cache uploaded in $(( $(date +%s) - T0 ))s."
+          else
+            echo "[*] sync_source=false and source cache already restored; skipping source re-upload."
+          fi
+
+          T1="$(date +%s)"
+          PACK_PATHS=("${AOSP_BASENAME}/out")
+          if [ -n "${CCACHE_DIR:-}" ] && [ -d "$CCACHE_DIR" ]; then
+            CCACHE_PARENT="$(dirname "$CCACHE_DIR")"
+            if [ "$CCACHE_PARENT" = "$BUILD_PARENT" ]; then
+              PACK_PATHS+=("$(basename "$CCACHE_DIR")")
+            fi
+          fi
+          echo "[+] Streaming out + ccache archive (${PACK_PATHS[*]}) -> ${OUT_OBJ}..."
+          tar -cf - -C "$BUILD_PARENT" \
+            --exclude="${AOSP_BASENAME}/out/target/product/polaris/PixelOS_*.zip*" \
+            "${PACK_PATHS[@]}" \
+            | zstd -T0 -1 -q \
+            | gcloud storage cp - "$OUT_OBJ"
+          echo "[+] Build output cache uploaded in $(( $(date +%s) - T1 ))s."
+          gcloud storage ls -l "gs://${GCS_CACHE_BUCKET}/v1/" || true
 
       - name: Cleanup Temporary Signing Keys and Stage
         if: always()
