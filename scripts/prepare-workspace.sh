@@ -62,13 +62,18 @@ fi
 
 cd "${AOSP_DIR}"
 
-# 1. Back up existing local_manifests
+# 1. Back up existing local_manifests (skip when only an identical polaris-17.xml exists)
 LOCAL_MANIFESTS_DIR="${AOSP_DIR}/.repo/local_manifests"
 if [[ -d "${LOCAL_MANIFESTS_DIR}" ]] && [[ -n "$(ls -A "${LOCAL_MANIFESTS_DIR}" 2>/dev/null)" ]]; then
-  TS="$(date +%Y%m%d-%H%M%S)"
-  BACKUP_DIR="${AOSP_DIR}/.repo/local_manifests.bak.${TS}"
-  echo "[*] Backing up existing local_manifests -> ${BACKUP_DIR}"
-  mv "${LOCAL_MANIFESTS_DIR}" "${BACKUP_DIR}"
+  mapfile -t EXISTING_MANIFESTS < <(find "${LOCAL_MANIFESTS_DIR}" -mindepth 1 -maxdepth 1 | sort)
+  if [[ ${#EXISTING_MANIFESTS[@]} -eq 1 && "${EXISTING_MANIFESTS[0]}" == "${LOCAL_MANIFESTS_DIR}/polaris-17.xml" ]] && cmp -s "${MANIFEST_SRC}" "${LOCAL_MANIFESTS_DIR}/polaris-17.xml"; then
+    echo "[*] local_manifests/polaris-17.xml already up to date; skipping backup."
+  else
+    TS="$(date +%Y%m%d-%H%M%S)"
+    BACKUP_DIR="${AOSP_DIR}/.repo/local_manifests.bak.${TS}"
+    echo "[*] Backing up existing local_manifests -> ${BACKUP_DIR}"
+    mv "${LOCAL_MANIFESTS_DIR}" "${BACKUP_DIR}"
+  fi
 fi
 mkdir -p "${LOCAL_MANIFESTS_DIR}"
 

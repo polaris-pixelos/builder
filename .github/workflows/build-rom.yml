@@ -35,7 +35,7 @@ on:
         description: 'Publish Mode (r2: full zip to R2 + boot.img to base-assets; github_release: split >2GiB; local_only)'
         required: true
         type: choice
-        default: 'r2'
+        default: 'github_release'
         options:
           - 'r2'
           - 'github_release'
@@ -140,6 +140,7 @@ jobs:
       - name: Create Ephemeral GCP Build VM
         id: create
         env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           RUNNER_ADMIN_TOKEN: ${{ secrets.RUNNER_ADMIN_TOKEN }}
           GCS_CACHE_BUCKET: ${{ vars.GCS_CACHE_BUCKET }}
           GCS_CACHE_SA: ${{ vars.GCS_CACHE_SA }}
@@ -205,6 +206,13 @@ jobs:
           INSTANCE_NAME="polaris-rom-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
           RUNNER_LABEL="gcp-run-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
 
+          RUNNER_VERSION="$(curl -fsSL \
+            -H "Accept: application/vnd.github+json" \
+            -H "Authorization: Bearer ${GH_TOKEN}" \
+            -H "X-GitHub-Api-Version: 2022-11-28" \
+            "https://api.github.com/repos/actions/runner/releases/latest" \
+            | jq -r '.tag_name // empty' | sed 's/^v//' | tr -d '[:space:]' || true)"
+
           HTTP_CODE="$(curl -sS -o "$RUNNER_TEMP/reg_resp.json" -w '%{http_code}' -X POST \
             -H "Accept: application/vnd.github+json" \
             -H "Authorization: Bearer ${RUNNER_ADMIN_TOKEN}" \
@@ -240,7 +248,7 @@ jobs:
             --provisioning-model="$PROV_MODEL"
             --max-run-duration="$MAX_RUN_DURATION"
             --instance-termination-action=DELETE
-            --metadata="^|^runner-repo=${GITHUB_REPOSITORY}|runner-name=${INSTANCE_NAME}|runner-labels=gcp-ephemeral,${RUNNER_LABEL}"
+            --metadata="^|^runner-repo=${GITHUB_REPOSITORY}|runner-name=${INSTANCE_NAME}|runner-labels=gcp-ephemeral,${RUNNER_LABEL}|runner-version=${RUNNER_VERSION}"
             --metadata-from-file="startup-script=scripts/gcp-runner-startup.sh,runner-reg-token=${RUNNER_TEMP}/reg_token"
             --quiet
           )
@@ -312,7 +320,7 @@ jobs:
           if [ "$IS_GCP" = "true" ]; then
             echo "SYNC_JOBS=8" >> "$GITHUB_ENV"
             if [ -n "${GCS_CACHE_BUCKET:-}" ]; then
-              CCACHE_DIR="$(dirname "$AOSP_DIR")/ccache"
+              export CCACHE_DIR="$(dirname "$AOSP_DIR")/ccache"
               mkdir -p "$CCACHE_DIR"
               echo "CCACHE_DIR=$CCACHE_DIR" >> "$GITHUB_ENV"
               ccache -M 30G || true
@@ -390,11 +398,6 @@ jobs:
           if [ "${{ github.event.inputs.sync_source }}" = "true" ]; then
             echo "[+] Reverting previously applied patches before repo sync..."
             ./scripts/apply-patches.sh --aosp-dir "$AOSP_DIR" --revert || true
-            if [ -d "$AOSP_DIR/system/media/.git" ]; then
-              git -C "$AOSP_DIR/system/media" am --abort >/dev/null 2>&1 || true
-              git -C "$AOSP_DIR/system/media" reset --hard HEAD
-              git -C "$AOSP_DIR/system/media" clean -fdx
-            fi
 
             PREP_ARGS=(--aosp-dir "$AOSP_DIR" --jobs "${SYNC_JOBS:-4}")
             if [ "${{ github.event.inputs.clean_other_devices }}" = "true" ]; then
@@ -484,6 +487,10 @@ jobs:
           ROM_SIZE="$(stat -c %s "$ROM_ZIP")"
           ROM_SHA256="$(sha256sum "$ROM_ZIP" | awk '{print $1}')"
           BOOT_IMG="${OUT_DIR_TARGET}/boot.img"
+          if [ ! -f "$BOOT_IMG" ]; then
+            echo "[-] Error: Expected clean boot.img not found at ${BOOT_IMG}"
+            exit 1
+          fi
           BOOT_SHA256="$(sha256sum "$BOOT_IMG" | awk '{print $1}')"
 
           echo "ROM_ZIP_PATH=$ROM_ZIP" >> "$GITHUB_ENV"
@@ -612,9 +619,6 @@ jobs:
           mkdir -p "$RELEASE_STAGE"
 
           cp -f "$BOOT_IMG_PATH" "$RELEASE_STAGE/boot.img"
-          if [ "${{ inputs.update_ota }}" = "true" ] && [ -f "ota/polaris.json" ]; then
-            cp -f "ota/polaris.json" "$RELEASE_STAGE/polaris.json"
-          fi
           {
             echo "$ROM_SHA256  $ROM_ZIP_NAME"
             echo "$BOOT_SHA256  boot.img"
@@ -623,13 +627,17 @@ jobs:
           # GitHub Releases enforces a 2 GiB (2,147,483,648 bytes) per-asset limit
           if [ "$ROM_ZIP_SIZE" -le 2147483648 ]; then
             ln -sf "$ROM_ZIP_PATH" "$RELEASE_STAGE/$ROM_ZIP_NAME"
-            echo "SPLIT_UPLOAD=false" >> "$GITHUB_ENV"
+            SPLIT_UPLOAD="false"
           else
             echo "[*] ROM zip (${ROM_ZIP_SIZE} bytes) exceeds 2 GiB GitHub Release limit; splitting into 1900 MiB parts..."
             split -b 1900M -d -a 2 "$ROM_ZIP_PATH" "$RELEASE_STAGE/${ROM_ZIP_NAME}.part"
             (cd "$RELEASE_STAGE" && sha256sum "${ROM_ZIP_NAME}.part"* >> SHA256SUMS.txt)
-            echo "SPLIT_UPLOAD=true" >> "$GITHUB_ENV"
+            SPLIT_UPLOAD="true"
           fi
+          if [ "${{ inputs.update_ota }}" = "true" ] && [ "$SPLIT_UPLOAD" = "false" ] && [ -f "ota/polaris.json" ]; then
+            cp -f "ota/polaris.json" "$RELEASE_STAGE/polaris.json"
+          fi
+          echo "SPLIT_UPLOAD=$SPLIT_UPLOAD" >> "$GITHUB_ENV"
           echo "RELEASE_STAGE=$RELEASE_STAGE" >> "$GITHUB_ENV"
 
       - name: Publish PixelOS ROM Release
@@ -659,6 +667,11 @@ jobs:
       - name: Commit Updated OTA Metadata
         if: ${{ inputs.update_ota && inputs.release_mode != 'local_only' }}
         run: |
+          if [ "${SPLIT_UPLOAD:-false}" = "true" ]; then
+            echo "[!] Warning: GitHub Release asset was split (>2 GiB) and cannot serve as a direct OTA zip URL; use release_mode=r2 for OTA. Skipping ota/polaris.json commit."
+            git checkout -- ota/polaris.json || true
+            exit 0
+          fi
           if ! git diff --quiet -- ota/polaris.json; then
             git config user.name "polaris-ci"
             git config user.email "ci@polaris-pixelos.local"
@@ -719,6 +732,7 @@ jobs:
           if [ ${#PACK_PATHS[@]} -gt 0 ]; then
             echo "[+] Streaming out + ccache archive (${PACK_PATHS[*]}) -> ${OUT_OBJ}..."
             tar -cf - -C "$BUILD_PARENT" \
+              --exclude="${AOSP_BASENAME}/out/.path_interposer_log" \
               --exclude="${AOSP_BASENAME}/out/target/product/polaris/PixelOS_*.zip*" \
               "${PACK_PATHS[@]}" \
               | zstd -T0 -1 -q \

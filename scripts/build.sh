@@ -121,11 +121,32 @@ if [[ -z "${KEYS_DIR}" && -f "${ORG_DIR}/keys/releasekey.pk8" ]]; then
 fi
 
 if [[ -n "${KEYS_DIR}" ]]; then
-  if [[ ! -f "${KEYS_DIR}/releasekey.pk8" ]]; then
-    echo "Error: KEYS_DIR ('${KEYS_DIR}') does not contain releasekey.pk8" >&2
+  if [[ ! -f "${KEYS_DIR}/releasekey.pk8" || ! -f "${KEYS_DIR}/releasekey.x509.pem" ]]; then
+    echo "Error: KEYS_DIR ('${KEYS_DIR}') must contain both releasekey.pk8 and releasekey.x509.pem" >&2
     exit 1
   fi
   KEYS_DIR="$(cd "${KEYS_DIR}" && pwd)"
+  for ext in pk8 x509.pem; do
+    if [[ ! -e "${KEYS_DIR}/testkey.${ext}" ]]; then
+      ln -sfn "releasekey.${ext}" "${KEYS_DIR}/testkey.${ext}"
+      echo "[*] Aliased ${KEYS_DIR}/testkey.${ext} -> releasekey.${ext}"
+    fi
+  done
+
+  MISSING_KEYS=()
+  for cert in releasekey testkey platform shared media networkstack sdk_sandbox bluetooth nfc; do
+    for ext in pk8 x509.pem; do
+      if [[ ! -f "${KEYS_DIR}/${cert}.${ext}" ]]; then
+        MISSING_KEYS+=("${KEYS_DIR}/${cert}.${ext}")
+      fi
+    done
+  done
+  if [[ ${#MISSING_KEYS[@]} -gt 0 ]]; then
+    echo "Error: Missing required signing key/certificate file(s) in ${KEYS_DIR}:" >&2
+    printf '  - %s\n' "${MISSING_KEYS[@]}" >&2
+    exit 1
+  fi
+
   if [[ ! -f "${KEYS_DIR}/keys.mk" ]]; then
     cat > "${KEYS_DIR}/keys.mk" <<'EOF'
 PRODUCT_DEFAULT_DEV_CERTIFICATE := vendor/lineage-priv/keys/releasekey

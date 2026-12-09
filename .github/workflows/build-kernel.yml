@@ -497,7 +497,7 @@ jobs:
           echo "[+] Packaging standalone fastboot boot.img from base asset..."
           MAGISKBOOT_X86="$GITHUB_WORKSPACE/kernel/tools/magiskboot-x86_64"
           chmod +x "$MAGISKBOOT_X86"
-          curl -sL "${{ env.BASE_BOOT_URL }}" -o base_boot.img
+          curl -fsSL "${{ env.BASE_BOOT_URL }}" -o base_boot.img
 
           if [ "${{ env.RELEASE_MODE }}" = "nightly" ]; then
             BOOT_IMG_NAME="${{ env.SU_LABEL }}-${{ env.DEVICE_NAME }}-boot-nightly.img"

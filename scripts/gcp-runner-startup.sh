@@ -95,7 +95,10 @@ sudo -u runner -H git config --global color.ui false
 sudo -u runner -H git lfs install
 
 # 4. Install latest GitHub Actions runner and execute one ephemeral job
-RUNNER_VERSION="$(curl -fsSL https://api.github.com/repos/actions/runner/releases/latest | jq -r '.tag_name' | sed 's/^v//')"
+RUNNER_VERSION="$(meta runner-version 2>/dev/null || true)"
+if [[ -z "${RUNNER_VERSION}" || "${RUNNER_VERSION}" == "null" ]]; then
+  RUNNER_VERSION="$(curl -fsSL https://api.github.com/repos/actions/runner/releases/latest | jq -r '.tag_name' | sed 's/^v//')"
+fi
 if [[ -z "${RUNNER_VERSION}" || "${RUNNER_VERSION}" == "null" ]]; then
   echo "[-] Error: Failed to resolve latest actions/runner version" >&2
   exit 1

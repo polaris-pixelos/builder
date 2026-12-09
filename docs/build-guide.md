@@ -92,9 +92,12 @@ cd ~/polaris-pixelos/keys
 for cert in releasekey platform shared media networkstack sdk_sandbox bluetooth nfc verity cyngn-app; do
   "$AOSP_DIR/development/tools/make_key" "$cert" '/C=CN/ST=Local/L=Local/O=arisvia/OU=PixelOS/CN=arisvia/'
 done
+ln -sfn releasekey.pk8 testkey.pk8
+ln -sfn releasekey.x509.pem testkey.x509.pem
 ```
 
 > - 运行 [`build.sh`](../scripts/build.sh) 时会自动将 `~/polaris-pixelos/keys` 软链到 `$AOSP_DIR/vendor/lineage-priv/keys` 并生成 `keys.mk`（使 `BUILD_KEYS` 正确标为 `release-keys`，而非外置路径导致的 `dev-keys`）。
+> - AOSP 上游 `system/sepolicy/private/keys.conf`（`[@RELEASE]`）仍要求读取 `$DEFAULT_SYSTEM_DEV_CERTIFICATE/testkey.x509.pem`；使用个人签名时需将 `testkey.{x509.pem,pk8}` 软链指向自己的 `releasekey.{x509.pem,pk8}`。`build.sh` 会在缺失时自动补建该相对软链，并在启动 `breakfast` 前校验全部 9 组证书（`releasekey`、`testkey`、`platform`、`shared`、`media`、`networkstack`、`sdk_sandbox`、`bluetooth`、`nfc`）完整存在。
 > - 从旧版 `test-keys` 首次切换为新生成的 `release-keys` 刷机时，**必须执行一次双清 / Format Data**；此后只要长期沿用这套密钥，全部系统升级均支持直接脏刷 / OTA。
 
 ---
@@ -152,7 +155,7 @@ git status
 
 ### 7.3 发布模式（`release_mode`）
 
-- **`github_release`（当前立即可用）**：直接发布到 GitHub Releases，>2 GiB 自动按 `1900 MiB` 分卷并生成 `SHA256SUMS.txt`；仅消耗约 ~2.1–2.6 GB `STANDARD` 互联网出站流量（约 `$0.085/GB`），同时自动更新 `base-assets/boot.img`。
+- **`github_release`（当前默认且立即可用）**：直接发布到 GitHub Releases，>2 GiB 自动按 `1900 MiB` 分卷并生成 `SHA256SUMS.txt`；仅消耗约 ~2.1–2.6 GB `STANDARD` 互联网出站流量（约 `$0.085/GB`），同时自动更新 `base-assets/boot.img`。
 - **`r2`**：通过 `rclone` 直传完整单文件到 Cloudflare R2 并清理超出 `R2_KEEP_BUILDS` 的旧版本（免费出站、适合手机端 OTA 直链，需先在 Cloudflare 激活 R2 并在下表配置凭证）。
 - **`local_only`**：仅编译验证，不签名发布、不修改 `base-assets`。
 

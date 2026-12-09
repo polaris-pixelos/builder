@@ -70,18 +70,30 @@ for pf in "${PATCH_FILES[@]}"; do
 done
 
 if [[ "${MODE}" == "revert" ]]; then
+  AOSP_REAL="$(cd "${AOSP_DIR}" && pwd -P)"
+  declare -A REVERTED_ROOTS=()
   for repo_rel in "${TARGET_REPOS[@]}"; do
     repo_dir="${AOSP_DIR}/${repo_rel}"
-    if [[ ! -d "${repo_dir}/.git" ]]; then
+    if [[ ! -d "${repo_dir}" ]]; then
+      echo "[!] Skipping missing directory: ${repo_rel}"
+      continue
+    fi
+    git_root="$(git -C "${repo_dir}" rev-parse --show-toplevel 2>/dev/null || true)"
+    if [[ -z "${git_root}" || "${git_root}" != "${AOSP_REAL}/"* ]]; then
       echo "[!] Skipping missing git repo: ${repo_rel}"
       continue
     fi
-    echo "[*] Reverting ${repo_rel}..."
-    git -C "${repo_dir}" am --abort >/dev/null 2>&1 || true
-    git -C "${repo_dir}" reset --hard
-    git -C "${repo_dir}" clean -fdx
+    git_rel="${git_root#${AOSP_REAL}/}"
+    if [[ -n "${REVERTED_ROOTS[${git_rel}]+x}" ]]; then
+      continue
+    fi
+    REVERTED_ROOTS["${git_rel}"]=1
+    echo "[*] Reverting ${git_rel}..."
+    git -C "${git_root}" am --abort >/dev/null 2>&1 || true
+    git -C "${git_root}" reset --hard
+    git -C "${git_root}" clean -fdx
     if command -v repo >/dev/null 2>&1; then
-      (cd "${AOSP_DIR}" && repo sync -l -d "${repo_rel}")
+      (cd "${AOSP_DIR}" && repo sync -l -d "${git_rel}")
     fi
   done
   echo "[+] Revert complete."
