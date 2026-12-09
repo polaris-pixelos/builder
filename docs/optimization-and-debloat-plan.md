@@ -27,8 +27,8 @@
    - 现象：虽然内核 `33bf1986f` 已合入 `BINDER_FREEZE`/`BINDER_GET_FROZEN_INFO`/`BR_FROZEN_REPLY` 且 `dumpsys activity` `use_freezer=true` 正常，但 Android 17 的 `AudioFlinger`（Warning）与 `SensorService`（`Error: Failed to addFrozenStateChangeCallback ... error=-38. Cleaning up linkToDeath and aborting registration.`）调用新版冻结回调返回 `-38`。
    - 下一步：评估回移植 `BC_REQUEST_FREEZE_NOTIFICATION` / `BR_FROZEN_BINDER` 至 `kernel_xiaomi_sdm845/drivers/android/binder.c`。
 6. **OTA / `base-assets/boot.img` / Recovery 同步（发布收尾）**：
-   - 用具有 `Contents: write` 权限的 Token（或手动在网页端）将已编好的干净 `boot.img`（SHA256 `d900c3fe...`）替换上传至 [`base-assets`](https://github.com/polaris-pixelos/builder/releases/tag/base-assets)（不要删 tag）；
-   - 当前卡刷 `updater-script` 仅更新 `boot`/`vbmeta`/动态分区，需首次 `fastboot flash recovery recovery.img`（或后续在 Updater 启用 `persist.vendor.recovery_update=true` 由 `/vendor/bin/install-recovery.sh` 刷入 `/vendor/etc/recovery.img`）将旧 Recovery 升级为含个人 `release-keys` 的新版，此后卡刷与 OTA 即可免警告验签；待功能稳定后接入在线 OTA（Cloudflare）。
+   - 云端 CI 构建（`release_mode != local_only`）已自动覆盖更新 `base-assets/boot.img`；仅本地手动编出新版本时需要手动替换 [`base-assets`](https://github.com/polaris-pixelos/builder/releases/tag/base-assets)（切勿删 tag）；
+   - 当前卡刷 `updater-script` 仅更新 `boot`/`vbmeta`/动态分区，首次需 `fastboot flash recovery recovery.img`（或后续评估开启 `persist.vendor.recovery_update=true` 由 `/vendor/bin/install-recovery.sh` 刷入 `/vendor/etc/recovery.img`）更新至个人 `release-keys` Recovery；待包稳定后激活 Cloudflare R2 接入在线 OTA。
 
 ### 1.2 待实机交互验证项（底层已确认生效，待界面点测）
 - **已由 `9d4b969` 日志确认生效**：`ro.build.tags=release-keys`、`Enforcing` 0 `avc: denied`、`arm-memlat-mon` 6 枚 devfreq 调速器全注册（`-13` 已消除）、`zram0`（`2795 MiB`）、`BBR+FQ`、`bpfloader`/`use_freezer=true`（`E Freezer` 已消除）、杜比全景声 `vendor.dolby.hardware.dms@2.0-service` + `DAP` 音效与 Play 商店更新 WebView（`145.0.7632.218`）正常。

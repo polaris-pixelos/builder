@@ -125,31 +125,53 @@ git status
 2. **HIDL / VINTF**：`trees/device/xiaomi/sdm845-common/` 已配置 `target-level="7"` 与 `framework_compatibility_matrix.xml`，同时因非 GKI `4.19` 内核关闭了 `PRODUCT_OTA_ENFORCE_VINTF_KERNEL_REQUIREMENTS` 与 `PRODUCT_ENABLE_UFFD_GC`。
 3. **4.81 GiB Super 分区容量**：`BoardConfigCommon.mk` 已启用 **EROFS + `lz4hc`** 以容纳 PixelOS 全量 GMS；日常如需进一步释放存储/内存，参照 [optimization-and-debloat-plan.md](optimization-and-debloat-plan.md) 精简包列表。
 4. **独立内核 CI 与 `base-assets/boot.img` 维护（重要）**：
-   - [`.github/workflows/build-kernel.yml`](../.github/workflows/build-kernel.yml)（基于 [`kernel/polaris.env`](../kernel/polaris.env)）可单独构建 AnyKernel3 卡刷包与 Fastboot `boot.img`；整包本地构建直接内联编译 `kernel/xiaomi/sdm845`。
+   - [`.github/workflows/build-kernel.yml`](../.github/workflows/build-kernel.yml)（基于 [`kernel/polaris.env`](../kernel/polaris.env)）可单独构建 AnyKernel3 卡刷包与 Fastboot `boot.img`；整包构建则直接内联编译 `kernel/xiaomi/sdm845`。
    - **不要删除 [`base-assets`](https://github.com/polaris-pixelos/builder/releases/tag/base-assets) Release 标签**（`BASE_BOOT_URL` 指向该固定下载链接，删除会导致内核 CI 下载 404 报错）。
-   - 整包编译完成后（`build.sh` 会同步输出干净 `boot.img` 路径与 SHA256），请将 `$AOSP_DIR/out/target/product/polaris/boot.img` 直接上传**覆盖替换** `base-assets` Release 中的旧 `boot.img`，使独立线刷包内置匹配的 PixelOS 17 EROFS Ramdisk 与 cmdline。
+   - 云端 CI 发布构建（`release_mode != local_only`）会自动用本次编出的干净 `boot.img` 覆盖更新 `base-assets/boot.img`；若在**本地机**编出新版本整包，也请将 `$AOSP_DIR/out/target/product/polaris/boot.img` 手动上传替换该 Release 资产，使独立内核 CI 打包内置最新的 PixelOS 17 EROFS Ramdisk 与 cmdline。
    - 在 `base-assets/boot.img` 完成替换前，独立内核 CI 产物**仅可使用卡刷包 `BakaSU-polaris-*.zip`**（保留手机当前 Ramdisk），切勿刷入旧底座打包的独立 `BakaSU-polaris-boot-*.img`。
 
 ---
 
-## 7. GCP 按需临时 Runner 与 Cloudflare R2（零闲置费用方案）
+## 7. GCP 按需 Runner、同区 GCS 缓存与发布配置
 
-[`.github/workflows/build-rom.yml`](../.github/workflows/build-rom.yml) 支持 `gcp-*` 按需临时构建模式（`c3d-highmem-30-lssd` Spot / `c2d-standard-32` On-Demand / `c3d-standard-30-lssd` / `n2d-standard-{16,32}`），通过 Workload Identity Federation (OIDC) 零密钥鉴权：仅在触发构建时挂载 Local NVMe SSD 组成 RAID-0 编译，编完（含失败/取消）即自动关机并删机与全盘，平时月租为 `$0`。
+[`.github/workflows/build-rom.yml`](../.github/workflows/build-rom.yml) 通过 Workload Identity Federation (OIDC) 零密钥拉起临时 GCE 构建机（默认仅保留 `local-self-hosted` 兼容分支，不强制长期开机）：
 
-默认 `release_mode: r2` 会由 GCP 构建机直接将完整 `PixelOS_*.zip` 与 `SHA256SUMS.txt` 上传至 Cloudflare R2（绕开 GitHub 单文件 2 GiB 限制并自动清理超出保留数 `R2_KEEP_BUILDS` 的旧版本），同时自动将本次构建产出的纯净 `boot.img` 覆盖更新到 GitHub `base-assets` Release 供独立内核 CI 使用，并在勾选 `update_ota` 时更新并推送 [`ota/polaris.json`](../ota/polaris.json)。
+### 7.1 机型、配额与构建时长
 
-在仓库 **Settings → Secrets and variables → Actions** 中配置以下条目：
+- **默认云端目标 `gcp-n2-12-ondemand`**：`n2-custom-12-81920`（`STANDARD` 按量实例 + `us-central1-a` + 2×375 GB Local NVMe RAID-0）。该规格贴合新试用账号全局 `CPUS_ALL_REGIONS = 12` 配额且不被抢占；无缓存全量编译约需 9–10 小时，工作流已配置 `--max-run-duration=12h` 与 `timeout-minutes: 700`（`build` 结束后 `teardown-gcp` 立即删机停费）。
+- 若后续申请提高全局 CPU 配额或开通 `PREEMPTIBLE_CPUS`，可直接切换菜单中的 `gcp-c3d-30-*`、`gcp-c2d-32-ondemand` 或 `gcp-n2d-*` 等高核数规格。
+
+### 7.2 同区 GCS 流式增量缓存（方案 2A）
+
+当设置仓库变量 `GCS_CACHE_BUCKET` 与 `GCS_CACHE_SA` 后，工作流自动启用低成本增量模式：
+- **内网免流量 + 禁用软删除**：`us-central1` VM 与同区 GCS Bucket（建议创建时指定 `--soft-delete-duration=0`，避免每日覆盖大压缩包多收 7 天软删除费用）互通流量 `$0`，仅按实际压缩占用计费（`$0.02/GB/月`）。
+- **流式还原与原子覆盖**：
+  - 启动时通过 `gcloud storage cp ... - | zstd -d -T0 | tar -xf` 解压至 `/mnt/build` 并保留原时间戳；
+  - `sync_source=true` 时仅拉取上游增量并更新 `v1/pixelos-src.tar.zst` 与 `v1/polaris-out-ccache.tar.zst`（含 `30G ccache`，排除临时签名软链与成品 `PixelOS_*.zip*`）；`sync_source=false` 时跳过源码重传、仅回传 `out+ccache`，并通过 `sync-trees.sh` 按校验和同步设备树，避免误刷时间戳触发全量重编。
+  - 若后期包体稳定不再需要保留缓存，删除 Bucket 内的 `v1/` 归档（或清掉 `GCS_CACHE_BUCKET` 变量）即可无缝回落到每周无缓存全量构建。
+
+### 7.3 发布模式（`release_mode`）
+
+- **`github_release`（当前立即可用）**：直接发布到 GitHub Releases，>2 GiB 自动按 `1900 MiB` 分卷并生成 `SHA256SUMS.txt`；仅消耗约 ~2.1–2.6 GB `STANDARD` 互联网出站流量（约 `$0.085/GB`），同时自动更新 `base-assets/boot.img`。
+- **`r2`**：通过 `rclone` 直传完整单文件到 Cloudflare R2 并清理超出 `R2_KEEP_BUILDS` 的旧版本（免费出站、适合手机端 OTA 直链，需先在 Cloudflare 激活 R2 并在下表配置凭证）。
+- **`local_only`**：仅编译验证，不签名发布、不修改 `base-assets`。
+
+### 7.4 GitHub Repository Variables / Secrets 清单
+
+在仓库 **Settings → Secrets and variables → Actions** 中配置：
 
 | 类型 | 名称 | 说明 |
 | :--- | :--- | :--- |
 | **Variable** | `GCP_PROJECT_ID` | 目标 GCP 项目 ID（`strong-minutia-504007-v0`） |
 | **Variable** | `GCP_WIF_PROVIDER` | WIF Provider 全路径（`projects/<PROJECT_NUMBER>/locations/global/workloadIdentityPools/github-pool/providers/github-provider`） |
-| **Variable** | `GCP_SERVICE_ACCOUNT` | 具备 `roles/compute.instanceAdmin.v1` 的构建专用 Service Account 邮箱 |
-| **Variable** | `R2_BUCKET` | Cloudflare R2 存储桶名称（`release_mode=r2` 必填） |
-| **Variable** | `R2_PUBLIC_URL` | R2 公开自定义域名根 URL，不含末尾 `/`（`release_mode=r2` 必填） |
-| **Variable** | `R2_KEEP_BUILDS` | 可选：R2 保留最新构建目录数（默认 `2`，避免超出 10 GB 免费额度） |
-| **Secret** | `RUNNER_ADMIN_TOKEN` | 仅带本仓库 `Administration: Read & write` 权限的 Fine-grained PAT（用于申请一次性 `--ephemeral` runner 注册 token） |
-| **Secret** | `SIGNING_KEYS_TAR_B64` | 正式 `release-keys` 签名压缩包 Base64（发布模式下必填，拒绝回退 `test-keys`） |
-| **Secret** | `R2_ACCOUNT_ID` | Cloudflare Account ID（`release_mode=r2` 必填） |
-| **Secret** | `R2_ACCESS_KEY_ID` | 仅限目标 R2 存储桶读写权限的 S3 Access Key ID（`release_mode=r2` 必填） |
-| **Secret** | `R2_SECRET_ACCESS_KEY` | 对应 R2 S3 Secret Access Key（`release_mode=r2` 必填） |
+| **Variable** | `GCP_SERVICE_ACCOUNT` | 拥有 `roles/compute.instanceAdmin.v1` 与缓存 SA `serviceAccountUser` 权限的部署 SA |
+| **Variable** | `GCS_CACHE_BUCKET` | 可选（启用方案 2A）：同区 GCS 缓存 Bucket 名（如 `polaris-pixelos-cache-316844347930`） |
+| **Variable** | `GCS_CACHE_SA` | 可选（启用方案 2A）：仅具该桶 `roles/storage.objectUser` 权限的最小权限 VM SA |
+| **Variable** | `R2_BUCKET` | `release_mode=r2` 必填：Cloudflare R2 存储桶名称 |
+| **Variable** | `R2_PUBLIC_URL` | `release_mode=r2` 必填：R2 公开自定义域名根 URL（不含末尾 `/`） |
+| **Variable** | `R2_KEEP_BUILDS` | 可选：R2 保留最新构建目录数（默认 `2`） |
+| **Secret** | `RUNNER_ADMIN_TOKEN` | 带本仓库 `Administration: Read & write` 权限的 PAT（申请一次性 `--ephemeral` runner token） |
+| **Secret** | `SIGNING_KEYS_TAR_B64` | 正式 `release-keys` 压缩包 Base64（非 `local_only` 模式必填，拒绝回退 `test-keys`） |
+| **Secret** | `R2_ACCOUNT_ID` | `release_mode=r2` 必填：Cloudflare Account ID |
+| **Secret** | `R2_ACCESS_KEY_ID` | `release_mode=r2` 必填：R2 S3 Access Key ID |
+| **Secret** | `R2_SECRET_ACCESS_KEY` | `release_mode=r2` 必填：R2 S3 Secret Access Key |
