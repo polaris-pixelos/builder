@@ -1,0 +1,128 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: arisvia <160387885+arisvia@users.noreply.github.com>
+Date: Thu, 10 Dec 2026 09:04:37 +0000
+Subject: [PATCH] SystemUI: retry nav bar window add on BadTokenException
+
+The native NavigationBar adds a per-display singleton TYPE_NAVIGATION_BAR
+(2019) window in onInit(). When SystemUI restarts after a crash, the previous
+instance's window can still be registered while WMS death cleanup is in flight,
+so addView() throws BadTokenException 'another window of type 2019 already
+exists'. The exception escaped onInit() -> createNavigationBar ->
+CommandQueueInitializer.start -> SystemUIService.onCreate, crash-looping SystemUI
+(5x in 3s) into a RescueParty warm reboot on polaris.
+
+Move the add into addBarWindow() and retry with bounded backoff on
+BadTokenException so WMS can reap the stale window; InvalidDisplayException
+handling is unchanged. Retries are cancelled in onViewDetached().
+
+---
+ .../navigationbar/views/NavigationBar.java    | 60 +++++++++++++++++--
+ 1 file changed, 55 insertions(+), 5 deletions(-)
+
+--- a/packages/SystemUI/src/com/android/systemui/navigationbar/views/NavigationBar.java
++++ b/packages/SystemUI/src/com/android/systemui/navigationbar/views/NavigationBar.java
+@@ -194,6 +194,9 @@
+     /** Allow some time inbetween the long press for back and recents. */
+     private static final int LOCK_TO_APP_GESTURE_TOLERANCE = 200;
+     private static final long AUTODIM_TIMEOUT_MS = 2250;
++    // Bounded backoff for re-adding the singleton TYPE_NAVIGATION_BAR window when a crashed
++    // SystemUI instance's window has not been reaped by WindowManagerService yet.
++    private static final long[] ADD_WINDOW_RETRY_DELAYS_MS = {100, 300, 600, 1000, 2000, 3000};
+     private static final float QUICKSTEP_TOUCH_SLOP_RATIO_TWO_BUTTON = 3f;
+ 
+     private final Context mContext;
+@@ -221,6 +224,8 @@
+     private final NavigationBarTransitions mNavigationBarTransitions;
+     private final Optional<BackAnimation> mBackAnimation;
+     private final Handler mHandler;
++    private int mAddWindowRetryCount;
++    private final Runnable mAddWindowRetry = this::addBarWindow;
+     private final UiEventLogger mUiEventLogger;
+     private final NavBarHelper mNavBarHelper;
+     private final NotificationShadeDepthController mNotificationShadeDepthController;
+@@ -697,6 +702,47 @@
+         return mView;
+     }
+ 
++    private void addBarWindow() {
++        if (mFrame == null) {
++            return;
++        }
++        try {
++            mWindowManager.addView(
++                    mFrame,
++                    getBarLayoutParams(
++                            mContext.getResources()
++                                    .getConfiguration()
++                                    .windowConfiguration
++                                    .getRotation()));
++            mAddWindowRetryCount = 0;
++        } catch (WindowManager.InvalidDisplayException e) {
++            // Wrapping this in a try/catch to avoid crashes when a display is instantly removed
++            // after being added, and initialization hasn't finished yet.
++            Log.e(
++                    TAG,
++                    "Unable to add view to WindowManager. Display with id "
++                            + mDisplayId
++                            + " does not exist anymore",
++                    e);
++        } catch (WindowManager.BadTokenException e) {
++            // TYPE_NAVIGATION_BAR is a per-display singleton enforced by WMS. When SystemUI
++            // restarts after a crash, the previous instance's window may still be registered
++            // while its death cleanup is in flight, so addView() throws "another window of
++            // type 2019 already exists". Retry with bounded backoff so WMS can reap the stale
++            // window instead of letting the exception escape onInit() and crash-loop
++            // SystemUIService into a RescueParty reboot.
++            if (mAddWindowRetryCount < ADD_WINDOW_RETRY_DELAYS_MS.length) {
++                long delay = ADD_WINDOW_RETRY_DELAYS_MS[mAddWindowRetryCount++];
++                Log.w(TAG, "Bar window add rejected (attempt " + mAddWindowRetryCount
++                        + "), retrying in " + delay + "ms", e);
++                mHandler.postDelayed(mAddWindowRetry, delay);
++            } else {
++                Log.e(TAG, "Giving up adding bar window after " + mAddWindowRetryCount
++                        + " attempts", e);
++            }
++        }
++    }
++
+     @Override
+     public void onInit() {
+         // TODO: A great deal of this code should probably live in onViewAttached.
+@@ -716,24 +762,7 @@
+ 
+         if (DEBUG) Log.v(TAG, "addNavigationBar: about to add " + mView);
+ 
+-        try {
+-            mWindowManager.addView(
+-                    mFrame,
+-                    getBarLayoutParams(
+-                            mContext.getResources()
+-                                    .getConfiguration()
+-                                    .windowConfiguration
+-                                    .getRotation()));
+-        } catch (WindowManager.InvalidDisplayException e) {
+-            // Wrapping this in a try/catch to avoid crashes when a display is instantly removed
+-            // after being added, and initialization hasn't finished yet.
+-            Log.e(
+-                    TAG,
+-                    "Unable to add view to WindowManager. Display with id "
+-                            + mDisplayId
+-                            + " does not exist anymore",
+-                    e);
+-        }
++        addBarWindow();
+         mDisplayId = mContext.getDisplayId();
+         mIsOnDefaultDisplay = mDisplayId == mDisplayTracker.getDefaultDisplayId();
+ 
+@@ -894,6 +923,8 @@
+         mHandler.removeCallbacks(mAutoDim);
+         mHandler.removeCallbacks(mOnVariableDurationHomeLongClick);
+         mHandler.removeCallbacks(mEnableLayoutTransitions);
++        mHandler.removeCallbacks(mAddWindowRetry);
++        mAddWindowRetryCount = 0;
+         mNavBarHelper.removeNavTaskStateUpdater(mNavbarTaskbarStateUpdater);
+         mPipOptional.ifPresent(mView::removePipExclusionBoundsChangeListener);
+         mFrame = null;
+-- 
+2.43.0
+
