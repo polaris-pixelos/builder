@@ -24,7 +24,7 @@
    - 现状：开机阶段 `nq-nci 1-0028` 连续打印 `nfc_write: failed to write -107`，`android.hardware.nfc-service.nxp`（`pid 701` / `3585`）`SIGABRT` 重启后才达到 `nfc.initialized=true`、`mState=on`，但 `nfc.core_reset_ntf_count` 仍为 `0`。
    - **根因已定位（`2026-12-10`）**：`-107=-ENOTCONN` 是 GENi I2C 从机 NACK（`i2c-qcom-geni.c` `I2C_NACK` 映射），NFCC 开机处于 standby。`nfcc_reboot()` 跨热重启保持 VEN 高电平 + `NXP_CORE_STANDBY={2F,00,01,01}` 使能 → 上一会话 standby 状态锁存 → 首个 `CORE_RESET` 被 NACK → 6 次重试→DL 模式失败→`SIGABRT`。缺 regulator 的 probe 消息为可选 DT 路径（与原厂一致，非真因）。
    - 已落地：`libnfc-nxp.conf` `NXP_CORE_STANDBY` 改 `{2F,00,01,00}` 关 standby（ROM 侧主修复）+ 调试日志；内核 VEN 冷复位直接提交 kernel 仓 `35afd3b16`（`NFC_POWER_ON` 时 VEN 已高且 eSE 未保持则强制低→高冷复位）。重编刷机后验证无 `nfc_write -107`、无 SIGABRT、`nfc.core_reset_ntf_count≥1`。
-5. **`XiaomiParts` 与设置 UI 原生化精简打磨（中优，`2026-12-10` 真机实测新提需求）**：
+5. **`XiaomiParts` 与设置 UI 原生化精简打磨（中优，`2026-12-10` 真机实测新提需求；代码已落地，待上机目测）**：
    - 总体评估：全部 `XiaomiParts` 入口（系统、安全与隐私→更多安全与隐私、声音与振动、显示、电池/快捷磁贴）布局分布合理，整体可用，需按“无缝融入 Pixel 原生设置、浑然一体感”目标做细节打磨：
    - **全量检查入口与内部项命名、说明及图标取舍**：优先精简 [strings.xml](../trees/device/xiaomi/sdm845-common/parts/res/values-zh-rCN/strings.xml) 中 `perf_hub_title`（「设备性能与优化」）与 `perf_hub_summary`（「内核调度预设、RAM Plus (ZRAM) 与分应用温控配置」，英文亦同步优化），同步核对杜比/色彩/指纹支付等入口及子项命名与说明，将副标题控制到单行以内；**统一规划图标取舍**（一级/入口项与子项哪里需要图标、哪里遵循原生二级子页无图标规范，避免多余或风格割裂的图标）；
    - **统一设置卡片上下圆角与分组间距**：排查 `XiaomiParts` 6 个 XML/Fragment 及相关自定义设置页中上下卡片边框圆角不统一、块与块之间缺少间距的问题，按 PixelOS 17 / Pixel 原生 M3 Expressive 卡片容器规范补齐分组与间隔。

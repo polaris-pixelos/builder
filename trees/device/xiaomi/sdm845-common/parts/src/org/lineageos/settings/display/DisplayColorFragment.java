@@ -13,11 +13,11 @@ import android.util.Log;
 import androidx.preference.ListPreference;
 import androidx.preference.Preference;
 import androidx.preference.PreferenceCategory;
-import androidx.preference.SeekBarPreference;
 
-import com.android.settingslib.widget.SettingsBasePreferenceFragment;
+import com.android.settingslib.widget.SliderPreference;
 
 import org.lineageos.settings.R;
+import org.lineageos.settings.widget.PartsBasePreferenceFragment;
 
 import java.util.Locale;
 
@@ -26,7 +26,7 @@ import vendor.lineage.livedisplay.FloatRange;
 import vendor.lineage.livedisplay.HSIC;
 import vendor.lineage.livedisplay.IPictureAdjustment;
 
-public class DisplayColorFragment extends SettingsBasePreferenceFragment
+public class DisplayColorFragment extends PartsBasePreferenceFragment
         implements Preference.OnPreferenceChangeListener {
 
     private static final String TAG = "DisplayColorFragment";
@@ -38,10 +38,10 @@ public class DisplayColorFragment extends SettingsBasePreferenceFragment
     private PreferenceCategory mModeCategory;
     private PreferenceCategory mPaCategory;
     private ListPreference mModePref;
-    private SeekBarPreference mHuePref;
-    private SeekBarPreference mSaturationPref;
-    private SeekBarPreference mIntensityPref;
-    private SeekBarPreference mContrastPref;
+    private SliderPreference mHuePref;
+    private SliderPreference mSaturationPref;
+    private SliderPreference mIntensityPref;
+    private SliderPreference mContrastPref;
     private Preference mResetPref;
     private Preference mStatusPref;
 
@@ -212,7 +212,7 @@ public class DisplayColorFragment extends SettingsBasePreferenceFragment
         updateSliderValue(mContrastPref, mContrastRange, latest.contrast);
     }
 
-    private void bindSlider(SeekBarPreference pref, FloatRange range, float currentValue) {
+    private void bindSlider(SliderPreference pref, FloatRange range, float currentValue) {
         if (pref == null) {
             return;
         }
@@ -223,14 +223,14 @@ public class DisplayColorFragment extends SettingsBasePreferenceFragment
         int steps = Math.max(1, Math.round((range.max - range.min) / effectiveStep(range)));
         pref.setMin(0);
         pref.setMax(steps);
-        pref.setSeekBarIncrement(1);
+        pref.setSliderIncrement(1);
         pref.setUpdatesContinuously(false);
-        pref.setShowSeekBarValue(false);
+        pref.setShowSliderValue(false);
         updateSliderValue(pref, range, currentValue);
         pref.setOnPreferenceChangeListener(this);
     }
 
-    private void updateSliderValue(SeekBarPreference pref, FloatRange range, float value) {
+    private void updateSliderValue(SliderPreference pref, FloatRange range, float value) {
         if (pref == null || !isRangeValid(range)) {
             return;
         }
@@ -240,7 +240,7 @@ public class DisplayColorFragment extends SettingsBasePreferenceFragment
         updateSummary(pref, range, value);
     }
 
-    private void updateSummary(SeekBarPreference pref, FloatRange range, float value) {
+    private void updateSummary(SliderPreference pref, FloatRange range, float value) {
         if (pref == null || !isRangeValid(range)) {
             return;
         }

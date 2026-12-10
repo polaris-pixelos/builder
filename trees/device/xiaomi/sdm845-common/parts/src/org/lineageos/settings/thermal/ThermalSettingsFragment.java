@@ -36,9 +36,8 @@ import androidx.preference.Preference;
 import androidx.preference.PreferenceCategory;
 import androidx.preference.PreferenceScreen;
 
-import com.android.settingslib.widget.SettingsBasePreferenceFragment;
-
 import org.lineageos.settings.R;
+import org.lineageos.settings.widget.PartsBasePreferenceFragment;
 
 import java.text.Collator;
 import java.util.ArrayList;
@@ -49,7 +48,7 @@ import java.util.Map;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
-public class ThermalSettingsFragment extends SettingsBasePreferenceFragment {
+public class ThermalSettingsFragment extends PartsBasePreferenceFragment {
 
     private static final int MENU_SEARCH = Menu.FIRST;
     private static final int MENU_RESET = Menu.FIRST + 1;
@@ -270,6 +269,8 @@ public class ThermalSettingsFragment extends SettingsBasePreferenceFragment {
                 }
             }
         }
+
+        applyGroupSpacing();
     }
 
     private ListPreference buildAppPreference(Context context, AppEntry entry) {

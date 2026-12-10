@@ -7,7 +7,7 @@
 <resources>
     <!-- Dolby Atmos -->
     <string name="dolby_title">杜比全景声</string>
-    <string name="dolby_summary">调节场景音效预设、均衡器与空间声场</string>
+    <string name="dolby_summary">场景音效、均衡器与空间声场</string>
     <string name="dolby_status_unavailable">杜比全景声服务不可用</string>
     <string name="dolby_enable">开启杜比全景声</string>
     <string name="dolby_profile_title">场景模式</string>
@@ -46,8 +46,8 @@
     <string name="dolby_reset_profile_message">当前场景模式下的杜比音效参数将恢复为默认设置。</string>
 
     <!-- Thermal profiles -->
-    <string name="thermal_title">温控与性能配置</string>
-    <string name="thermal_summary">为不同应用自动切换温控与性能档位</string>
+    <string name="thermal_title">温控配置</string>
+    <string name="thermal_summary">按应用设置温控档位</string>
     <string name="thermal_default">默认</string>
     <string name="thermal_benchmark">跑分模式</string>
     <string name="thermal_browser">浏览器</string>
@@ -72,17 +72,17 @@
 
     <!-- Fingerprint payment -->
     <string name="fingerprint_pay_title">指纹支付</string>
-    <string name="fingerprint_pay_summary">按需启停微信与支付宝指纹支付服务</string>
-    <string name="fingerprint_pay_intro">默认关闭以实现 0 进程、0 内存常驻；开启或关闭后立即生效，无需重启。</string>
+    <string name="fingerprint_pay_summary">微信与支付宝指纹支付服务</string>
+    <string name="fingerprint_pay_intro">默认关闭，不占用后台内存；开关立即生效，无需重启。</string>
     <string name="fingerprint_pay_wechat_title">微信指纹支付</string>
-    <string name="fingerprint_pay_wechat_summary">按需启停腾讯 Soter HAL 与 SoterService</string>
+    <string name="fingerprint_pay_wechat_summary">启用腾讯 Soter 支付服务</string>
     <string name="fingerprint_pay_alipay_title">支付宝指纹支付</string>
-    <string name="fingerprint_pay_alipay_summary">按需启停小米 mlipay HAL 与 IFAAService</string>
+    <string name="fingerprint_pay_alipay_summary">启用小米 IFAA 支付服务</string>
     <string name="fingerprint_pay_footer">关闭以上服务不会影响系统锁屏指纹与 Android 原生生物识别。</string>
 
     <!-- SDM Display color -->
-    <string name="display_color_title">屏幕色彩校准</string>
-    <string name="display_color_summary">调节高通 SDM 色彩模式与 HSIC 画面参数</string>
+    <string name="display_color_title">屏幕色彩</string>
+    <string name="display_color_summary">色彩模式与画面参数调节</string>
     <string name="display_color_status_unavailable">LiveDisplay SDM HAL 不可用</string>
     <string name="display_color_mode_category">色彩配置文件</string>
     <string name="display_color_mode_title">显示模式</string>
@@ -100,16 +100,16 @@
     <string name="doze_settings_help_title">帮助</string>
     <string name="doze_settings_help_text">这些功能利用传感器事件在息屏状态下显示通知。仅当收到通知时才会启用对应传感器，从而降低功耗；拿起手机、挥手或从口袋取出时可短暂唤醒屏幕预览通知。</string>
 
-    <!-- Device performance & optimization -->
-    <string name="perf_hub_title">设备性能与优化</string>
-    <string name="perf_hub_summary">内核调度预设、RAM Plus (ZRAM) 与分应用温控配置</string>
-    <string name="perf_kernel_category">内核与调度</string>
+    <!-- Device performance -->
+    <string name="perf_hub_title">性能</string>
+    <string name="perf_hub_summary">内核预设、RAM Plus 与温控配置</string>
+    <string name="perf_kernel_category">内核</string>
     <string name="perf_profile_title">内核性能预设</string>
     <string name="perf_profile_powersave">省电模式</string>
     <string name="perf_profile_balanced">均衡模式（默认）</string>
     <string name="perf_profile_performance">性能模式</string>
     <string name="perf_zram_category">RAM Plus（内存扩展）</string>
-    <string name="zram_size_title">ZRAM 压缩内存容量</string>
+    <string name="zram_size_title">扩展容量</string>
     <string name="zram_size_off">关闭（0 GB）</string>
     <string name="zram_size_2g">2 GB</string>
     <string name="zram_size_3g">3 GB（默认 50%）</string>
@@ -117,8 +117,7 @@
     <string name="zram_comp_title">压缩算法</string>
     <string name="zram_comp_lz4">LZ4（更快响应）</string>
     <string name="zram_comp_zstd">ZSTD（更高压缩率）</string>
-    <string name="zram_status_title">当前 ZRAM 状态</string>
-    <string name="zram_status_active">当前生效：%1$d MB；修改容量或算法后需重启生效。</string>
-    <string name="zram_status_inactive">当前未启用（0 MB）；修改配置后需重启生效。</string>
-    <string name="perf_thermal_category">分应用温控</string>
+    <string name="zram_status_title">ZRAM 状态</string>
+    <string name="zram_status_active">已启用：%1$d MB；修改后重启生效。</string>
+    <string name="zram_status_inactive">未启用（0 MB）；修改后重启生效。</string>
 </resources>

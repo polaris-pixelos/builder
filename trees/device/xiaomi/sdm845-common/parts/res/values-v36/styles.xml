@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+     Copyright (C) 2026 The LineageOS Project
+
+     SPDX-License-Identifier: Apache-2.0
+
+     M3 Expressive preference presentation overlay for XiaomiParts.
+     Applied programmatically by PartsBasePreferenceFragment.onAttach() after
+     CollapsingToolbarBaseActivity has applied Theme.SubSettingsBase.Expressive,
+     so the SettingsLib card tokens (20dp outer / 4dp inner corner radius,
+     2dp intra-group item gap) are inherited unchanged. Only the row summary
+     is constrained to a single line across all pages; inter-group spacing
+     is handled by native categories/UntitledPreferenceCategory and
+     PartsBasePreferenceFragment.applyGroupSpacing().
+-->
+<resources>
+    <style name="ThemeOverlay.XiaomiParts.Expressive" parent="">
+        <item name="expressivePreferenceTextFrameSummaryStyle">@style/XiaomiParts.PreferenceSummary</item>
+    </style>
+
+    <style name="XiaomiParts.PreferenceSummary" parent="@style/ExpressivePreferenceTextFrameSummaryStyle">
+        <item name="android:maxLines">1</item>
+        <item name="android:ellipsize">end</item>
+    </style>
+</resources>

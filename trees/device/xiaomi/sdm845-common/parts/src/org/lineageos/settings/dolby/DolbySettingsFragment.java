@@ -18,12 +18,12 @@ import androidx.preference.Preference;
 import androidx.preference.SwitchPreferenceCompat;
 
 import com.android.settingslib.widget.MainSwitchPreference;
-import com.android.settingslib.widget.SettingsBasePreferenceFragment;
 
 import org.lineageos.settings.R;
+import org.lineageos.settings.widget.PartsBasePreferenceFragment;
 
 /** PixelOS Material 3 settings UI for Dolby Atmos integrated under Sound & vibration. */
-public class DolbySettingsFragment extends SettingsBasePreferenceFragment implements
+public class DolbySettingsFragment extends PartsBasePreferenceFragment implements
         Preference.OnPreferenceChangeListener,
         Preference.OnPreferenceClickListener,
         CompoundButton.OnCheckedChangeListener {

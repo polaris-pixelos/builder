@@ -29,22 +29,22 @@
         android:key="display_color_pa_category"
         android:title="@string/display_color_pa_category">
 
-        <SeekBarPreference
+        <com.android.settingslib.widget.SliderPreference
             android:key="display_pa_hue"
             android:persistent="false"
             android:title="@string/display_pa_hue_title" />
 
-        <SeekBarPreference
+        <com.android.settingslib.widget.SliderPreference
             android:key="display_pa_saturation"
             android:persistent="false"
             android:title="@string/display_pa_saturation_title" />
 
-        <SeekBarPreference
+        <com.android.settingslib.widget.SliderPreference
             android:key="display_pa_intensity"
             android:persistent="false"
             android:title="@string/display_pa_intensity_title" />
 
-        <SeekBarPreference
+        <com.android.settingslib.widget.SliderPreference
             android:key="display_pa_contrast"
             android:persistent="false"
             android:title="@string/display_pa_contrast_title" />

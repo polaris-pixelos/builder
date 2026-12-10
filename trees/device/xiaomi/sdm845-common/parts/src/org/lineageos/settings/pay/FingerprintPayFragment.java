@@ -12,11 +12,10 @@ import android.os.Bundle;
 import androidx.preference.Preference;
 import androidx.preference.SwitchPreferenceCompat;
 
-import com.android.settingslib.widget.SettingsBasePreferenceFragment;
-
 import org.lineageos.settings.R;
+import org.lineageos.settings.widget.PartsBasePreferenceFragment;
 
-public class FingerprintPayFragment extends SettingsBasePreferenceFragment
+public class FingerprintPayFragment extends PartsBasePreferenceFragment
         implements Preference.OnPreferenceChangeListener {
 
     private SwitchPreferenceCompat mWeChatPref;

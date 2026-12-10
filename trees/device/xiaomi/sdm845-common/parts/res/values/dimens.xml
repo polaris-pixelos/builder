@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+     Copyright (C) 2026 The LineageOS Project
+
+     SPDX-License-Identifier: Apache-2.0
+
+     Unified M3 Expressive card tokens. Values mirror the SettingsLib tokens
+     used by native PixelOS 17 Settings pages so XiaomiParts cards blend in:
+     - settingslib_preference_corner_radius (v36) = 20dp (group outer corners)
+     - settingslib_expressive_radius_extrasmall2 = 4dp (group inner corners)
+     - settingslib_expressive_space_extrasmall1 = 2dp (intra-group item gap)
+     - settingslib_expressive_space_extrasmall6 = 12dp (inter-group gap)
+-->
+<resources>
+    <dimen name="parts_preference_group_spacing">12dp</dimen>
+</resources>

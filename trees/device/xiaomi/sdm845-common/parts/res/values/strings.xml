@@ -17,7 +17,7 @@
 <resources>
     <!-- Dolby Atmos -->
     <string name="dolby_title">Dolby Atmos</string>
-    <string name="dolby_summary">Adjust audio profiles, equalizer, and spatial effects</string>
+    <string name="dolby_summary">Audio profiles, equalizer, and spatial effects</string>
     <string name="dolby_status_unavailable">Dolby Atmos audio service is unavailable</string>
     <string name="dolby_enable">Use Dolby Atmos</string>
     <string name="dolby_profile_title">Scene profile</string>
@@ -57,7 +57,7 @@
 
     <!-- Thermal profiles -->
     <string name="thermal_title">Thermal profiles</string>
-    <string name="thermal_summary">Adjust per-app thermal profiles for optimum performance</string>
+    <string name="thermal_summary">Per-app thermal profiles</string>
     <string name="thermal_default">Default</string>
     <string name="thermal_benchmark">Benchmark</string>
     <string name="thermal_browser">Browser</string>
@@ -82,17 +82,17 @@
 
     <!-- Fingerprint payment -->
     <string name="fingerprint_pay_title">Fingerprint payment</string>
-    <string name="fingerprint_pay_summary">Manage WeChat and Alipay fingerprint payment services</string>
-    <string name="fingerprint_pay_intro">Disabled by default to keep memory usage at zero when unused. Changes take effect immediately without reboot.</string>
+    <string name="fingerprint_pay_summary">WeChat and Alipay fingerprint services</string>
+    <string name="fingerprint_pay_intro">Off by default for zero background memory use. Changes apply immediately without reboot.</string>
     <string name="fingerprint_pay_wechat_title">WeChat fingerprint payment</string>
-    <string name="fingerprint_pay_wechat_summary">Toggle Tencent Soter HAL and SoterService on demand</string>
+    <string name="fingerprint_pay_wechat_summary">Enable Tencent Soter payment service</string>
     <string name="fingerprint_pay_alipay_title">Alipay fingerprint payment</string>
-    <string name="fingerprint_pay_alipay_summary">Toggle Xiaomi mlipay HAL and IFAAService on demand</string>
+    <string name="fingerprint_pay_alipay_summary">Enable Xiaomi IFAA payment service</string>
     <string name="fingerprint_pay_footer">Standard Android lockscreen and Play biometrics are unaffected when these services are disabled.</string>
 
     <!-- SDM Display color -->
     <string name="display_color_title">Display color</string>
-    <string name="display_color_summary">Adjust SDM color profile and picture tuning</string>
+    <string name="display_color_summary">Color profile and picture tuning</string>
     <string name="display_color_status_unavailable">LiveDisplay SDM HAL is unavailable</string>
     <string name="display_color_mode_category">Color profile</string>
     <string name="display_color_mode_title">Display mode</string>
@@ -110,16 +110,16 @@
     <string name="doze_settings_help_title">Help</string>
     <string name="doze_settings_help_text">These features use sensor events to show ambient display notifications. The selected sensor is enabled only when a notification arrives, helping reduce battery usage. Pick-up, hand-wave, and pocket gestures can wake the screen briefly to show notifications.</string>
 
-    <!-- Device performance & optimization -->
-    <string name="perf_hub_title">Performance &amp; optimization</string>
-    <string name="perf_hub_summary">Kernel presets, RAM Plus (ZRAM), and per-app thermal profiles</string>
-    <string name="perf_kernel_category">Kernel &amp; scheduling</string>
+    <!-- Device performance -->
+    <string name="perf_hub_title">Performance</string>
+    <string name="perf_hub_summary">Kernel presets, RAM Plus, and thermal profiles</string>
+    <string name="perf_kernel_category">Kernel</string>
     <string name="perf_profile_title">Kernel performance preset</string>
     <string name="perf_profile_powersave">Power saver</string>
     <string name="perf_profile_balanced">Balanced (default)</string>
     <string name="perf_profile_performance">Performance</string>
     <string name="perf_zram_category">RAM Plus (ZRAM)</string>
-    <string name="zram_size_title">Memory extension size</string>
+    <string name="zram_size_title">Extension size</string>
     <string name="zram_size_off">Off (0 GB)</string>
     <string name="zram_size_2g">2 GB</string>
     <string name="zram_size_3g">3 GB (default 50%)</string>
@@ -127,8 +127,7 @@
     <string name="zram_comp_title">Compression algorithm</string>
     <string name="zram_comp_lz4">LZ4 (faster)</string>
     <string name="zram_comp_zstd">ZSTD (higher ratio)</string>
-    <string name="zram_status_title">Active ZRAM status</string>
-    <string name="zram_status_active">Currently active: %1$d MB swap. Changes take effect after reboot.</string>
-    <string name="zram_status_inactive">Currently inactive (0 MB). Changes take effect after reboot.</string>
-    <string name="perf_thermal_category">App thermal</string>
-</resources>
+    <string name="zram_status_title">ZRAM status</string>
+    <string name="zram_status_active">Active: %1$d MB. Reboot to apply changes.</string>
+    <string name="zram_status_inactive">Inactive (0 MB). Reboot to apply changes.</string>
+    </resources>

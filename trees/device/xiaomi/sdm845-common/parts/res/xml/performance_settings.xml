@@ -53,15 +53,14 @@
 
     </PreferenceCategory>
 
-    <PreferenceCategory
-        android:key="perf_thermal_category"
-        android:title="@string/perf_thermal_category">
+    <com.android.settingslib.widget.UntitledPreferenceCategory
+        android:key="perf_thermal_category">
 
         <Preference
             android:key="perf_thermal_profiles"
             android:summary="@string/thermal_summary"
             android:title="@string/thermal_title" />
 
-    </PreferenceCategory>
+    </com.android.settingslib.widget.UntitledPreferenceCategory>
 
 </PreferenceScreen>
