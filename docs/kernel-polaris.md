@@ -73,6 +73,88 @@ Android 16/17 将 eBPF 运行时要求提升到 5.10+ 对齐水平，原生 4.19
 - **根因**: 旧版 `polaris_defconfig` 启用了仅适用于新型号的 `CONFIG_ARM_QCOM_CPUFREQ_HW=y`，同时关闭了 `CONFIG_CLOCK_CPU_OSM_SDM845`。而 `qcom-legacy/sdm845` 设备树仅定义 `qcom,clk-cpu-osm` / `qcom,clk-cpu-osm-v2`（由 `drivers/clk/qcom/clk-cpu-osm-sdm845.c` 注册 `qcom_osm_cpufreq_driver` 与 L3 `clock_cpucc` 时钟域），无 `qcom,cpufreq-hw` 节点。
 - **修复**: 在 `arch/arm64/configs/vendor/xiaomi/polaris_defconfig` 关闭 `# CONFIG_ARM_QCOM_CPUFREQ_HW is not set` 并启用 `CONFIG_CLOCK_CPU_OSM_SDM845=y`（默认调速器保持 `CONFIG_CPU_FREQ_DEFAULT_GOV_SCHEDUTIL=y`）。
 
+### 1.7 蓝牙 HAL 3.2 Mbps 崩溃（`qupv3_wrap0_s6` DFS 时钟表截断）— 根因已定位，已直接落地 kernel 仓 `seventeen`（commit `b7d96c53b`）
+- **现象**（`2026-12-10` 真机 `9d4b969`，`.cache/boot-full-20261210/`）：`vendor.bluetooth-1-0-qti` 在 `SocInit: Chipset Version (0x40a12224)` 后执行 `userial_vendor_set_baud: 17`（3.2 Mbps），`GetBaudRate` 名义上返回 `3200000 bps`（termios 回读值，非实际线速），随即 `ReadNewHciEvent: Got an invalid proto byte: 248`（logcat-boot.txt L17902–17916）；3.6 秒后 HAL 记录 `SOC init failed during patch downloading`，`com.android.bluetooth` 以 `hci_hal_impl_android.cc:103 waitForInitialization: Can't start HAL` `SIGABRT`（tombstone-fp-or-bt.txt），循环崩溃后 `State: OFF`、`sys.init.updatable_crashing=1`。115200 bps 阶段（版本查询/NVM 读取）通信全部正常，故障只发生在高速档位。
+- **通路核对**：BT UART = `qupv3_se6_4uart@898000`（`sdm845-qupv3.dtsi` L31，`hsuart0` 别名 → `/dev/ttyHS0`），SE 时钟 `GCC_QUPV3_WRAP0_S6_CLK`，父时钟 `gcc_qupv3_wrap0_s6_clk_src`（RCG2，父源 `gpll0_out_even` 300 MHz / `gpll0` 600 MHz）。真机为 **SDM845 v2.1**（dmesg `Machine model: Polaris MP v2.1`、`socinfo id=321 ver=2.1`），DTB 走 `polaris-mp-v2.1.dts` → `sdm845-v2.1.dtsi` → `qcom,gcc-sdm845-v2.1`，`gcc_sdm845_fixup_sdm845v2()` 已把软件频率表切到 `ftbl_..._sdm845_v2`。
+- **根因（驱动缺陷，非 DT/时钟精度问题）**：QUPv3 RCG 使能硬件 DFS 后由 `clk_rcg2_enable_dfs()` 换用 `clk_rcg2_dfs_ops` 并置 `freq_tbl = NULL`；首次 `clk_round_rate()` 时 `clk_rcg2_dfs_populate_freq_table()` 从 `SE_PERF_DFSR(n)` 寄存器重建频率表，但 **`MAX_PERF_LEVEL` 硬编码为 8**（`clk-rcg2.c` L48），而 SDM845 v2 硬件 DFS 有 **15 档**（`SE_CMD_DFSR` PERF 字段 4 bit，最多 16 档）。被截掉的第 9–15 档恰好包含全部高速根频：`96 / 100 / 102.4 / 112 / 117.9648 / 120 / 128 MHz`。截断表以全零行结尾，`qcom_find_freq()` 对超过 80 MHz 的请求一律回退到最高可见档 80 MHz（`return f - 1`），`geni_se_clk_tbl_get()` 的 `clk_round_rate()` 枚举也永远看不到 96 MHz 以上档位。
+- **失败机理（逐步推导，与日志逐条吻合）**：`msm_geni_serial_set_termios()` 以 32x 过采样请求 `3.2M × 32 = 102.4 MHz`；`geni_se_clk_freq_match()` 在截断表中找不到 ≥96 MHz 的档位，最优只能取第 8 档 **80 MHz**，`clk_div = DIV_ROUND_UP(80M, 102.4M) = 1`，实际线速 `80M / 32 = 2.5 Mbps`（**-21.9%**，UART 容限约 ±2–3%）。Geni 的 `SER_CLK_EN | clk_div<<4` 只写分频不改根频，SoC 侧已按 NVM 配置切到 3.2 Mbps 发 HCI 事件 → 主机采样错位收到 `0xF8`（248）→ patch 下载超时 → HAL 自杀重启。数值验证：115200 → 7.3728 MHz/div2（0% 误差，前 8 档内，故低速正常）；2 Mbps → 64 MHz（0%）；**3 Mbps → 80 MHz/div1 = 2.5 Mbps（-16.7%，同样会坏）**；3.2 Mbps → 2.5 Mbps（-21.9%）。v1 硅片（polaris-p*/mp 非 v2 DTB）更糟：表内最高 64 MHz，3.2 Mbps 实际只有 2.0 Mbps（-37.5%）。
+- **排除项（为何不是 owned 配置能修）**：
+  - `vendor.prop` BT 块与 HAL blob 字符串核查：波特率档位 17（3.2 Mbps）由 `android.hardware.bluetooth@1.0-impl-qti.so` 内 `userial_vendor_set_baud` 表硬编码，`persist.vendor.*` 无任何波特率上限属性；`vendor.qcom.bluetooth.soc=cherokee` 正确（WCN3990），改 `soc` 会走错固件路径。`vendor_xiaomi_*` 内无 `bt_vendor.conf`/`crbtfw*.tlv` 等外置 baud/NVM 配置；WCN3990 固件与 NVM 由内核 `bt_power`/`hci_uart`（serdev）路径管理，dmesg `bt_power_populate_dt_pinfo`/`bt_dt_parse_vreg_info` 正常 probe，115200 阶段版本查询与 patch 校验全部成功，证明固件与 NVM 无恙。
+  - DT 侧 `assigned-clock-rates` 无效：DFS 模式下 RCG ops 无 `.set_rate`，probe 期赋值是 no-op；`assigned-clock-parents` 换父时钟也无法把 300/600 MHz 纯分频出 102.4 MHz（102.4M = 300M × 128/375，必须走 M/N 计数器即 DFS 高速档）。
+  - `CONFIG_SERIAL_MSM_GENI_HALF_SAMPLING=y`（16x 过采样）：3.2 Mbps 需求降为 51.2 MHz，截断表内最优仍是 48 MHz/div1 = 3.0 Mbps（-6.25%，仍超容限），无法修复；且全局降低 UART 过采样抗噪容限，不采纳。
+- **内核修复（自维护仓库直接提交，非补丁 overlay；已推送 `kernel_xiaomi_sdm845@seventeen` commit `b7d96c53b`，builder `KERNEL_COMMIT` 已 bump，完整 diff 见下）**：
+  1. `drivers/clk/qcom/clk-rcg2.c`：`MAX_PERF_LEVEL` 8 → 16；`clk_rcg2_dfs_populate_freq_table()` 逐档填充全部已编程档位，在首个 0 Hz 或非递增（未编程槽位回读为 TCXO 19.2 MHz）处清零截断，保证表有序且以零结尾（`qcom_find_freq()`/`clk_round_rate()` 枚举语义要求），自动适配 v1（11 档）/v2（15 档）硬件。
+  2. `drivers/clk/qcom/gcc-sdm845.c`：`qcom_cc_register_rcg_dfs()` 之后重跑 `gcc_sdm845_fixup(pdev)`。DFS 注册本身不动 `freq_tbl`，但当前代码顺序（fixup 在 DFS 注册前）在 `clk_rcg2_enable_dfs()` 未来清表或复用路径下易碎；显式重放保证 v2 软件表（含 102.4 MHz）与硬件一致，作为防御性兜底。
+  修好后 3.2 Mbps 精确命中 102.4 MHz（软件表第 11 项，硬件 DFS level 10）/div1，误差 0%，与小米原厂 SDM845 v2 内核行为一致；3.0/2.0 Mbps 等档位同样恢复精确。**权衡**：不动 vendor 侧任何行为（保持 3.2 Mbps 满速 A2DP/LE 吞吐），代价是需要重编内核并重新验证所有 QUPv3 消费者（i2c/spi 低速档不受影响——它们只用前几档；风险集中在 DFS 表重建路径，补丁按硬件档数收敛，不引入新频率）。
+- **补丁 1（clk-rcg2.c）**：
+  ```diff
+  --- a/drivers/clk/qcom/clk-rcg2.c
+  +++ b/drivers/clk/qcom/clk-rcg2.c
+  @@ -45,7 +45,7 @@
+   #define D_REG			0x10
+   
+   /* Dynamic Frequency Scaling */
+  -#define MAX_PERF_LEVEL		8
+  +#define MAX_PERF_LEVEL		16
+   #define SE_CMD_DFSR_OFFSET	0x14
+   #define SE_CMD_DFS_EN		BIT(0)
+   #define SE_PERF_DFSR(level)	(0x1c + 0x4 * (level))
+  @@ -1652,11 +1652,28 @@
+   		return -ENOMEM;
+   	rcg->freq_tbl = freq_tbl;
+   
+  +	/*
+  +	 * QUPv3 RCGs expose up to 16 DFS performance levels (4-bit PERF
+  +	 * field in SE_CMD_DFSR). Parsing only the first 8 hides the
+  +	 * high-speed entries - e.g. the SDM845 v2 102.4 MHz root needed by
+  +	 * the BT HSUART (qupv3_wrap0_s6) at 3.2 Mbps with 32x oversampling -
+  +	 * and caps qcom_find_freq() at 80 MHz for any faster request.
+  +	 * Unprogrammed SE_PERF_DFSR slots read back as 0 and compute to
+  +	 * the 19.2 MHz TCXO rate, so stop at the first 0 Hz or
+  +	 * non-increasing rate: this keeps the table sorted and
+  +	 * zero-terminated as qcom_find_freq() expects, and adapts to
+  +	 * the programmed level count (11 on SDM845 v1, 15 on v2).
+  +	 */
+   	for (i = 0; i < MAX_PERF_LEVEL; i++) {
+  -		ret =
+  -		clk_rcg2_dfs_populate_freq(&rcg->clkr.hw, i, freq_tbl + i);
+  +		ret = clk_rcg2_dfs_populate_freq(&rcg->clkr.hw, i,
+  +						freq_tbl + i);
+   		if (ret)
+   			return ret;
+  +		if (!freq_tbl[i].freq ||
+  +		    (i && freq_tbl[i].freq <= freq_tbl[i - 1].freq)) {
+  +			memset(&freq_tbl[i], 0, sizeof(freq_tbl[i]));
+  +			break;
+  +		}
+   	}
+   	return 0;
+   }
+  ```
+- **补丁 2（gcc-sdm845.c，防御性）**：
+  ```diff
+  --- a/drivers/clk/qcom/gcc-sdm845.c
+  +++ b/drivers/clk/qcom/gcc-sdm845.c
+  @@ -4345,6 +4345,16 @@
+   		return ret;
+   	}
+   
+  +	/*
+  +	 * clk_rcg2_enable_dfs() replaces the RCG ops with clk_rcg2_dfs_ops
+  +	 * (no .set_rate/.enable - the consumer selects the DFS level from
+  +	 * its own I/O region). Re-apply the v2 fixup so the software
+  +	 * freq_tbl used for rate rounding matches the v2 hardware DFS
+  +	 * entries (adds the 102.4 MHz root that the BT HSUART needs for
+  +	 * 3.2 Mbps) instead of the stale v1 table.
+  +	 */
+  +	gcc_sdm845_fixup(pdev);
+  +
+   	ret = qcom_cc_really_probe(pdev, &gcc_sdm845_desc, regmap);
+   	if (ret) {
+   		dev_err(&pdev->dev, "Failed to register GCC clocks\n");
+  ```
+- **验证步骤**（合入后）：`adb shell su -c 'cat /sys/kernel/debug/clk/gcc_qupv3_wrap0_s6_clk/clk_rate'` 在 BT 开启时应为 `102400000`；logcat 中 `userial_vendor_set_baud: 17` 后不再出现 `invalid proto byte`，`dumpsys bluetooth_manager` `State: ON`；`ipc_logging` `898000.qcom,qup_uart_misc` 中 `set_termios` 无 `src_clk freq_diff` 非零记录。
+
 ---
 
 ## 2. 性能、调度与容器化支持
