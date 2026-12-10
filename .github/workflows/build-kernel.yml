@@ -491,6 +491,33 @@ jobs:
           echo "RELEASE_ZIP_NAME=$ZIP_NAME" >> $GITHUB_ENV
           echo "BUILD_DATE=$DATE_TAG" >> $GITHUB_ENV
 
+      - name: Sign Flasher Zip (releasekey)
+        env:
+          SIGNING_KEYS_TAR_B64: ${{ secrets.SIGNING_KEYS_TAR_B64 }}
+        run: |
+          if [ -z "${SIGNING_KEYS_TAR_B64:-}" ]; then
+            if [ "$RELEASE_MODE" != "artifact_only" ]; then
+              echo "[-] Missing SIGNING_KEYS_TAR_B64 secret; refusing unsigned zip for '$RELEASE_MODE'."
+              exit 1
+            fi
+            echo "[!] No signing keys staged; leaving artifact_only zip unsigned."
+            exit 0
+          fi
+          TEMP_KEYS="$RUNNER_TEMP/polaris-keys"
+          rm -rf "$TEMP_KEYS"; mkdir -p "$TEMP_KEYS"; chmod 700 "$TEMP_KEYS"
+          printf '%s' "$SIGNING_KEYS_TAR_B64" | tr -d '[:space:]' | base64 -d | tar -xzf - -C "$TEMP_KEYS"
+          PK8="$(find "$TEMP_KEYS" -maxdepth 3 -name 'releasekey.pk8' | head -n 1)"
+          PEM="$(find "$TEMP_KEYS" -maxdepth 3 -name 'releasekey.x509.pem' | head -n 1)"
+          if [ -z "$PK8" ] || [ -z "$PEM" ]; then
+            echo "[-] releasekey.pk8 / releasekey.x509.pem not found in signing keys archive."
+            rm -rf "$TEMP_KEYS"; exit 1
+          fi
+          chmod 600 "$PK8"
+          python3 "$GITHUB_WORKSPACE/scripts/sign-zip.py" "$PK8" "$PEM" "$RELEASE_ZIP_PATH" "$RELEASE_ZIP_PATH.signed"
+          mv "$RELEASE_ZIP_PATH.signed" "$RELEASE_ZIP_PATH"
+          rm -rf "$TEMP_KEYS"
+          echo "[+] Flasher zip signed with releasekey (whole-file SignApk format, recovery-verifiable)."
+
       - name: Package Standalone Fastboot Boot Image
         if: ${{ env.BASE_BOOT_URL != '' }}
         run: |
