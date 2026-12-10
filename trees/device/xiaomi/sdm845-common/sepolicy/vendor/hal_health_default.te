@@ -1,2 +1,5 @@
 allow hal_health_default sysfs_wireless_supply:dir search;
 allow hal_health_default sysfs_wireless_supply:file r_file_perms;
+
+# hal_health reads the SoC name vendor prop (non-blocking avc cleanup).
+get_prop(hal_health_default, vendor_soc_name_prop)

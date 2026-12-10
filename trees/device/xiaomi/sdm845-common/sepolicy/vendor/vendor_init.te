@@ -4,3 +4,9 @@ allow vendor_init vendor_sysfs_ssr_toggle:file w_file_perms;
 allow vendor_init proc_sched:file w_file_perms;
 allow vendor_init proc_watermark_scale_factor:file w_file_perms;
 set_prop(vendor_init, vendor_cnd_prop)
+
+# vendor_init evaluates XiaomiParts init.rc property triggers
+# (persist.sys.xiaomi.perf.profile / persist.sys.xiaomi.pay.soter).
+# Both are product-public system_public_prop; vendor reads are legal.
+get_prop(vendor_init, xiaomiparts_perf_prop)
+get_prop(vendor_init, xiaomiparts_pay_prop)

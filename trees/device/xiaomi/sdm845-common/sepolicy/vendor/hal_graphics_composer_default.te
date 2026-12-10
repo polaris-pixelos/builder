@@ -1,0 +1,4 @@
+# hal_graphics_composer reads the DPPS vendor prop (non-blocking avc cleanup).
+# The vendor_internal_prop neverallow restricts coredomain readers only;
+# hal_graphics_composer_default is a vendor domain, so this read is legal.
+get_prop(hal_graphics_composer_default, vendor_dpps_prop)

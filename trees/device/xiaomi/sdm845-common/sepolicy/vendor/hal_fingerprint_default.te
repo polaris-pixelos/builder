@@ -17,3 +17,12 @@ hal_client_domain(hal_fingerprint_default, vendor_hal_perf)
 
 # Ignore all logging requests
 dontaudit hal_fingerprint storage_file:dir search;
+
+# The legacy FPC/Goodix blobs probe the PMIC RTC (sysfs_rtc, plat public)
+# and the SPSS utils nodes (vendor_sysfs_spss) via the QSEE/TZ helper path
+# while opening the sensor. Grant read-only traversal/reads so the probe
+# is not spuriously rejected (non-blocking avc cleanup).
+allow hal_fingerprint_default sysfs_rtc:dir r_dir_perms;
+allow hal_fingerprint_default sysfs_rtc:file r_file_perms;
+allow hal_fingerprint_default vendor_sysfs_spss:dir r_dir_perms;
+allow hal_fingerprint_default vendor_sysfs_spss:file r_file_perms;
