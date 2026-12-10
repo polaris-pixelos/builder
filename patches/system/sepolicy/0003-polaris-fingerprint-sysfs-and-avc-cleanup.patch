@@ -59,10 +59,10 @@ Test: m selinux_policy; flash, confirm no listed avc denials and
  5 files changed, 42 insertions(+)
 
 diff --git a/private/system_suspend.te b/private/system_suspend.te
-index a525866..b9ab27f 100644
+index 2eadc5b..dc3e915 100644
 --- a/private/system_suspend.te
 +++ b/private/system_suspend.te
-@@ -54,3 +54,12 @@ neverallow {
+@@ -65,3 +65,12 @@ neverallow {
      -system_server # configures system_suspend via ISuspendControlService
      -traceur_app # tracing
  } system_suspend_control_service:service_manager find;
@@ -76,13 +76,13 @@ index a525866..b9ab27f 100644
 +# (only sysfs_batteryinfo is restricted).
 +allow system_suspend sysfs_wireless_supply:file r_file_perms;
 diff --git a/private/vendor_init.te b/private/vendor_init.te
-index 939bcc0..0ce4be3 100644
+index 430eff6..e7f6938 100644
 --- a/private/vendor_init.te
 +++ b/private/vendor_init.te
-@@ -363,3 +363,17 @@ neverallow vendor_init servicemanager:service_manager list;
+@@ -379,3 +379,17 @@ set_prop(vendor_init, usb_userspace_aoa_enabled_prop)
  
- # vendor_init should never be ptraced
- neverallow * vendor_init:process ptrace;
+ # Allow vendor init to read thermal profile properties
+ get_prop(vendor_init, thermal_profile_prop)
 +
 +# vendor_init evaluates init.rc property triggers defined in vendor rc
 +# files: persist.sys.xiaomi.perf.profile (init.qcom.power.rc performance
@@ -98,10 +98,10 @@ index 939bcc0..0ce4be3 100644
 +# so a read-only allow here is legal; keep it minimal (no write).
 +get_prop(vendor_init, init_service_status_private_prop)
 diff --git a/vendor/hal_fingerprint_default.te b/vendor/hal_fingerprint_default.te
-index 0bcc26d..adcb142 100644
+index aca6f3d..1103b0a 100644
 --- a/vendor/hal_fingerprint_default.te
 +++ b/vendor/hal_fingerprint_default.te
-@@ -15,3 +15,13 @@ userdebug_or_eng(`
+@@ -13,3 +13,13 @@ userdebug_or_eng(`
    # Allow fingerprint hal to read app-created pipes (to respond shell commands from test apps)
    allow hal_fingerprint_default appdomain:fifo_file read;
  ')
@@ -142,3 +142,4 @@ index 8e118e9..6e2a508 100644
 +get_prop(hal_health_default, vendor_soc_name_prop)
 -- 
 2.43.0
+
