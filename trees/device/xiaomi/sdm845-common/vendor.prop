@@ -77,6 +77,14 @@ vendor.audio.use.sw.alac.decoder=true
 vendor.audio.use.sw.ape.decoder=true
 
 # Bluetooth
+# NOTE (polaris BT HAL crash, 2026-12-10): vendor.qcom.bluetooth.soc=cherokee is
+# correct (WCN3990, SoC version 0x40010214). The 3.2 Mbps baud switch after SocInit
+# (userial_vendor_set_baud: 17 -> "invalid proto byte: 248" -> "Can't start HAL")
+# is a kernel clock bug, NOT a vendor config issue: clk-rcg2 DFS parses only 8 of
+# 16 QUPv3 perf levels, hiding the 102.4 MHz root of qupv3_wrap0_s6, so the BT
+# UART runs at 2.5 Mbps (-21.9%) while the SoC transmits at 3.2 Mbps. There is no
+# HAL prop to cap the baud (hardcoded idx 17 in the blob). Fix is the kernel patch
+# proposed in docs/kernel-polaris.md section 1.7; do not add fake baud props here.
 bluetooth.device.class_of_device=90,2,12
 bluetooth.hardware.power.operating_voltage_mv=3300
 bluetooth.profile.a2dp.source.enabled?=true
