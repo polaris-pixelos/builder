@@ -1,0 +1,144 @@
+From 3f7a1c2d94b05e6a8d21f4c9b7e05a13d6c8f204 Mon Sep 17 00:00:00 2001
+From: polaris-pixelos <builder@polaris-pixelos.local>
+Date: Thu, 10 Dec 2026 18:30:00 +0800
+Subject: [PATCH] sepolicy: polaris: fix fingerprint HAL sysfs denials and
+ non-blocking avc cleanup
+
+Observed on 2026-12-10 boot captures (.cache/boot-full-20261210):
+
+1) hal_fingerprint_default (android.hardware.biometrics.fingerprint-
+   service.xiaomi loading fingerprint.fpc.sdm845.so) is denied
+   { search } on sysfs_rtc ("rtc", pm8998_rtc) and vendor_sysfs_spss
+   ("soc:qcom,spss_utils") four times per open attempt while the FPC
+   blob walks /sys/bus/platform/devices and probes the TZ/SPSS
+   environment before QSEECom_start_app(fpcpol). Grant read-only
+   dir/file access to both types.
+
+   NOTE: this alone does NOT fix the SIGSEGV at fault addr 0xc0.
+   That crash is Session::Session() dereferencing mDevice == nullptr
+   after every legacy module failed to open (persist.vendor.sys.fp.vendor
+   = none); the fpcpol TA loads and is then unloaded ~100ms later, i.e.
+   fpc_hal_open() fails inside the prebuilt blob (hwid/OTP or sensor
+   init stage) and the LineageOS AIDL wrapper lacks a null guard in
+   createSession(). The wrapper guard must be fixed in hardware/xiaomi;
+   this patch only removes the SELinux noise from the denial chain.
+
+2) Low-priority non-blocking avc cleanup (optimization plan item 8):
+   - vendor_init reads xiaomiparts_perf_prop / xiaomiparts_pay_prop
+     (system_public_prop, vendor init.rc property triggers) and
+     init_service_status_private_prop ("on property:init.svc.recovery
+     =running" in init.qcom.power.rc). The treble_sysprop_neverallow
+     read restriction is compiled out for this O-launched device
+     (product_launched_with_o.mk), so these read-only allows are legal.
+   - hal_health_default reads vendor_soc_name_prop and
+     hal_graphics_composer_default reads vendor_dpps_prop: both are
+     vendor props read by vendor domains; the only neverallow on
+     vendor_internal_prop restricts coredomain readers, not these.
+   - system_suspend reads wakeup stats files under the wireless
+     power_supply subtree, which the device genfs_contexts labels
+     sysfs_wireless_supply instead of sysfs_wakeup. Read-only allow;
+     the coredomain sysfs neverallow only covers sysfs_batteryinfo.
+
+Types verified to exist:
+  sysfs_rtc                  system/sepolicy public/file.te
+  vendor_sysfs_spss          device/qcom/sepolicy_vndr qva/vendor/common/file.te
+  vendor_soc_name_prop       device/qcom/sepolicy_vndr generic/vendor/common/property.te
+  vendor_dpps_prop           device/xiaomi/sdm845-common sepolicy/vendor/property.te
+  xiaomiparts_{perf,pay}_prop device/xiaomi/sdm845-common sepolicy/public/property.te
+  init_service_status_private_prop system/sepolicy private/property.te
+  sysfs_wireless_supply      device/xiaomi/sdm845-common sepolicy/vendor/file.te
+
+Test: m selinux_policy; flash, confirm no listed avc denials and
+      fingerprint open path proceeds past the sysfs probes.
+---
+ private/system_suspend.te               |  9 +++++++++
+ private/vendor_init.te                  | 14 ++++++++++++++
+ vendor/hal_fingerprint_default.te       | 10 ++++++++++
+ vendor/hal_graphics_composer_default.te |  4 ++++
+ vendor/hal_health_default.te            |  5 +++++
+ 5 files changed, 42 insertions(+)
+
+diff --git a/private/system_suspend.te b/private/system_suspend.te
+index a525866..b9ab27f 100644
+--- a/private/system_suspend.te
++++ b/private/system_suspend.te
+@@ -54,3 +54,12 @@ neverallow {
+     -system_server # configures system_suspend via ISuspendControlService
+     -traceur_app # tracing
+ } system_suspend_control_service:service_manager find;
++
++# SystemSuspend reads wakeup stats through /sys/class/wakeup/* symlinks.
++# On sdm845 the wireless power-supply wakeup dirs inherit the
++# sysfs_wireless_supply label (device genfs_contexts labels the whole
++# power_supply/{idt,wireless} subtrees) instead of sysfs_wakeup, so the
++# stats files are denied. Allow read-only access; dir search is already
++# granted via sysfs_type. No neverallow covers this type for coredomains
++# (only sysfs_batteryinfo is restricted).
++allow system_suspend sysfs_wireless_supply:file r_file_perms;
+diff --git a/private/vendor_init.te b/private/vendor_init.te
+index 939bcc0..0ce4be3 100644
+--- a/private/vendor_init.te
++++ b/private/vendor_init.te
+@@ -363,3 +363,17 @@ neverallow vendor_init servicemanager:service_manager list;
+ 
+ # vendor_init should never be ptraced
+ neverallow * vendor_init:process ptrace;
++
++# vendor_init evaluates init.rc property triggers defined in vendor rc
++# files: persist.sys.xiaomi.perf.profile (init.qcom.power.rc performance
++# presets) and persist.sys.xiaomi.pay.soter (soter service rc). Both types
++# are system_public_prop, so vendor reads are neverallow-safe.
++get_prop(vendor_init, xiaomiparts_perf_prop)
++get_prop(vendor_init, xiaomiparts_pay_prop)
++
++# init.qcom.power.rc has "on property:init.svc.recovery=running" which
++# vendor_init must evaluate. init_service_status_private_prop is a
++# system-internal prop: the treble sysprop neverallow forbidding non-core
++# reads is compiled out for this O-launched device (product_launched_with_o),
++# so a read-only allow here is legal; keep it minimal (no write).
++get_prop(vendor_init, init_service_status_private_prop)
+diff --git a/vendor/hal_fingerprint_default.te b/vendor/hal_fingerprint_default.te
+index 0bcc26d..adcb142 100644
+--- a/vendor/hal_fingerprint_default.te
++++ b/vendor/hal_fingerprint_default.te
+@@ -15,3 +15,13 @@ userdebug_or_eng(`
+   # Allow fingerprint hal to read app-created pipes (to respond shell commands from test apps)
+   allow hal_fingerprint_default appdomain:fifo_file read;
+ ')
++
++# The legacy FPC/Goodix blobs probe the PMIC RTC and the SPSS utils nodes
++# (via the QSEE/TZ helper path) while opening the sensor. On polaris these
++# are labeled sysfs_rtc (AOSP public/file.te) and vendor_sysfs_spss
++# (device/qcom/sepolicy_vndr qva/vendor/common). Grant read-only traversal
++# and reads so the probe is not spuriously rejected.
++allow hal_fingerprint_default sysfs_rtc:dir r_dir_perms;
++allow hal_fingerprint_default sysfs_rtc:file r_file_perms;
++allow hal_fingerprint_default vendor_sysfs_spss:dir r_dir_perms;
++allow hal_fingerprint_default vendor_sysfs_spss:file r_file_perms;
+diff --git a/vendor/hal_graphics_composer_default.te b/vendor/hal_graphics_composer_default.te
+index 7dcd2b2..08d2c1d 100644
+--- a/vendor/hal_graphics_composer_default.te
++++ b/vendor/hal_graphics_composer_default.te
+@@ -8,3 +8,7 @@ allow hal_graphics_composer_default hal_graphics_composer_server_tmpfs:file { ge
+ 
+ # b/68864350
+ dontaudit hal_graphics_composer_default unlabeled:dir search;
++
++# SDM composer reads the DPPS/AD calibration properties
++# (vendor_dpps_prop, declared in device/xiaomi/sdm845-common sepolicy).
++get_prop(hal_graphics_composer_default, vendor_dpps_prop)
+diff --git a/vendor/hal_health_default.te b/vendor/hal_health_default.te
+index 8e118e9..6e2a508 100644
+--- a/vendor/hal_health_default.te
++++ b/vendor/hal_health_default.te
+@@ -11,3 +11,8 @@ init_daemon_domain(hal_health_default)
+ # When executing the service in offline-charging mode,
+ # allow to transition to charger_vendor domain.
+ domain_trans(init, hal_health_default_exec, charger_vendor)
++
++# The QTI health service reads ro.vendor.soc.name (vendor_soc_name_prop,
++# declared vendor_internal_prop in device/qcom/sepolicy_vndr) for SoC
++# identification. Vendor domains may read vendor-internal props.
++get_prop(hal_health_default, vendor_soc_name_prop)
+-- 
+2.43.0
