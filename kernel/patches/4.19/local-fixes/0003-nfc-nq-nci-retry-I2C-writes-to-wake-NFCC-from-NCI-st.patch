@@ -1,0 +1,82 @@
+From b2200fbd6e16ba28d4786906c0fcf5920694123b Mon Sep 17 00:00:00 2001
+From: arisvia <160387885+arisvia@users.noreply.github.com>
+Date: Fri, 11 Dec 2026 18:02:03 +0800
+Subject: [PATCH 3/3] nfc: nq-nci: retry I2C writes to wake NFCC from NCI
+ standby
+
+The NXP HAL arms NCI standby (A009 timeout = 400 ms in
+NXP_CORE_CONF_EXTN) while pushing its configuration.  Once the NFCC
+enters standby it NACKs the next I2C write; i2c-qcom-geni maps that
+NACK to -ENOTCONN (-107), which nfc_write() turned into a single -EIO.
+
+The NXP standby wake-up mechanism relies on the host retrying: the
+NACKed address phase itself brings the NFCC out of standby, and a write
+repeated ~10 ms later is ACKed.  The stock/Lineage polaris kernel does
+exactly this (MAX_RETRY_COUNT attempts, 10 ms apart).  Our single-shot
+write aborted instead, so the HAL burned its 6 write_unlocked retries
+and fell into a FW-download recovery path that cannot work here (the
+HAL misdetects the chip as PN81T and looks for the absent
+libpn557_fw.so), leaving nfc.core_reset_ntf_count=0, no RF discovery and
+NFC effectively dead despite mState=on.
+
+Verified on-device with a char-dev ioctl/write harness: after the HAL
+arms standby, a single CORE_RESET write fails (-EIO, 1 NACK) while a
+3x10 ms retry write succeeds (CORE_RESET_RSP 40 00 03 00 10 01, 0 NACK).
+
+Restore the retry loop in nfc_write(), matching the working kernel.
+The earlier VEN cold-reset-on-POWER_ON commit (35afd3b16) is kept: it
+only fires when VEN is latched high across a warm reboot, whereas this
+retry handles runtime standby wake-up; the two are complementary.
+---
+ drivers/nfc/nq-nci.c | 27 ++++++++++++++++++++++++---
+ 1 file changed, 24 insertions(+), 3 deletions(-)
+
+diff --git a/drivers/nfc/nq-nci.c b/drivers/nfc/nq-nci.c
+index d6fe52191..a71bd814e 100644
+--- a/drivers/nfc/nq-nci.c
++++ b/drivers/nfc/nq-nci.c
+@@ -371,6 +371,7 @@ static ssize_t nfc_write(struct file *filp, const char __user *buf,
+ 	struct nqx_dev *nqx_dev = filp->private_data;
+ 	char *tmp = NULL;
+ 	int ret = 0;
++	int retry_cnt;
+ 
+ 	if (!nqx_dev) {
+ 		ret = -ENODEV;
+@@ -391,10 +392,30 @@ static ssize_t nfc_write(struct file *filp, const char __user *buf,
+ 		goto out;
+ 	}
+ 
+-	ret = i2c_master_send(nqx_dev->client, tmp, count);
+-	if (ret != count) {
++	/*
++	 * The NFCC enables NCI standby (A009 timeout, 400 ms) once the HAL
++	 * has pushed its config.  While in standby it NACKs the first I2C
++	 * write (GENi maps I2C_NACK to -ENOTCONN), but that very address
++	 * phase wakes it up; a retry ~10 ms later succeeds.  A single-shot
++	 * write returning -EIO makes the HAL burn its 6 retries and abort
++	 * into a (broken) FW-download recovery path instead, leaving
++	 * nfc.core_reset_ntf_count=0 and NFC non-functional.
++	 * Retry like the stock/Lineage kernel: up to MAX_RETRY_COUNT
++	 * attempts, 10 ms apart.
++	 */
++	retry_cnt = 0;
++	while (retry_cnt < MAX_RETRY_COUNT &&
++	       (ret = i2c_master_send(nqx_dev->client, tmp, count)) != count) {
++		dev_err(&nqx_dev->client->dev,
++			"%s: failed to write %d, retry %d\n",
++			__func__, ret, retry_cnt);
++		usleep_range(10000, 11000);
++		retry_cnt++;
++	}
++	if (retry_cnt >= MAX_RETRY_COUNT) {
+ 		dev_err(&nqx_dev->client->dev,
+-		"%s: failed to write %d\n", __func__, ret);
++			"%s: failed to write after %d retries\n",
++			__func__, retry_cnt);
+ 		ret = -EIO;
+ 		goto out_free;
+ 	}
+-- 
+2.56.1.windows.2
+

@@ -1,0 +1,60 @@
+From ae6ea4f5d78dd199d68f35f7e445050f1ba5e91c Mon Sep 17 00:00:00 2001
+From: arisvia <160387885+arisvia@users.noreply.github.com>
+Date: Fri, 11 Dec 2026 17:49:31 +0800
+Subject: [PATCH 1/3] techpack: audio: sdm845: enable
+ CONFIG_WCD_SPI_DMA_MASKING
+
+The wcd-spi device (spi0.0, WDSP firmware download transport) is created
+without a coherent DMA mask: spi-geni sets the mask on the controller
+platform device, not on the child spi_device.  With
+CONFIG_WCD_SPI_DMA_MASKING undefined (only sdm660autoconf.h defined it),
+arch_setup_spi_archdata() is compiled out and dma_alloc_attrs() hits
+WARN_ON_ONCE(!dev->coherent_dma_mask), then the 64KB tx/rx coherent
+allocations fall back to swiotlb and fail:
+
+  wcd-spi-v2 spi0.0: swiotlb: coherent allocation failed, size=65536
+  wcd-dsp-mgr: failed to bind spi0.0 ... -12
+  tavil_codec: wcd_dsp_cntl_init: component_add failed, err = -12
+
+That bind failure rolls back the whole wdsp master and frees the
+wcd_dsp_cntl while its cpe0_state proc entry stays registered, so the
+audio HAL polling /proc/asound/card0/cpe0_state later dereferences the
+freed cntl and panics the kernel (list_add corruption in add_wait_queue
+via wdsp_ssr_entry_poll) - reproducible within seconds of unlocking the
+screen.
+
+Define CONFIG_WCD_SPI_DMA_MASKING for sdm845 (both the Kbuild export and
+the -include autoconf header) so arch_setup_spi_archdata() sets a 64-bit
+coherent mask on the spi device, matching the working LineageOS polaris
+kernel.  The DMA allocations then succeed, wdsp binds, and the rollback
+path is never taken.
+---
+ techpack/audio/config/sdm845auto.conf  | 1 +
+ techpack/audio/config/sdm845autoconf.h | 1 +
+ 2 files changed, 2 insertions(+)
+
+diff --git a/techpack/audio/config/sdm845auto.conf b/techpack/audio/config/sdm845auto.conf
+index df66b6f1c..d088ef192 100644
+--- a/techpack/audio/config/sdm845auto.conf
++++ b/techpack/audio/config/sdm845auto.conf
+@@ -35,5 +35,6 @@ export CONFIG_SND_SOC_MSM_STUB=y
+ export CONFIG_WCD_DSP_GLINK=y
+ export CONFIG_MSM_AVTIMER=y
+ export CONFIG_SND_SOC_MSM_HDMI_CODEC_RX=y
++export CONFIG_WCD_SPI_DMA_MASKING=y
+ export CONFIG_SND_SOC_TAS2557=y
+ export CONFIG_SND_SOC_TAS2559=y
+diff --git a/techpack/audio/config/sdm845autoconf.h b/techpack/audio/config/sdm845autoconf.h
+index 3e96170cc..6ac7f955c 100644
+--- a/techpack/audio/config/sdm845autoconf.h
++++ b/techpack/audio/config/sdm845autoconf.h
+@@ -40,5 +40,6 @@
+ #define CONFIG_WCD_DSP_GLINK 1
+ #define CONFIG_MSM_AVTIMER 1
+ #define CONFIG_SND_SOC_MSM_HDMI_CODEC_RX 1
++#define CONFIG_WCD_SPI_DMA_MASKING 1
+ #define CONFIG_SND_SOC_TAS2557 1
+ #define CONFIG_SND_SOC_TAS2559 1
+-- 
+2.56.1.windows.2
+

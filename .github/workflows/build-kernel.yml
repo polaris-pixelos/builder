@@ -67,8 +67,8 @@ jobs:
             SU_TYPE="bakasu"
             ENABLE_DOCKER="false"
           elif [ "$EVENT_NAME" = "push" ]; then
-            echo "[+] Kernel profile/workflow push triggered"
-            RELEASE_MODE="artifact_only"
+            echo "[+] Kernel profile/workflow push triggered (rolling nightly publish)"
+            RELEASE_MODE="nightly"
             SU_TYPE="bakasu"
             ENABLE_DOCKER="false"
           else
@@ -203,6 +203,30 @@ jobs:
           ACTUAL_SHA=$(git -C kernel-source rev-parse HEAD)
           echo "[+] Checked out kernel commit: $ACTUAL_SHA"
           echo "KERNEL_SHA=$ACTUAL_SHA" >> $GITHUB_ENV
+
+      - name: Apply Local Kernel Fixes
+        run: |
+          cd kernel-source
+          git config user.name "polaris-ci"
+          git config user.email "ci@polaris-pixelos.local"
+          PATCH_DIR="$GITHUB_WORKSPACE/kernel/patches/${{ env.KERNEL_VERSION_TYPE }}/local-fixes"
+          if [ -d "$PATCH_DIR" ] && ls "$PATCH_DIR"/*.patch >/dev/null 2>&1; then
+            for p in "$PATCH_DIR"/*.patch; do
+              if git apply --check "$p" 2>/dev/null; then
+                echo "[+] Applying local fix: $(basename "$p")"
+                git am "$p"
+              elif git apply --reverse --check "$p" 2>/dev/null; then
+                echo "[=] Already applied upstream: $(basename "$p")"
+              else
+                echo "[-] ERROR: local fix neither applies nor is present: $(basename "$p")"
+                echo "[-] Refusing to build a kernel without the intended fixes."
+                exit 1
+              fi
+            done
+          else
+            echo "[+] No local fixes directory; nothing to apply."
+          fi
+          echo "KERNEL_SHA=$(git rev-parse HEAD)" >> $GITHUB_ENV
 
       - name: Integrate Superuser Driver
         if: ${{ env.SU_TYPE != 'none' }}

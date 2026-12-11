@@ -1,0 +1,59 @@
+From 1df1bcb14809ad4afd96843bfc7fd644a284ecdc Mon Sep 17 00:00:00 2001
+From: arisvia <160387885+arisvia@users.noreply.github.com>
+Date: Fri, 11 Dec 2026 17:50:25 +0800
+Subject: [PATCH 2/3] techpack: audio: wcd934x: free cpe_state proc entry on
+ component unbind
+
+wcd_ctrl_component_bind() registers /proc/asound/cardN/cpeN_state with
+entry->private_data = cntl.  wcd_ctrl_component_unbind() removed the
+sysfs, debugfs and miscdev nodes but left this proc entry registered.
+
+When a later component in the same wdsp master fails to bind (e.g. the
+wcd-spi 64KB DMA allocation), component_bind_all() rolls back and calls
+this unbind, then wcd_dsp_cntl_init() kfrees the cntl.  The cpeN_state
+entry keeps pointing at the freed cntl, so the next poll/read from the
+32-bit audio HAL runs wdsp_ssr_entry_poll() -> poll_wait() ->
+add_wait_queue() on a freed wait_queue_head and trips:
+
+  list_add corruption. next is NULL.
+  kernel BUG at lib/list_debug.c:26
+  Call trace: __list_add_valid / add_wait_queue / __pollwait /
+              wdsp_ssr_entry_poll / snd_info_entry_poll / proc_reg_poll
+  Kernel panic - not syncing: Fatal exception
+
+Free the proc entry in unbind (and clear the pointer) so it cannot
+outlive the cntl.  This is defense-in-depth on top of enabling
+CONFIG_WCD_SPI_DMA_MASKING, which keeps the bind from failing in the
+first place.
+---
+ .../audio/asoc/codecs/wcd934x/wcd934x-dsp-cntl.c   | 14 ++++++++++++++
+ 1 file changed, 14 insertions(+)
+
+diff --git a/techpack/audio/asoc/codecs/wcd934x/wcd934x-dsp-cntl.c b/techpack/audio/asoc/codecs/wcd934x/wcd934x-dsp-cntl.c
+index a7c9ea6e9..679ed6ad7 100644
+--- a/techpack/audio/asoc/codecs/wcd934x/wcd934x-dsp-cntl.c
++++ b/techpack/audio/asoc/codecs/wcd934x/wcd934x-dsp-cntl.c
+@@ -1346,6 +1346,20 @@ static void wcd_ctrl_component_unbind(struct device *dev,
+ 	cntl->m_dev = NULL;
+ 	cntl->m_ops = NULL;
+ 
++	/*
++	 * Remove the cpeN_state proc entry first: it holds a pointer to this
++	 * cntl as private_data.  If a component bind fails after this entry
++	 * was registered (e.g. wcd-spi DMA alloc failure rolls back the whole
++	 * master), wcd_dsp_cntl_init() kfrees the cntl while the entry stays
++	 * live.  A subsequent poll/read from the audio HAL then dereferences
++	 * the freed cntl (add_wait_queue on a dead waitqueue -> list_add
++	 * corruption BUG -> kernel panic).
++	 */
++	if (cntl->ssr_entry.entry) {
++		snd_info_free_entry(cntl->ssr_entry.entry);
++		cntl->ssr_entry.entry = NULL;
++	}
++
+ 	/* Remove the sysfs entries */
+ 	wcd_cntl_sysfs_remove(cntl);
+ 
+-- 
+2.56.1.windows.2
+
