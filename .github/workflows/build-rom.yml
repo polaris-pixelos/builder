@@ -54,7 +54,7 @@ on:
         description: 'Run m installclean before compiling ROM (skipped when out/ does not exist)'
         required: false
         type: boolean
-        default: true
+        default: false
       update_ota:
         description: 'Update ota/polaris.json metadata'
         required: false
