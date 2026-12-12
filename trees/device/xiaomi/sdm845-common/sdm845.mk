@@ -299,6 +299,7 @@ PRODUCT_PACKAGES += \
     android.hardware.wifi-service \
     hostapd \
     libwifi-hal-qcom \
+    NetworkStackCaptivePortalOverlay \
     WifiOverlay \
     wpa_supplicant \
     wpa_supplicant.conf
