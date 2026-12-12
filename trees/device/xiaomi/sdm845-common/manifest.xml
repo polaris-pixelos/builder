@@ -313,15 +313,12 @@ IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
             <instance>default</instance>
         </interface>
     </hal>
-    <hal format="hidl">
-        <name>vendor.qti.hardware.cacert</name>
-        <transport>hwbinder</transport>
-        <version>1.0</version>
-        <interface>
-            <name>IService</name>
-            <instance>default</instance>
-        </interface>
-    </hal>
+    <!-- vendor.qti.hardware.cacert@1.0::IService removed: only the client
+         libraries (libcacertclient.so / vendor.qti.hardware.cacert@1.0.so)
+         ship in proprietary-files, no service binary exists. Declaring it
+         made xtra-daemon block in getService() forever, retrying every
+         second and flooding the kernel log with init ctl.interface_start
+         failures (29% of dmesg). -->
     <hal format="hidl">
         <name>vendor.qti.hardware.capabilityconfigstore</name>
         <transport>hwbinder</transport>
