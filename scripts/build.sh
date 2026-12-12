@@ -240,6 +240,24 @@ if [[ "${SU_TYPE}" != "none" ]]; then
       echo "[*] KSU config already present in defconfig."
     fi
   )
+
+  # AndroidKernel.mk's $(KERNEL_CONFIG) rule depends only on $(KERNEL_OUT), not
+  # on the defconfig, so a restored out/ cache would keep a stale .config and
+  # silently ignore the symbols appended above. Drop the cached kernel config
+  # and image so the kernel is reconfigured and rebuilt with the hooks active.
+  # KERNEL_OBJ lives under obj/KERNEL_OBJ or obj/kernel/<name> depending on the
+  # AndroidKernel.mk branch, so discover it rather than hardcoding.
+  while IFS= read -r kcfg; do
+    [[ -n "${kcfg}" ]] || continue
+    if ! grep -q '^CONFIG_KSU_MANUAL_HOOK=y' "${kcfg}"; then
+      kobj="$(dirname "${kcfg}")"
+      echo "[*] Removing stale cached kernel config (no KSU manual hooks): ${kcfg}"
+      rm -f "${kcfg}"
+      rm -f "${kobj}/arch/arm64/boot/Image" "${kobj}/arch/arm64/boot/Image.gz" \
+            "${kobj}/arch/arm64/boot/Image.gz-dtb"
+    fi
+  done < <(find "${AOSP_DIR}/out/target/product/polaris/obj" -maxdepth 3 -name .config \
+             -path '*KERNEL*' 2>/dev/null || true)
   echo "[*] Superuser driver integrated."
 fi
 
