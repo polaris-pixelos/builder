@@ -213,6 +213,32 @@ if [[ "${SU_TYPE}" != "none" ]]; then
       echo "Error: manual execve hook missing from fs/exec.c after integration." >&2
       exit 1
     fi
+
+    # CONFIG_KSU defaults to y, but KSU_MANUAL_HOOK and the auto-hooks do NOT.
+    # build-kernel.yml enables them explicitly via scripts/config; the ROM
+    # instead appends them to the defconfig, which AndroidKernel.mk feeds
+    # through oldconfig. Without this the driver would compile but its hooks
+    # would be inactive (no root).
+    DEFCONFIG="arch/arm64/configs/vendor/xiaomi/polaris_defconfig"
+    if [[ ! -f "${DEFCONFIG}" ]]; then
+      echo "Error: defconfig not found at ${DEFCONFIG}" >&2
+      exit 1
+    fi
+    if ! grep -q '^CONFIG_KSU=y' "${DEFCONFIG}"; then
+      {
+        echo ""
+        echo "# Superuser driver (injected by builder/scripts/build.sh)"
+        echo "CONFIG_KSU=y"
+        echo "CONFIG_KSU_MANUAL_HOOK=y"
+        echo "CONFIG_KSU_MANUAL_HOOK_AUTO_SETUID_HOOK=y"
+        echo "CONFIG_KSU_MANUAL_HOOK_AUTO_INITRC_HOOK=y"
+        echo "CONFIG_KSU_MANUAL_HOOK_AUTO_INPUT_HOOK=y"
+        echo "# CONFIG_KSU_TRACEPOINT_HOOK is not set"
+      } >> "${DEFCONFIG}"
+      echo "[*] Enabled KSU + manual hooks in ${DEFCONFIG}."
+    else
+      echo "[*] KSU config already present in defconfig."
+    fi
   )
   echo "[*] Superuser driver integrated."
 fi
@@ -239,12 +265,17 @@ if [[ "${SU_TYPE}" != "none" ]]; then
     KCONFIG="$(find "${AOSP_DIR}/out" -name .config -path '*KERNEL*' 2>/dev/null | head -n 1 || true)"
   fi
   if [[ -n "${KCONFIG}" ]]; then
-    if grep -q '^CONFIG_KSU=y' "${KCONFIG}"; then
-      echo "[*] Verified CONFIG_KSU=y in built kernel config."
-    else
+    if ! grep -q '^CONFIG_KSU=y' "${KCONFIG}"; then
       echo "Error: CONFIG_KSU=y missing from ${KCONFIG}; ROM would ship without root." >&2
       exit 1
     fi
+    # The driver alone is not enough: without the manual hooks it builds but
+    # never intercepts anything, which also yields a root-less ROM.
+    if ! grep -q '^CONFIG_KSU_MANUAL_HOOK=y' "${KCONFIG}"; then
+      echo "Error: CONFIG_KSU_MANUAL_HOOK=y missing from ${KCONFIG}; hooks would be inactive." >&2
+      exit 1
+    fi
+    echo "[*] Verified CONFIG_KSU=y and CONFIG_KSU_MANUAL_HOOK=y in built kernel config."
   else
     echo "[!] Warning: built kernel .config not found; could not verify CONFIG_KSU." >&2
   fi
