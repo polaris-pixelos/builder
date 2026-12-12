@@ -1,0 +1,70 @@
+From 6312c9dd9ff0959fddb4a43097c61d6c9c7b9e6c Mon Sep 17 00:00:00 2001
+From: arisvia <160387885+arisvia@users.noreply.github.com>
+Date: Sat, 12 Dec 2026 10:16:17 +0000
+Subject: [PATCH] SystemUI: display NetworkTraffic in clean single-line style
+
+---
+ .../com/android/internal/statusbar/NetworkTraffic.java     | 4 +++-
+ core/res/res/values/custom_dimens.xml                      | 2 +-
+ packages/SystemUI/res/layout/status_bar.xml                | 7 ++++---
+ 3 files changed, 8 insertions(+), 5 deletions(-)
+
+diff --git a/core/java/com/android/internal/statusbar/NetworkTraffic.java b/core/java/com/android/internal/statusbar/NetworkTraffic.java
+index c653dd4..4e40c90 100644
+--- a/core/java/com/android/internal/statusbar/NetworkTraffic.java
++++ b/core/java/com/android/internal/statusbar/NetworkTraffic.java
+@@ -110,6 +110,8 @@ public class NetworkTraffic extends TextView {
+         mTextSize = resources.getDimensionPixelSize(R.dimen.net_traffic_text_size);
+         setTypeface(Typeface.create(resources.getString(
+                 com.android.internal.R.string.config_headlineFontFamily), Typeface.BOLD));
++        setSingleLine(true);
++        setFontFeatureSettings("tnum");
+ 
+         mNetworkTrafficIsVisible = false;
+ 
+@@ -267,7 +269,7 @@ public class NetworkTraffic extends TextView {
+ 
+                 if (unitid != 0) {
+                     unit = mContext.getString(unitid);
+-                    return value + "\n" + unit;
++                    return value + " " + unit;
+                 } else {
+                     return value;
+                 }
+diff --git a/core/res/res/values/custom_dimens.xml b/core/res/res/values/custom_dimens.xml
+index 9722fda..a4c4c40 100644
+--- a/core/res/res/values/custom_dimens.xml
++++ b/core/res/res/values/custom_dimens.xml
+@@ -1,6 +1,6 @@
+ <?xml version="1.0" encoding="utf-8"?>
+ <resources>
+-    <dimen name="net_traffic_text_size">8sp</dimen>
++    <dimen name="net_traffic_text_size">12sp</dimen>
+ 
+     <!-- Default line spacing multiplier between hours and minutes of the keyguard clock -->
+     <item name="keyguard_clock_line_spacing_scale" type="dimen" format="float">.7</item>
+diff --git a/packages/SystemUI/res/layout/status_bar.xml b/packages/SystemUI/res/layout/status_bar.xml
+index 9f7a6d7..4add5d6 100644
+--- a/packages/SystemUI/res/layout/status_bar.xml
++++ b/packages/SystemUI/res/layout/status_bar.xml
+@@ -156,14 +156,15 @@
+                     android:layout_height="wrap_content"
+                     android:layoutDirection="ltr"
+                     android:gravity="center"
+-                    android:paddingLeft="2dp"
++                    android:paddingStart="2dp"
++                    android:paddingEnd="4dp"
+                     >
+                     <com.android.internal.statusbar.NetworkTraffic
+                         android:id="@+id/network_traffic"
+                         android:layout_width="wrap_content"
+                         android:layout_height="match_parent"
+-                        android:maxLines="2"
+-                        android:gravity="center"
++                        android:maxLines="1"
++                        android:gravity="center_vertical|end"
+                     />
+                 </com.android.systemui.statusbar.CustomStatusBarItemHolder>
+ 
+-- 
+2.39.5

@@ -1,6 +1,6 @@
 # Android 17 (`PixelOS seventeen`) + Linux 4.19 补丁说明
 
-本目录按 AOSP 相对路径组织（共 **12** 枚最小补丁），由 [`scripts/apply-patches.sh`](../scripts/apply-patches.sh) 自动幂等合入。
+本目录按 AOSP 相对路径组织（共 **13** 枚最小补丁），由 [`scripts/apply-patches.sh`](../scripts/apply-patches.sh) 自动幂等合入。
 
 ## 当前默认合入的补丁
 
@@ -15,6 +15,7 @@
 | `system/media/audio_route` | `0001-libaudioroute-add-Soong-option-for-legacy-struct-ctl.patch` | 本地 (`polaris-pixelos`) | 新增 `libaudioroute:legacy_ctl_values` Soong 开关保留旧版 `struct ctl_values` ABI，兼容预编译 `libaudioroute_ext.so`。 |
 | `frameworks/base` | `0001-bootanimation-fit-oversized-animations-uniformly-wit.patch` | 本地 (`polaris-pixelos`) | 在 `BootAnimation.cpp` 按显示边界等比缩放超大开机动画，修复 `1080x2424` 动画在 `1080x2160` 屏底部裁切。 |
 | `frameworks/base` | `0002-SystemUI-keep-native-NavigationBar-on-handheld-phone.patch` | 本地 (`polaris-pixelos`) | 单手非大屏手机保持原生 `NavigationBar`，解决 `enable_taskbar_on_phones` 下三键导航被挤压裁切的问题。 |
+| `frameworks/base` | `0003-SystemUI-display-NetworkTraffic-in-clean-single-line.patch` | 本地 (`polaris-pixelos`) | 将状态栏网速指示器改为 12sp 单行等宽数字（`tnum`）显示，消除 8sp 双行堆叠观感。 |
 | `packages/apps/Settings` | `0001-ChargingControl-add-bypass-charging-toggle.patch` | 本地 (`polaris-pixelos`) | 在原生「充电控制」页集成与 `HealthInterface` 互斥的旁路供电开关，去除与 `XiaomiParts` 的重复入口。 |
 | `packages/apps/Settings` | `0002-Settings-add-Simplified-Chinese-translations-for-cus.patch` | 本地 (`polaris-pixelos`) | 为 PixelOS 缺失简体中文的 `custom_strings.xml`（343 项）与 `custom_plurals.xml`（热点最大连接数摘要）补全 `values-zh-rCN` 翻译。 |
 | `packages/apps/Settings` | `0003-Settings-move-Spoofing-to-Security-and-Privacy.patch` | 本地 (`polaris-pixelos`) | 将「伪装 (`Spoofing`)」从开发者选项移至「设置 → 安全与隐私 → 更多安全与隐私设置」，关闭开发者选项也可访问与搜索。 |
