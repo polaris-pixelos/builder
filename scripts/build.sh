@@ -204,7 +204,7 @@ if [[ "${SU_TYPE}" != "none" ]]; then
   (
     cd "${KERNEL_SRC_DIR}"
     # Idempotent: setup.sh clones drivers/kernelsu; skip if already integrated.
-    if [[ -d drivers/kernelsu || -d KernelSU ]]; then
+    if [[ -d drivers/kernelsu && -f drivers/kernelsu/Kconfig ]]; then
       echo "[*] Superuser driver already present in kernel tree; skipping setup."
     else
       curl -LSs "${SU_SETUP_URL}" | bash -
@@ -224,7 +224,9 @@ if [[ "${SU_TYPE}" != "none" ]]; then
       echo "Error: defconfig not found at ${DEFCONFIG}" >&2
       exit 1
     fi
-    if ! grep -q '^CONFIG_KSU=y' "${DEFCONFIG}"; then
+    # Gate on the hook symbol, not just CONFIG_KSU: a previous partial append
+    # (or a defconfig that already carried CONFIG_KSU) must still get the hooks.
+    if ! grep -q '^CONFIG_KSU_MANUAL_HOOK=y' "${DEFCONFIG}"; then
       {
         echo ""
         echo "# Superuser driver (injected by builder/scripts/build.sh)"
