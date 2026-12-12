@@ -158,6 +158,13 @@
    - 下一步：从 android13-5.15 回移植 freeze notification 至 4.19（中低优，非崩溃），需 CI 重编内核验证；不宜盲写未测补丁。
 8. **少量非阻塞 `avc: denied` 收口（低优，`2026-12-10` 实测）**：
    - **已落地（`2026-12-10`，修正架构）**：avc 收口改放**设备 vendor sepolicy**（`trees/device/xiaomi/sdm845-common/sepolicy/vendor/`，自维护）：`hal_fingerprint_default.te`（`sysfs_rtc`/`vendor_sysfs_spss`）、`hal_health_default.te`（`vendor_soc_name_prop`）、新增 `hal_graphics_composer_default.te`（`vendor_dpps_prop`）、`vendor_init.te`（`xiaomiparts_perf_prop`/`xiaomiparts_pay_prop`）。原 `patches/system/sepolicy/0003` 把 vendor 类型 allow 误放 plat private，致 `plat_sepolicy.cil` 编译失败（`unknown type sysfs_wireless_supply`），已删除。**遗留（非阻塞）**：`system_suspend→sysfs_wireless_supply`（plat private 域 × vendor 类型，需把该 sysfs 类型改 product-public 或重标 genfs 才能表达）、`vendor_init→init_service_status_private_prop`（plat private 类型）暂缓。重编后验证 `logcat -b all | grep 'avc: denied'` 已收口组消失。
+8a2. **交付分工与刷机顺序（2026-12-12 定稿）**：**内核 CI 出带 BakaSU 的包，ROM 保持纯净**（用户明确要求）。
+   - `build-kernel.yml`：clone → 注入 BakaSU（`setup.sh` + manual hook）→ 校验 `CONFIG_KSU=y` → 出签名 AnyKernel zip + `boot-nightly.img`。当前 pin `e8f0dcf09`（含 NFC/panic 修复 + BT 三组探针）。
+   - `build-rom.yml` / `scripts/build.sh`：**零 SU 引用**（`grep -c` = 0 已核实），内联编干净内核并打进 OTA zip。含 display 三提交 `c191502`/`9cd0822`/`0adf2f1`（vsync latch 修复 + 自愈 + 注释校正）；sync 于 `06:0x` 执行、晚于 `03:13:55Z` 的最后推送，已确认带上。
+   - **刷机顺序：先纯净 ROM，再 BakaSU zip**。BakaSU zip 是 AnyKernel 式安装器（dd 出当前 boot → magiskboot 换内核 → 回写），故 ROM 的干净 boot 会被正确替换，两者不冲突；反序会被 ROM 覆盖掉 root。
+   - 帧率修复只在 display HAL（随 ROM 走），**单刷内核不改善帧率**；`/vendor` 为 EROFS 只读 + user 构建（`ro.debuggable=0`），无法热替换 HAL 做快速验证。
+   - 下载工具 `.cache/pdl.py`：12 连接分段并发 + 每段独立续传，64 MB boot.img **约 3 分钟**（单线程 23 分钟）。NDM 无 CLI/URL protocol 接口，无法脚本驱动。**校验前须确认无其他进程在写同一文件**——本轮曾因旧单线程循环持续追加导致 size 变大、SHA256 失配。
+
 8b. **`cacert@1.0::IService` 缺失致 GNSS 无限 getService 循环（中优，`2026-12-12` 新发现）**：
    - 现象：`xtra-daemon`（pid 1558，GNSS xtra 星历下载）在 `getService()` 上**死等** `vendor.qti.hardware.cacert@1.0::IService/default`，**每秒重试一次**并刷满内核 ring buffer——当日 dmesg 8503 行中 **2465 行（29%）** 是 `init: Control message: Could not find 'vendor.qti.hardware.cacert@1.0::IService/default' for ctl.interface_start`。
    - 根因：**vendor VINTF manifest 声明了该 HAL 但二进制不存在**——`/vendor/etc/vintf/manifest.xml` 有 `<name>vendor.qti.hardware.cacert</name> @1.0::IService/default`，而 `/vendor/bin/hw/` 无 cacert 服务、`/vendor/etc/init/*.rc` 无对应 service 定义。`hwservicemanager` 试图按 lazy HAL 拉起 → init 找不到 → `PROP_ERROR_HANDLE_CONTROL_MESSAGE (0x20)` → 客户端 1 s 后重试，永久循环。
