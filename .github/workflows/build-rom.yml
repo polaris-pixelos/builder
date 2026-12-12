@@ -31,6 +31,17 @@ on:
           - 'userdebug'
           - 'user'
           - 'eng'
+      su_type:
+        description: 'Superuser driver baked into the ROM kernel (bakasu / sukisu / ksu_next / ksu / none)'
+        required: false
+        default: 'bakasu'
+        type: choice
+        options:
+          - 'bakasu'
+          - 'sukisu'
+          - 'ksu_next'
+          - 'ksu'
+          - 'none'
       release_mode:
         description: 'Publish Mode (r2: full zip to R2 + boot.img to base-assets; github_release: split >2GiB; local_only)'
         required: true
@@ -450,6 +461,9 @@ jobs:
         id: build_rom
         env:
           R2_PUBLIC_URL: ${{ vars.R2_PUBLIC_URL }}
+          # The ROM packages its own boot.img, so the Superuser driver must be
+          # integrated here too or flashing the ROM would strip root.
+          SU_TYPE: ${{ inputs.su_type || 'bakasu' }}
         run: |
           BUILD_ARGS=(
             --aosp-dir "$AOSP_DIR"

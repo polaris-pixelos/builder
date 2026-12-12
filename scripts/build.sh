@@ -175,6 +175,48 @@ source build/envsetup.sh
 breakfast polaris "${VARIANT}"
 set -u
 
+# 3b. Integrate BakaSU into the inline kernel build.
+#
+# The ROM builds the kernel from TARGET_KERNEL_SOURCE (kernel/xiaomi/sdm845) and
+# packages the resulting boot.img into the OTA zip. The Superuser driver is NOT
+# committed to the kernel repo -- build-kernel.yml injects it at build time --
+# so without this step the ROM zip would ship a clean kernel and silently strip
+# root from a device that was previously running a BakaSU boot image.
+#
+# Mirrors the "Integrate Superuser Driver" step in build-kernel.yml. Native
+# manual hooks (ksu_handle_execveat) are already present in fs/exec.c, so no
+# manual-hook patch is needed.
+SU_TYPE="${SU_TYPE:-bakasu}"
+KERNEL_SRC_DIR="${AOSP_DIR}/kernel/xiaomi/sdm845"
+if [[ "${SU_TYPE}" != "none" ]]; then
+  if [[ ! -d "${KERNEL_SRC_DIR}" ]]; then
+    echo "Error: SU_TYPE=${SU_TYPE} but kernel source missing at ${KERNEL_SRC_DIR}" >&2
+    exit 1
+  fi
+  echo "[*] Integrating Superuser driver (${SU_TYPE}) into ${KERNEL_SRC_DIR}..."
+  case "${SU_TYPE}" in
+    bakasu)   SU_SETUP_URL="https://raw.githubusercontent.com/Baka-SU/BakaSU/main/kernel/setup.sh" ;;
+    sukisu)   SU_SETUP_URL="https://raw.githubusercontent.com/SukiSU-Ultra/SukiSU-Ultra/main/kernel/setup.sh" ;;
+    ksu_next) SU_SETUP_URL="https://raw.githubusercontent.com/rifsxd/KernelSU-Next/next/kernel/setup.sh" ;;
+    ksu)      SU_SETUP_URL="https://raw.githubusercontent.com/tiann/KernelSU/main/kernel/setup.sh" ;;
+    *) echo "Error: unknown SU_TYPE=${SU_TYPE}" >&2; exit 1 ;;
+  esac
+  (
+    cd "${KERNEL_SRC_DIR}"
+    # Idempotent: setup.sh clones drivers/kernelsu; skip if already integrated.
+    if [[ -d drivers/kernelsu || -d KernelSU ]]; then
+      echo "[*] Superuser driver already present in kernel tree; skipping setup."
+    else
+      curl -LSs "${SU_SETUP_URL}" | bash -
+    fi
+    if ! grep -q 'ksu_handle_execveat' fs/exec.c; then
+      echo "Error: manual execve hook missing from fs/exec.c after integration." >&2
+      exit 1
+    fi
+  )
+  echo "[*] Superuser driver integrated."
+fi
+
 if [[ ${INSTALLCLEAN} -eq 1 ]]; then
   echo "[*] Running m installclean..."
   m installclean
@@ -187,6 +229,26 @@ fi
 
 echo "[*] Starting PixelOS seventeen build for polaris (${VARIANT})..."
 m pixelos
+
+# Verify the Superuser driver actually survived into the built kernel. A silent
+# drop (e.g. olddefconfig pruning CONFIG_KSU) would otherwise ship a root-less
+# ROM that strips root on flash.
+if [[ "${SU_TYPE}" != "none" ]]; then
+  KCONFIG="$(ls -1t "${AOSP_DIR}"/out/target/product/polaris/obj/KERNEL_OBJ/.config 2>/dev/null | head -n 1 || true)"
+  if [[ -z "${KCONFIG}" ]]; then
+    KCONFIG="$(find "${AOSP_DIR}/out" -name .config -path '*KERNEL*' 2>/dev/null | head -n 1 || true)"
+  fi
+  if [[ -n "${KCONFIG}" ]]; then
+    if grep -q '^CONFIG_KSU=y' "${KCONFIG}"; then
+      echo "[*] Verified CONFIG_KSU=y in built kernel config."
+    else
+      echo "Error: CONFIG_KSU=y missing from ${KCONFIG}; ROM would ship without root." >&2
+      exit 1
+    fi
+  else
+    echo "[!] Warning: built kernel .config not found; could not verify CONFIG_KSU." >&2
+  fi
+fi
 
 OUT_DIR_TARGET="${AOSP_DIR}/out/target/product/polaris"
 ZIP_FILE="$(ls -1t "${OUT_DIR_TARGET}"/PixelOS_*.zip 2>/dev/null | head -n 1 || true)"
