@@ -175,94 +175,6 @@ source build/envsetup.sh
 breakfast polaris "${VARIANT}"
 set -u
 
-# 3b. Integrate BakaSU into the inline kernel build.
-#
-# The ROM builds the kernel from TARGET_KERNEL_SOURCE (kernel/xiaomi/sdm845) and
-# packages the resulting boot.img into the OTA zip. The Superuser driver is NOT
-# committed to the kernel repo -- build-kernel.yml injects it at build time --
-# so without this step the ROM zip would ship a clean kernel and silently strip
-# root from a device that was previously running a BakaSU boot image.
-#
-# Mirrors the "Integrate Superuser Driver" step in build-kernel.yml. Native
-# manual hooks (ksu_handle_execveat) are already present in fs/exec.c, so no
-# manual-hook patch is needed.
-SU_TYPE="${SU_TYPE:-bakasu}"
-KERNEL_SRC_DIR="${AOSP_DIR}/kernel/xiaomi/sdm845"
-if [[ "${SU_TYPE}" != "none" ]]; then
-  if [[ ! -d "${KERNEL_SRC_DIR}" ]]; then
-    echo "Error: SU_TYPE=${SU_TYPE} but kernel source missing at ${KERNEL_SRC_DIR}" >&2
-    exit 1
-  fi
-  echo "[*] Integrating Superuser driver (${SU_TYPE}) into ${KERNEL_SRC_DIR}..."
-  case "${SU_TYPE}" in
-    bakasu)   SU_SETUP_URL="https://raw.githubusercontent.com/Baka-SU/BakaSU/main/kernel/setup.sh" ;;
-    sukisu)   SU_SETUP_URL="https://raw.githubusercontent.com/SukiSU-Ultra/SukiSU-Ultra/main/kernel/setup.sh" ;;
-    ksu_next) SU_SETUP_URL="https://raw.githubusercontent.com/rifsxd/KernelSU-Next/next/kernel/setup.sh" ;;
-    ksu)      SU_SETUP_URL="https://raw.githubusercontent.com/tiann/KernelSU/main/kernel/setup.sh" ;;
-    *) echo "Error: unknown SU_TYPE=${SU_TYPE}" >&2; exit 1 ;;
-  esac
-  (
-    cd "${KERNEL_SRC_DIR}"
-    # Idempotent: setup.sh clones drivers/kernelsu; skip if already integrated.
-    if [[ -d drivers/kernelsu && -f drivers/kernelsu/Kconfig ]]; then
-      echo "[*] Superuser driver already present in kernel tree; skipping setup."
-    else
-      curl -LSs "${SU_SETUP_URL}" | bash -
-    fi
-    if ! grep -q 'ksu_handle_execveat' fs/exec.c; then
-      echo "Error: manual execve hook missing from fs/exec.c after integration." >&2
-      exit 1
-    fi
-
-    # CONFIG_KSU defaults to y, but KSU_MANUAL_HOOK and the auto-hooks do NOT.
-    # build-kernel.yml enables them explicitly via scripts/config; the ROM
-    # instead appends them to the defconfig, which AndroidKernel.mk feeds
-    # through oldconfig. Without this the driver would compile but its hooks
-    # would be inactive (no root).
-    DEFCONFIG="arch/arm64/configs/vendor/xiaomi/polaris_defconfig"
-    if [[ ! -f "${DEFCONFIG}" ]]; then
-      echo "Error: defconfig not found at ${DEFCONFIG}" >&2
-      exit 1
-    fi
-    # Gate on the hook symbol, not just CONFIG_KSU: a previous partial append
-    # (or a defconfig that already carried CONFIG_KSU) must still get the hooks.
-    if ! grep -q '^CONFIG_KSU_MANUAL_HOOK=y' "${DEFCONFIG}"; then
-      {
-        echo ""
-        echo "# Superuser driver (injected by builder/scripts/build.sh)"
-        echo "CONFIG_KSU=y"
-        echo "CONFIG_KSU_MANUAL_HOOK=y"
-        echo "CONFIG_KSU_MANUAL_HOOK_AUTO_SETUID_HOOK=y"
-        echo "CONFIG_KSU_MANUAL_HOOK_AUTO_INITRC_HOOK=y"
-        echo "CONFIG_KSU_MANUAL_HOOK_AUTO_INPUT_HOOK=y"
-        echo "# CONFIG_KSU_TRACEPOINT_HOOK is not set"
-      } >> "${DEFCONFIG}"
-      echo "[*] Enabled KSU + manual hooks in ${DEFCONFIG}."
-    else
-      echo "[*] KSU config already present in defconfig."
-    fi
-  )
-
-  # AndroidKernel.mk's $(KERNEL_CONFIG) rule depends only on $(KERNEL_OUT), not
-  # on the defconfig, so a restored out/ cache would keep a stale .config and
-  # silently ignore the symbols appended above. Drop the cached kernel config
-  # and image so the kernel is reconfigured and rebuilt with the hooks active.
-  # KERNEL_OBJ lives under obj/KERNEL_OBJ or obj/kernel/<name> depending on the
-  # AndroidKernel.mk branch, so discover it rather than hardcoding.
-  while IFS= read -r kcfg; do
-    [[ -n "${kcfg}" ]] || continue
-    if ! grep -q '^CONFIG_KSU_MANUAL_HOOK=y' "${kcfg}"; then
-      kobj="$(dirname "${kcfg}")"
-      echo "[*] Removing stale cached kernel config (no KSU manual hooks): ${kcfg}"
-      rm -f "${kcfg}"
-      rm -f "${kobj}/arch/arm64/boot/Image" "${kobj}/arch/arm64/boot/Image.gz" \
-            "${kobj}/arch/arm64/boot/Image.gz-dtb"
-    fi
-  done < <(find "${AOSP_DIR}/out/target/product/polaris/obj" -maxdepth 3 -name .config \
-             -path '*KERNEL*' 2>/dev/null || true)
-  echo "[*] Superuser driver integrated."
-fi
-
 if [[ ${INSTALLCLEAN} -eq 1 ]]; then
   echo "[*] Running m installclean..."
   m installclean
@@ -275,31 +187,6 @@ fi
 
 echo "[*] Starting PixelOS seventeen build for polaris (${VARIANT})..."
 m pixelos
-
-# Verify the Superuser driver actually survived into the built kernel. A silent
-# drop (e.g. olddefconfig pruning CONFIG_KSU) would otherwise ship a root-less
-# ROM that strips root on flash.
-if [[ "${SU_TYPE}" != "none" ]]; then
-  KCONFIG="$(ls -1t "${AOSP_DIR}"/out/target/product/polaris/obj/KERNEL_OBJ/.config 2>/dev/null | head -n 1 || true)"
-  if [[ -z "${KCONFIG}" ]]; then
-    KCONFIG="$(find "${AOSP_DIR}/out" -name .config -path '*KERNEL*' 2>/dev/null | head -n 1 || true)"
-  fi
-  if [[ -n "${KCONFIG}" ]]; then
-    if ! grep -q '^CONFIG_KSU=y' "${KCONFIG}"; then
-      echo "Error: CONFIG_KSU=y missing from ${KCONFIG}; ROM would ship without root." >&2
-      exit 1
-    fi
-    # The driver alone is not enough: without the manual hooks it builds but
-    # never intercepts anything, which also yields a root-less ROM.
-    if ! grep -q '^CONFIG_KSU_MANUAL_HOOK=y' "${KCONFIG}"; then
-      echo "Error: CONFIG_KSU_MANUAL_HOOK=y missing from ${KCONFIG}; hooks would be inactive." >&2
-      exit 1
-    fi
-    echo "[*] Verified CONFIG_KSU=y and CONFIG_KSU_MANUAL_HOOK=y in built kernel config."
-  else
-    echo "[!] Warning: built kernel .config not found; could not verify CONFIG_KSU." >&2
-  fi
-fi
 
 OUT_DIR_TARGET="${AOSP_DIR}/out/target/product/polaris"
 ZIP_FILE="$(ls -1t "${OUT_DIR_TARGET}"/PixelOS_*.zip 2>/dev/null | head -n 1 || true)"
