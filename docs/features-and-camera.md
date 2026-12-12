@@ -17,7 +17,7 @@
 ## 2. Pixel 原生保留 vs `XiaomiParts` 设备增强
 
 遵照「**保留 PixelOS 原滋原味、零侵入式框架魔改**」原则：
-- **原生态功能交给 PixelOS**：保留 Pixel Launcher、ThemePicker、Game Dashboard、原生状态栏网速与双击息屏、Play Integrity 覆写（[已移至「更多安全与隐私设置」](../patches/packages/apps/Settings/0003-Settings-move-Spoofing-to-Security-and-Privacy.patch)）、`ParanoidSense` 人脸解锁与原生「充电控制」（[已合入旁路供电开关](../patches/packages/apps/Settings/0001-ChargingControl-add-bypass-charging-toggle.patch)）。
+- **原生态功能交给 PixelOS**：保留 Pixel Launcher、ThemePicker、Game Dashboard、原生状态栏网速与双击息屏、原生 **LiveDisplay**（通过 `vendor.lineage.livedisplay-service.sdm` 提供色彩配置文件与 HSIC 画面调节）、Play Integrity 覆写（[已移至「更多安全与隐私设置」](../patches/packages/apps/Settings/0003-Settings-move-Spoofing-to-Security-and-Privacy.patch)）、`ParanoidSense` 人脸解锁与原生「充电控制」（[已合入旁路供电开关](../patches/packages/apps/Settings/0001-ChargingControl-add-bypass-charging-toggle.patch)）。
 - **`XiaomiParts` 仅承载硬件/系统专属能力**（位于 [trees/device/xiaomi/sdm845-common/parts/](../trees/device/xiaomi/sdm845-common/parts/)，已去除全局 `persistent="true"` 并全部统一为 PixelOS 17 `SettingsBasePreferenceFragment` M3 卡片风格）：
 
 | 模块 | 实现位置 | 功能与底层接口 |
@@ -25,6 +25,5 @@
 | **旁路供电快捷磁贴** | `charging/` | 保留状态栏 Quick Settings 旁路开关磁贴，直调 `IChargingControl/default`（内核 `charging_enabled` 不断 VBUS）并与原生限电互斥；完整限电 UI 统一在系统「充电控制」页。 |
 | **指纹支付按需开关** | `pay/` | 位于「安全与隐私 → 更多安全与隐私设置」，控制微信 Soter / 支付宝 IFAA（默认关闭 = 0 常驻进程），通过 `persist.sys.xiaomi.pay.*` 按需启停。 |
 | **设备性能与优化** | `perf/`、`thermal/` | 位于「设置 → 系统」统一入口：支持内核预设切换（省电/均衡/性能 → `init.qcom.power.rc`）、RAM Plus（ZRAM 关闭/2G/3G/4G 及 LZ4/ZSTD → `init.polaris.zram.rc`）及 PixelOS M3 分应用温控（`sconfig`）。 |
-| **高通 SDM 屏幕色彩** | `display/` | 通过 `vendor.lineage.livedisplay-service.sdm` 提供色彩模式与 HSIC 调节（未采用内核 KCAL）。 |
 | **杜比全景声（Dolby Atmos）** | `dolby/` | 位于「设置 → 声音与振动」（无桌面图标、随总开关按需启停），完全替代老旧 Dirac；底层采用 32 位 `libswdap.so` + 64 位 `dms@2.0` 服务。 |
 | **Ambient Display 感知** | `doze/` | 提供抬手亮屏、接近唤醒与口袋防误触（联动系统 `doze.pulse`）。 |

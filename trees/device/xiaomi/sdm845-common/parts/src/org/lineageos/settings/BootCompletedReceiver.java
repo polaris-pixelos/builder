@@ -22,7 +22,6 @@ import android.content.Context;
 import android.content.Intent;
 import android.util.Log;
 
-import org.lineageos.settings.display.DisplayColorUtils;
 import org.lineageos.settings.dolby.DolbyService;
 import org.lineageos.settings.doze.DozeUtils;
 import org.lineageos.settings.pay.FingerprintPayUtils;
@@ -39,7 +38,6 @@ public class BootCompletedReceiver extends BroadcastReceiver {
         DolbyService.syncState(context);
         DozeUtils.checkDozeService(context);
         ThermalUtils.startService(context);
-        DisplayColorUtils.restore(context);
         FingerprintPayUtils.syncState(context);
     }
 }

@@ -80,22 +80,6 @@
     <string name="fingerprint_pay_alipay_summary">启用小米 IFAA 支付服务</string>
     <string name="fingerprint_pay_footer">关闭以上服务不会影响系统锁屏指纹与 Android 原生生物识别。</string>
 
-    <!-- SDM Display color -->
-    <string name="display_color_title">屏幕色彩</string>
-    <string name="display_color_summary">色彩模式与画面参数调节</string>
-    <string name="display_color_status_unavailable">LiveDisplay SDM HAL 不可用</string>
-    <string name="display_color_mode_category">色彩配置文件</string>
-    <string name="display_color_mode_title">显示模式</string>
-    <string name="display_color_mode_standard">标准</string>
-    <string name="display_color_mode_srgb">sRGB</string>
-    <string name="display_color_pa_category">画面调节 (HSIC)</string>
-    <string name="display_pa_hue_title">色调</string>
-    <string name="display_pa_saturation_title">饱和度</string>
-    <string name="display_pa_intensity_title">明度</string>
-    <string name="display_pa_contrast_title">对比度</string>
-    <string name="display_pa_reset_title">重置画面调节</string>
-    <string name="display_pa_reset_summary">恢复硬件默认 HSIC 参数</string>
-
     <!-- Doze help dialog -->
     <string name="doze_settings_help_title">帮助</string>
     <string name="doze_settings_help_text">这些功能利用传感器事件在息屏状态下显示通知。仅当收到通知时才会启用对应传感器，从而降低功耗；拿起手机、挥手或从口袋取出时可短暂唤醒屏幕预览通知。</string>

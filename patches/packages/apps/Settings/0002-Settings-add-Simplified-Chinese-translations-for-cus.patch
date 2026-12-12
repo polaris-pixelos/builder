@@ -5,8 +5,10 @@ Subject: [PATCH 2/2] Settings: add Simplified Chinese translations for custom
  strings
 
 ---
+ res/values-zh-rCN/custom_plurals.xml |  17 +
  res/values-zh-rCN/custom_strings.xml | 480 +++++++++++++++++++++++++++
- 1 file changed, 480 insertions(+)
+ 2 files changed, 497 insertions(+)
+ create mode 100644 res/values-zh-rCN/custom_plurals.xml
  create mode 100644 res/values-zh-rCN/custom_strings.xml
 
 diff --git a/res/values-zh-rCN/custom_strings.xml b/res/values-zh-rCN/custom_strings.xml
@@ -494,6 +496,29 @@ index 0000000..79b19e6
 +    <string name="spoof_show_system">显示系统应用</string>
 +    <string name="spoof_filter">筛选</string>
 +    <string name="spoof_no_apps">没有匹配的应用</string>
++</resources>
+diff --git a/res/values-zh-rCN/custom_plurals.xml b/res/values-zh-rCN/custom_plurals.xml
+new file mode 100644
+index 0000000..1111111
+--- /dev/null
++++ b/res/values-zh-rCN/custom_plurals.xml
+@@ -0,0 +1,17 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!-- Copyright (C) 2020-2023 PixelOS
++     Licensed under the Apache License, Version 2.0 (the "License");
++     you may not use this file except in compliance with the License.
++     You may obtain a copy of the License at
++          http://www.apache.org/licenses/LICENSE-2.0
++     Unless required by applicable law or agreed to in writing, software
++     distributed under the License is distributed on an "AS IS" BASIS,
++     WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
++     See the License for the specific language governing permissions and
++     limitations under the License.
++-->
++<resources xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
++    <plurals name="wifi_hotspot_client_limit_summary">
++        <item quantity="other">最多允许 <xliff:g id="device_num">%1$d</xliff:g> 台设备连接到此热点</item>
++    </plurals>
 +</resources>
 -- 
 2.56.1.windows.1

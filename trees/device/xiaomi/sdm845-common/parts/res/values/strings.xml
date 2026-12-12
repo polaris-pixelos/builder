@@ -90,22 +90,6 @@
     <string name="fingerprint_pay_alipay_summary">Enable Xiaomi IFAA payment service</string>
     <string name="fingerprint_pay_footer">Standard Android lockscreen and Play biometrics are unaffected when these services are disabled.</string>
 
-    <!-- SDM Display color -->
-    <string name="display_color_title">Display color</string>
-    <string name="display_color_summary">Color profile and picture tuning</string>
-    <string name="display_color_status_unavailable">LiveDisplay SDM HAL is unavailable</string>
-    <string name="display_color_mode_category">Color profile</string>
-    <string name="display_color_mode_title">Display mode</string>
-    <string name="display_color_mode_standard">Standard</string>
-    <string name="display_color_mode_srgb">sRGB</string>
-    <string name="display_color_pa_category">Picture adjustment (HSIC)</string>
-    <string name="display_pa_hue_title">Hue</string>
-    <string name="display_pa_saturation_title">Saturation</string>
-    <string name="display_pa_intensity_title">Intensity</string>
-    <string name="display_pa_contrast_title">Contrast</string>
-    <string name="display_pa_reset_title">Reset picture adjustment</string>
-    <string name="display_pa_reset_summary">Restore hardware default HSIC values</string>
-
     <!-- Doze help dialog (removed from Lineage 24 devicesettings resources) -->
     <string name="doze_settings_help_title">Help</string>
     <string name="doze_settings_help_text">These features use sensor events to show ambient display notifications. The selected sensor is enabled only when a notification arrives, helping reduce battery usage. Pick-up, hand-wave, and pocket gestures can wake the screen briefly to show notifications.</string>
