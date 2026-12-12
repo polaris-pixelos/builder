@@ -50,7 +50,42 @@
      - HAL 开路径（`hardware/xiaomi` lineage-24.0 `aidl/fingerprint/Fingerprint.cpp`）：构造函数遍历 `kModules={fortsense,fpc,fpc_fod,goodix,...}`，`openFingerprintHal()`→`hw_get_module_by_class`→`fingerprint_open`（闭源 `fingerprint.fpc.sdm845.so`）。**全部失败才设 `fp.vendor=none`**；polaris 用 `fpc`（`persist.vendor.fingerprint.type=rear`，DT `fpc,fpc1020` irq=tlmm121）。
      - 内核侧正常：`fpc1020_tee.c` probe ok、`device_prepare` 上电（`vdd_ana` 用 dummy regulator——polaris DT **无 `vdd_ana-supply`**，与 dipper 一致，非缺陷）、`hw_reset` 后 `IRQ after reset 0`、`fpcpol` TA 经 QSEECOM 加载成功（`App with id 2 now loaded`）。**TA 加载后 ~85–100ms 即 `disabled vdd_ana` 卸载** = 闭源 blob 在 hwid/OTP 校验失败后主动关电放弃。
      - `fpcpol.mdt/.bXX` 来自 **modem 分区** `/vendor/firmware_mnt/image/`（fstab 挂载，非 proprietary-files），TA 本体存在且能加载，排除"缺 TA"。
-     - **结论**：失败在闭源 fpc blob 的 hwid/OTP 阶段（TA 已加载但校验不过），非内核/SELinux/缺固件。`sysfs_rtc`/`vendor_sysfs_spss` avc 已收口（噪声）。**下一步需真机**：`strace -f -e trace=openat,ioctl /vendor/bin/hw/android.hardware.biometrics.fingerprint-service.xiaomi` 抓 blob 打开 `/dev/fpc1020`/`/dev/qseecom` 的 ioctl 返回码，并对比 MIUI 原厂 `fpcpol` TA 版本与 `/mnt/vendor/persist/fpc` 校准数据是否缺失/损坏（hwid/OTP 常依赖 persist 校准）。设备回连刷入新内核后再做。
+     - **`2026-12-12` 真机根因最终定位（推翻上文 hwid/OTP 假设，精确到 SCM 调用）**：开 `persist.log.tag.fpc_tac=V` + `fpc_fingerprint_hal=V` 后重启 HAL，拿到完整失败链：
+       ```
+       fpc_fingerprint_hal: fpc_hal_open
+       fpc_tac: fpc_hw_resource_init OK          ← 上电/复位正常
+       fpc1020: IRQ after reset 0
+       QSEECOM: qseecom_load_app: App (fpcpol) does'nt exist, loading apps for first time
+       scm_call failed: func id 0x72000101, ret: -2, syscall returns: 0xffffffffffffffff, 0x0, 0x0
+       QSEECOM: qseecom_load_app: scm_call to load app failed
+       QSEECOM: qseecom_ioctl: failed load_app request: -22
+       fpc_tac: fpc_tac_open start_app failed: -1   ← 失败点在此
+       fpc_fingerprint_hal: fpc_hal_open failed
+       ```
+       `0x72000101` = TZ app load（`SCM_SVC_TZSCHEDULER`/`QSEOS_APP_START_COMMAND`）。**`ret=-2` 已解码 = `SCM_EINVAL_ARG`（`drivers/soc/qcom/scm.c:26`，"参数无效"），经 `scm_remap_error()` 映射为 `-EINVAL`**；`desc.ret[0]=0xffffffffffffffff` 是 TZ 侧返回值。**故不是"加载配额/防重放限制"**（该猜测已作废），而是 **TZ 认为传入参数（最可能是 TA 镜像的物理地址/长度）无效**。失败在 TZ 拒绝加载 TA，不是 hwid/OTP 校验、不是 SELinux、不是缺固件。
+       - 调用链已核对：`qseecom_load_app`（`drivers/misc/qseecom.c:2907`）→ `qseecom_scm_call` → `qseecom_scm_call2` → `__qseecom_scm_call2_locked` → `scm_call2`；`load_req_64bit.phy_addr = (uint64_t)pa` 来自 `qseecom_vaddr_map()`。**注意 `qsee_version=0x1400000`** 走 64 位分支。
+       - 开机日志中的 `qseecom_register_heap_shmbridge: Could not get heap 26 info: No shmbridge created` 经查为**良性**（`qseecom.c:9607` 该分支 `return 0`），非失败因。
+     - **时序规律（多次 reboot 复现；是现象，非"配额"——见上文 EINVAL_ARG）**：每次 boot **前 2 次 `fpcpol` 加载成功，第 3 次起恒失败**：
+       - 开机 ~8.4 s 第 1 次 → `App with id 2 (fpcpol) now loaded` ✅ → ~130 ms 后 `__qseecom_unload_app: App (2) is unloaded`（blob 主动释放）
+       - 开机 ~20.0 s 第 2 次 → `App with id 3 now loaded` ✅ → ~65 ms 后 unload
+       - **此后任何一次（HAL 重启 / FP 服务重连）→ `scm_call ret=-2 (SCM_EINVAL_ARG)` 恒失败，直到下次 reboot**。疑与前两次 load/unload 后 **ION/dma-buf 物理地址或 cache 状态未正确复位**有关（`qseecom_vaddr_map` + `qseecom_dmabuf_cache_operations`），而非 TZ 计数限制。
+       - 全新 reboot 后前 2 次仍成功，证明**不是 TA 文件损坏或签名不符**（`fpcpol.mdt` 7004 B 与 `fpcdip.mdt` 同尺寸，`.b00`–`.b07` 齐全，2020-12-28 原厂时间戳）。
+     - **两次成功后 blob 仍放弃**：TA load 成功 → 创建 `uinput-fpc` input 设备 → **~70–130 ms 后 `disabled vdd_ana` + `Dropping the link to regulator.0`**，`fp.vendor` 最终仍为 `none`。说明**即便 TA 加载成功，blob 在后续握手/校验中仍失败**（这一段才是原 hwid/OTP 猜测可能成立的地方，但日志未打出细节）。
+     - **纠正两条旧结论**：① **`/dev/fpc1020` 本就不存在**——`techpack/xiaomi-sdm845/fingerprint/fpc_tee/fpc1020_tee.c`（`CONFIG_FINGERPRINT_FPC_TEE=y`，polaris.config:8）**不含任何 `device_create`/`misc_register`/`input_register`**，只提供 sysfs + IRQ；字符设备节点不是该驱动的职责。② blob 也**不开 `/dev/fpc1020`**：`strings fingerprint.fpc.sdm845.so` 只有 `/dev/uinput`、`/dev/ion`、`/data/vendor/fpc/user.db`、`/data/vendor/fpc_tpl/error_log`，TA 通信走 **`/dev/qseecom` ioctl**。故"strace `/dev/fpc1020`"的原计划无效。
+     - **附带事实**：`/mnt/vendor/persist/fpc` **不存在**；`/data/vendor/fpc/` 存在但**空**（无 `user.db`）；`/data/vendor/fpc_tpl/` 不存在。首次开机无校准数据属正常（未录入指纹），但需确认 blob 是否要求该目录预先存在。
+     - **strace 实测 ioctl 序列（已完成，`.cache/post-flash-20261212/`）**：`strace -f -e trace=ioctl,openat /vendor/bin/hw/android.hardware.biometrics.fingerprint-service.xiaomi` 抓到——
+       ```
+       openat("/dev/qseecom", O_RDWR) = 7
+       ioctl(7, _IOC(R|W, 0x97, 0xa, 0x4),  ...) = 0        # GET_QSEE_VERSION ok
+       ioctl(7, _IOC(R|W, 0x97, 0xf, 0x48), ...) = 0        # ok
+       ioctl(18,_IOC(R|W, 0x49, 0x0, 0x20), ...) = 0        # ION alloc ok
+       ioctl(18,_IOC(R|W, 0x49, 0x2, 0x8),  ...) = 0        # ION map ok
+       ioctl(7, _IOC(R|W, 0x97, 0x7, 0x54), ...) = -1 EINVAL  # ← LOAD_APP 失败
+       ioctl(18,_IOC(R|W, 0x49, 0x1, 0x4),  ...) = 0        # ION free
+       ```
+       **ION 分配/映射全部成功，唯一失败是 `QSEECOM_IOCTL_LOAD_APP_REQ`（magic 0x97 nr 7）**，与 dmesg 的 `scm_call ret=-2` 完全对应。**HAL 是 32 位进程**（size `0x54`=84 B = `compat_qseecom_load_img_req`），但已核对该 compat 结构与原生 `qseecom_load_img_req` **字段与尺寸完全一致**（`mdt_len/img_len/ifd_data_fd/img_name[64]/app_arch/app_id`），**故不是 compat 结构错配**。
+     - **已排除：TA 架构与 cmnlib 缺失**。`fpcpol.mdt` ELF header = `7f 45 4c 46 01 ... 03 00 28 00` → **class=01(ELFCLASS32)、machine=0x28(ARM)**，与 32 位 HAL 匹配（`cmnlib.mdt` 头完全相同）；`/vendor/firmware_mnt/image/` 下 **`cmnlib` 与 `cmnlib64` 的 `.mdt`+`.b00`–`.b05` 均齐全**。故 `app_arch`/cmnlib 路径不是失败因。
+     - **下一步（明确、可执行）**：① 在自维护内核 `qseecom_load_app` 的 SCM 调用前加 `pr_err` 打出 `mdt_len/img_len/phy_addr/app_arch`，**对比成功的前 2 次与失败的第 3 次**，定位哪个参数变了（重点 `qseecom_vaddr_map` 返回的 `pa` 是否仍落在 TZ 可访问的 `qseecom_ta_region`/`qseecom_region@0x8ab00000` 内，以及 `qseecom_dmabuf_cache_operations(CLEAN)` 是否生效）。② 抓 TA load **成功**那次的后续 qseecom ioctl（`send_mod_req` 等）看 blob 为何在 70–130 ms 后主动关电放弃。③ 建 `/data/vendor/fpc_tpl/` 目录让 blob 能写 `error_log` 拿内部错误码。**注意**：每次实验后必须 reboot 才能恢复前 2 次加载机会；`strace` 直接启动的 HAL 进程与 init 启动的实例不同，需 attach live pid 或让 init 重启后再抓。
 4. **NXP NFC 开机写失败与 HAL 崩溃（中优，`2026-12-10` 复现）**：
    - 现状：开机阶段 `nq-nci 1-0028` 连续打印 `nfc_write: failed to write -107`，`android.hardware.nfc-service.nxp`（`pid 701` / `3585`）`SIGABRT` 重启后才达到 `nfc.initialized=true`、`mState=on`，但 `nfc.core_reset_ntf_count` 仍为 `0`。
    - **根因已定位（`2026-12-10`）**：`-107=-ENOTCONN` 是 GENi I2C 从机 NACK（`i2c-qcom-geni.c` `I2C_NACK` 映射），NFCC 开机处于 standby。`nfcc_reboot()` 跨热重启保持 VEN 高电平 + `NXP_CORE_STANDBY={2F,00,01,01}` 使能 → 上一会话 standby 状态锁存 → 首个 `CORE_RESET` 被 NACK → 6 次重试→DL 模式失败→`SIGABRT`。缺 regulator 的 probe 消息为可选 DT 路径（与原厂一致，非真因）。
