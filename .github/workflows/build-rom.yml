@@ -32,15 +32,18 @@ on:
           - 'user'
           - 'eng'
       release_mode:
-        description: 'Publish Mode (nightly: rolling prerelease rom-nightly-polaris; release: formal tagged Release; r2: full zip to R2; local_only)'
+        description: 'Publish Mode (nightly: rolling GitHub prerelease rom-nightly-polaris / release: formal tagged GitHub Release)'
         required: true
         type: choice
         default: 'nightly'
         options:
           - 'nightly'
           - 'release'
-          - 'r2'
-          - 'local_only'
+      upload_r2:
+        description: 'Host full ROM zip on Cloudflare R2 (release only; GitHub Release links to R2 URL instead of split parts)'
+        required: false
+        type: boolean
+        default: false
       sync_source:
         description: 'Run repo sync via prepare-workspace.sh before building'
         required: false
@@ -113,14 +116,17 @@ jobs:
               missing=1
             fi
           done
-          if [ "${{ inputs.release_mode }}" != "local_only" ] && [ -z "${SIGNING_KEYS_TAR_B64:-}" ]; then
+          if [ -z "${SIGNING_KEYS_TAR_B64:-}" ]; then
             echo "[-] Missing required GitHub secret SIGNING_KEYS_TAR_B64 for publish mode '${{ inputs.release_mode }}' (refusing test-keys fallback)."
             missing=1
           fi
-          if [ "${{ inputs.release_mode }}" = "r2" ]; then
+          if [ "${{ inputs.release_mode }}" = "nightly" ] && [ "${{ inputs.upload_r2 }}" = "true" ]; then
+            echo "[*] Note: upload_r2 is ignored for release_mode=nightly (nightly always publishes to GitHub prerelease rom-nightly-polaris)."
+          fi
+          if [ "${{ inputs.release_mode }}" = "release" ] && [ "${{ inputs.upload_r2 }}" = "true" ]; then
             for var_name in R2_ACCOUNT_ID R2_ACCESS_KEY_ID R2_SECRET_ACCESS_KEY R2_BUCKET R2_PUBLIC_URL; do
               if [ -z "${!var_name:-}" ]; then
-                echo "[-] Missing required R2 secret/variable for release_mode=r2: $var_name"
+                echo "[-] Missing required R2 secret/variable for release_mode=release + upload_r2=true: $var_name"
                 missing=1
               fi
             done
@@ -438,13 +444,9 @@ jobs:
             echo "[+] Using pre-staged runner signing keys in $ORG_KEYS"
             echo "STAGED_KEYS_DIR=$ORG_KEYS" >> "$GITHUB_ENV"
             echo "TEMP_KEYS_USED=false" >> "$GITHUB_ENV"
-          elif [ "${{ inputs.release_mode }}" != "local_only" ]; then
+          else
             echo "[-] Error: release_mode '${{ inputs.release_mode }}' requires release-keys (SIGNING_KEYS_TAR_B64 or local keys/); refusing test-keys fallback!"
             exit 1
-          else
-            echo "[!] Warning: No SIGNING_KEYS_TAR_B64 secret or local keys/ found; falling back to test-keys for local_only build."
-            echo "STAGED_KEYS_DIR=" >> "$GITHUB_ENV"
-            echo "TEMP_KEYS_USED=false" >> "$GITHUB_ENV"
           fi
 
       - name: Build PixelOS ROM
@@ -466,7 +468,7 @@ jobs:
           fi
           if [ "${{ inputs.update_ota }}" = "true" ]; then
             BUILD_ARGS+=(--update-ota)
-            if [ "${{ inputs.release_mode }}" = "r2" ] && [ -n "${R2_PUBLIC_URL:-}" ]; then
+            if [ "${{ inputs.release_mode }}" = "release" ] && [ "${{ inputs.upload_r2 }}" = "true" ] && [ -n "${R2_PUBLIC_URL:-}" ]; then
               BUILD_ARGS+=(--ota-base-url "${R2_PUBLIC_URL%/}/${RELEASE_TAG}")
             fi
           fi
@@ -512,7 +514,7 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Upload Complete ROM to Cloudflare R2
-        if: ${{ inputs.release_mode == 'r2' }}
+        if: ${{ inputs.release_mode == 'release' && inputs.upload_r2 }}
         env:
           R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
           R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
@@ -562,14 +564,15 @@ jobs:
           fi
 
           DIRECT_URL="${R2_PUBLIC_URL%/}/${RELEASE_TAG}/${ROM_ZIP_NAME}"
+          SHA256_URL="${R2_PUBLIC_URL%/}/${RELEASE_TAG}/SHA256SUMS.txt"
           echo "R2_ROM_URL=$DIRECT_URL" >> "$GITHUB_ENV"
+          echo "R2_SHA256_URL=$SHA256_URL" >> "$GITHUB_ENV"
           {
             echo "- **R2 Direct URL**: ${DIRECT_URL}"
-            echo "- **R2 SHA256SUMS**: ${R2_PUBLIC_URL%/}/${RELEASE_TAG}/SHA256SUMS.txt"
+            echo "- **R2 SHA256SUMS**: ${SHA256_URL}"
           } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Update base-assets Clean boot.img Release
-        if: ${{ inputs.release_mode != 'local_only' }}
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
@@ -613,7 +616,6 @@ jobs:
           echo "[+] Updated https://github.com/${GITHUB_REPOSITORY}/releases/download/base-assets/boot.img (SHA256: ${BOOT_SHA256})"
 
       - name: Stage Release Files (Handle 2 GiB GitHub Asset Limit)
-        if: ${{ inputs.release_mode == 'nightly' || inputs.release_mode == 'release' }}
         run: |
           RELEASE_STAGE="$RUNNER_TEMP/release-stage"
           rm -rf "$RELEASE_STAGE"
@@ -625,15 +627,20 @@ jobs:
             echo "$BOOT_SHA256  boot.img"
           } > "$RELEASE_STAGE/SHA256SUMS.txt"
 
-          # GitHub Releases enforces a 2 GiB (2,147,483,648 bytes) per-asset limit
-          if [ "$ROM_ZIP_SIZE" -le 2147483648 ]; then
-            ln -sf "$ROM_ZIP_PATH" "$RELEASE_STAGE/$ROM_ZIP_NAME"
+          if [ "${{ inputs.release_mode }}" = "release" ] && [ "${{ inputs.upload_r2 }}" = "true" ]; then
+            echo "[+] R2 hosting enabled for official release; skipping ROM zip upload to GitHub Release assets."
             SPLIT_UPLOAD="false"
           else
-            echo "[*] ROM zip (${ROM_ZIP_SIZE} bytes) exceeds 2 GiB GitHub Release limit; splitting into 1900 MiB parts..."
-            split -b 1900M -d -a 2 "$ROM_ZIP_PATH" "$RELEASE_STAGE/${ROM_ZIP_NAME}.part"
-            (cd "$RELEASE_STAGE" && sha256sum "${ROM_ZIP_NAME}.part"* >> SHA256SUMS.txt)
-            SPLIT_UPLOAD="true"
+            # GitHub Releases enforces a 2 GiB (2,147,483,648 bytes) per-asset limit
+            if [ "$ROM_ZIP_SIZE" -le 2147483648 ]; then
+              ln -sf "$ROM_ZIP_PATH" "$RELEASE_STAGE/$ROM_ZIP_NAME"
+              SPLIT_UPLOAD="false"
+            else
+              echo "[*] ROM zip (${ROM_ZIP_SIZE} bytes) exceeds 2 GiB GitHub Release limit; splitting into 1900 MiB parts..."
+              split -b 1900M -d -a 2 "$ROM_ZIP_PATH" "$RELEASE_STAGE/${ROM_ZIP_NAME}.part"
+              (cd "$RELEASE_STAGE" && sha256sum "${ROM_ZIP_NAME}.part"* >> SHA256SUMS.txt)
+              SPLIT_UPLOAD="true"
+            fi
           fi
           if [ "${{ inputs.update_ota }}" = "true" ] && [ "$SPLIT_UPLOAD" = "false" ] && [ -f "ota/polaris.json" ]; then
             cp -f "ota/polaris.json" "$RELEASE_STAGE/polaris.json"
@@ -698,8 +705,8 @@ jobs:
           files: |
             ${{ env.RELEASE_STAGE }}/*
 
-      - name: Publish Official PixelOS ROM Release
-        if: ${{ inputs.release_mode == 'release' }}
+      - name: Publish Official PixelOS ROM Release (GitHub Assets)
+        if: ${{ inputs.release_mode == 'release' && !inputs.upload_r2 }}
         uses: softprops/action-gh-release@v3
         with:
           tag_name: ${{ env.RELEASE_TAG }}
@@ -726,11 +733,38 @@ jobs:
           files: |
             ${{ env.RELEASE_STAGE }}/*
 
+      - name: Publish Official PixelOS ROM Release (Cloudflare R2 Link)
+        if: ${{ inputs.release_mode == 'release' && inputs.upload_r2 }}
+        uses: softprops/action-gh-release@v3
+        with:
+          tag_name: ${{ env.RELEASE_TAG }}
+          name: PixelOS 17 for Xiaomi Mi MIX 2S (${{ env.RELEASE_TAG }})
+          prerelease: false
+          make_latest: true
+          body: |
+            ### PixelOS `seventeen` (`polaris`) Official ROM Release
+
+            - **Device**: `Xiaomi Mi MIX 2S (polaris)`
+            - **Build Tag**: `${{ env.RELEASE_TAG }}`
+            - **Variant**: `${{ inputs.variant }}`
+            - **ROM File**: `${{ env.ROM_ZIP_NAME }}` (`${{ env.ROM_ZIP_SIZE }}` bytes)
+            - **ROM SHA256**: `${{ env.ROM_SHA256 }}`
+            - **Clean `boot.img` SHA256**: `${{ env.BOOT_SHA256 }}`
+
+            #### Direct Download (Cloudflare R2)
+            - **Complete ROM Zip (Unsplit)**: [Download `${{ env.ROM_ZIP_NAME }}`](${{ env.R2_ROM_URL }})
+            - **SHA256SUMS**: [Download `SHA256SUMS.txt`](${{ env.R2_SHA256_URL }})
+            - **OTA Metadata**: `https://raw.githubusercontent.com/${{ github.repository }}/${{ github.ref_name }}/ota/polaris.json`
+
+            > 完整未分片 ROM 包托管于 Cloudflare R2，可直接 `adb sideload` 或由系统 OTA 拉取；本 Release 附件保留 `boot.img` 与 `SHA256SUMS.txt` 以便校验和快刷。
+          files: |
+            ${{ env.RELEASE_STAGE }}/*
+
       - name: Commit Updated OTA Metadata
-        if: ${{ inputs.update_ota && inputs.release_mode != 'local_only' }}
+        if: ${{ inputs.update_ota && inputs.release_mode == 'release' }}
         run: |
           if [ "${SPLIT_UPLOAD:-false}" = "true" ]; then
-            echo "[!] Warning: GitHub Release asset was split (>2 GiB) and cannot serve as a direct OTA zip URL; use release_mode=r2 for OTA. Skipping ota/polaris.json commit."
+            echo "[!] Warning: GitHub Release asset was split (>2 GiB) and cannot serve as a direct OTA zip URL; enable upload_r2=true for OTA. Skipping ota/polaris.json commit."
             git checkout -- ota/polaris.json || true
             exit 0
           fi
