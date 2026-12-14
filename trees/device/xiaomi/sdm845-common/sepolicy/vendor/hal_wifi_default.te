@@ -1,0 +1,2 @@
+# Silence debug-only firmware tombstone directory probe in user builds
+dontaudit hal_wifi_default vendor_tombstone_data_file:dir search;

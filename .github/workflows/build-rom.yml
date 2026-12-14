@@ -32,13 +32,14 @@ on:
           - 'user'
           - 'eng'
       release_mode:
-        description: 'Publish Mode (r2: full zip to R2 + boot.img to base-assets; github_release: rolling prerelease rom-nightly-polaris, split >2GiB; local_only)'
+        description: 'Publish Mode (nightly: rolling prerelease rom-nightly-polaris; release: formal tagged Release; r2: full zip to R2; local_only)'
         required: true
         type: choice
-        default: 'github_release'
+        default: 'nightly'
         options:
+          - 'nightly'
+          - 'release'
           - 'r2'
-          - 'github_release'
           - 'local_only'
       sync_source:
         description: 'Run repo sync via prepare-workspace.sh before building'
@@ -612,7 +613,7 @@ jobs:
           echo "[+] Updated https://github.com/${GITHUB_REPOSITORY}/releases/download/base-assets/boot.img (SHA256: ${BOOT_SHA256})"
 
       - name: Stage Release Files (Handle 2 GiB GitHub Asset Limit)
-        if: ${{ inputs.release_mode == 'github_release' }}
+        if: ${{ inputs.release_mode == 'nightly' || inputs.release_mode == 'release' }}
         run: |
           RELEASE_STAGE="$RUNNER_TEMP/release-stage"
           rm -rf "$RELEASE_STAGE"
@@ -641,7 +642,7 @@ jobs:
           echo "RELEASE_STAGE=$RELEASE_STAGE" >> "$GITHUB_ENV"
 
       - name: Prune Stale Assets on Rolling ROM Prerelease
-        if: ${{ inputs.release_mode == 'github_release' }}
+        if: ${{ inputs.release_mode == 'nightly' }}
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
@@ -669,7 +670,7 @@ jobs:
           rm -f "$RESP_JSON"
 
       - name: Publish Rolling PixelOS ROM Prerelease
-        if: ${{ inputs.release_mode == 'github_release' }}
+        if: ${{ inputs.release_mode == 'nightly' }}
         uses: softprops/action-gh-release@v3
         with:
           tag_name: rom-nightly-polaris
@@ -679,6 +680,34 @@ jobs:
           body: |
             ### [Nightly] PixelOS `seventeen` (`polaris`) Rolling ROM Build
             *自动滚动覆写的测试版 ROM（Prerelease），始终保留最新一次构建产物。*
+
+            - **Device**: `Xiaomi Mi MIX 2S (polaris)`
+            - **Build Tag**: `${{ env.RELEASE_TAG }}`
+            - **Variant**: `${{ inputs.variant }}`
+            - **ROM File**: `${{ env.ROM_ZIP_NAME }}` (`${{ env.ROM_ZIP_SIZE }}` bytes)
+            - **ROM SHA256**: `${{ env.ROM_SHA256 }}`
+            - **Clean `boot.img` SHA256**: `${{ env.BOOT_SHA256 }}`
+            - **Split Upload (>2 GiB)**: `${{ env.SPLIT_UPLOAD }}`
+
+            > 若包体大于 2 GiB 被拆分为 `.part00` / `.part01`：
+            > 下载全部片段后合并并校验：
+            > ```bash
+            > cat ${{ env.ROM_ZIP_NAME }}.part* > ${{ env.ROM_ZIP_NAME }}
+            > sha256sum -c SHA256SUMS.txt
+            > ```
+          files: |
+            ${{ env.RELEASE_STAGE }}/*
+
+      - name: Publish Official PixelOS ROM Release
+        if: ${{ inputs.release_mode == 'release' }}
+        uses: softprops/action-gh-release@v3
+        with:
+          tag_name: ${{ env.RELEASE_TAG }}
+          name: PixelOS 17 for Xiaomi Mi MIX 2S (${{ env.RELEASE_TAG }})
+          prerelease: false
+          make_latest: true
+          body: |
+            ### PixelOS `seventeen` (`polaris`) Official ROM Release
 
             - **Device**: `Xiaomi Mi MIX 2S (polaris)`
             - **Build Tag**: `${{ env.RELEASE_TAG }}`

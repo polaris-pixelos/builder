@@ -10,13 +10,13 @@ on:
   workflow_dispatch:
     inputs:
       release_mode:
-        description: 'Publish Mode (release: tagged Release / nightly: rolling prerelease / artifact_only: no release)'
+        description: 'Publish Mode (nightly: rolling prerelease nightly-polaris / release: formal tagged Release / artifact_only: no release)'
         required: true
         type: choice
-        default: 'release'
+        default: 'nightly'
         options:
-          - 'release'
           - 'nightly'
+          - 'release'
           - 'artifact_only'
       su_type:
         description: 'Superuser / Root Solution (bakasu: BakaSU / sukisu: SukiSU-Ultra / ksu_next: KernelSU-Next / ksu: KernelSU / none: Clean Kernel)'
@@ -563,6 +563,8 @@ jobs:
         with:
           tag_name: ${{ env.DEVICE_NAME }}-${{ env.BUILD_DATE }}
           name: ${{ env.SU_LABEL }} Kernel for ${{ env.DEVICE_MODEL }} (${{ env.BUILD_DATE }})
+          prerelease: false
+          make_latest: true
           body: |
             ### ${{ env.SU_LABEL }} Kernel Build Result
             - **Device**: `${{ env.DEVICE_MODEL }} (${{ env.DEVICE_NAME }})`
@@ -588,6 +590,35 @@ jobs:
             ${{ env.RELEASE_ZIP_PATH }}
             ${{ env.BOOT_IMG_PATH }}
             ${{ env.KERNEL_OUTPUT_BIN }}
+
+      - name: Prune Stale Assets on Rolling Kernel Prerelease
+        if: env.RELEASE_MODE == 'nightly'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TAG="nightly-${{ env.DEVICE_NAME }}"
+          RESP_JSON="$RUNNER_TEMP/kernel_nightly.json"
+          HTTP_CODE="$(curl -sS -o "$RESP_JSON" -w '%{http_code}' \
+            -H "Authorization: Bearer ${GH_TOKEN}" \
+            -H "Accept: application/vnd.github+json" \
+            "https://api.github.com/repos/${GITHUB_REPOSITORY}/releases/tags/${TAG}")"
+          if [ "$HTTP_CODE" = "200" ]; then
+            OLD_IDS="$(python3 - "$RESP_JSON" <<'PY'
+          import json, sys
+          data = json.load(open(sys.argv[1]))
+          for a in data.get("assets", []):
+              print(a["id"])
+          PY
+          )"
+            for asset_id in $OLD_IDS; do
+              curl -fsSL -X DELETE \
+                -H "Authorization: Bearer ${GH_TOKEN}" \
+                -H "Accept: application/vnd.github+json" \
+                "https://api.github.com/repos/${GITHUB_REPOSITORY}/releases/assets/${asset_id}" >/dev/null
+            done
+            echo "[+] Pruned stale assets from ${TAG} before overwrite."
+          fi
+          rm -f "$RESP_JSON"
 
       - name: Publish Rolling Nightly GitHub Release
         if: env.RELEASE_MODE == 'nightly'

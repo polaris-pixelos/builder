@@ -1,0 +1,2 @@
+# Silence debug-only Qualcomm diag device access attempts in user builds
+dontaudit vendor_ims vendor_diag_device:chr_file rw_file_perms;
