@@ -132,4 +132,32 @@
     <string name="edge_light_color_violet">Soft violet</string>
     <string name="edge_light_spread_title">Glow spread</string>
     <string name="edge_light_intensity_title">Glow brightness</string>
+
+    <!-- Dynamic Bar -->
+    <string name="dynamic_bar_title">Dynamic Bar</string>
+    <string name="dynamic_bar_summary">Live activity pill in status bar and lock screen</string>
+    <string name="dynamic_bar_enable_title">Enable Dynamic Bar</string>
+    <string name="dynamic_bar_enable_summary">Show live ongoing activities as an interactive pill</string>
+    <string name="dynamic_bar_lockscreen_category">Lock screen</string>
+    <string name="dynamic_bar_keyguard_enable_title">Show on lock screen</string>
+    <string name="dynamic_bar_keyguard_enable_summary">Display the interactive activity pill on the lock screen</string>
+    <string name="dynamic_bar_keyguard_hide_media_title">Hide lock screen media player</string>
+    <string name="dynamic_bar_keyguard_hide_media_summary">Use Dynamic Bar instead of the default lock screen media card</string>
+    <string name="dynamic_bar_events_category">Live activities</string>
+    <string name="dynamic_bar_event_media">Media playback</string>
+    <string name="dynamic_bar_event_timer">Timer</string>
+    <string name="dynamic_bar_event_stopwatch">Stopwatch</string>
+    <string name="dynamic_bar_event_alarm">Alarm</string>
+    <string name="dynamic_bar_event_audio_recording">Audio recording</string>
+    <string name="dynamic_bar_event_charging">Charging status</string>
+    <string name="dynamic_bar_event_bluetooth">Bluetooth connection</string>
+    <string name="dynamic_bar_event_hotspot">Hotspot</string>
+    <string name="dynamic_bar_event_ringer">Ringer mode</string>
+    <string name="dynamic_bar_event_vpn">VPN</string>
+    <string name="dynamic_bar_event_clipboard">Clipboard</string>
+    <string name="dynamic_bar_event_torch">Flashlight</string>
+    <string name="dynamic_bar_event_ongoing">Promoted ongoing notifications</string>
+    <string name="dynamic_bar_event_sports">Sports scores</string>
+    <string name="dynamic_bar_event_app_switch">Recent app switch</string>
+    <string name="dynamic_bar_event_biometric">Biometric unlock</string>
 </resources>

@@ -1,0 +1,117 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+     Copyright (C) 2026 The LineageOS Project
+
+     SPDX-License-Identifier: Apache-2.0
+-->
+<PreferenceScreen xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <SwitchPreferenceCompat
+        android:key="ax_dynamic_bar_enabled"
+        android:title="@string/dynamic_bar_enable_title"
+        android:summary="@string/dynamic_bar_enable_summary"
+        android:defaultValue="false" />
+
+    <PreferenceCategory
+        android:title="@string/dynamic_bar_lockscreen_category">
+
+        <SwitchPreferenceCompat
+            android:key="ax_dynamic_bar_keyguard_enabled"
+            android:title="@string/dynamic_bar_keyguard_enable_title"
+            android:summary="@string/dynamic_bar_keyguard_enable_summary"
+            android:defaultValue="true" />
+
+        <SwitchPreferenceCompat
+            android:key="ax_dynamic_bar_keyguard_hide_media_player"
+            android:title="@string/dynamic_bar_keyguard_hide_media_title"
+            android:summary="@string/dynamic_bar_keyguard_hide_media_summary"
+            android:defaultValue="false" />
+
+    </PreferenceCategory>
+
+    <PreferenceCategory
+        android:title="@string/dynamic_bar_events_category">
+
+        <SwitchPreferenceCompat
+            android:key="dynamic_bar_event_media"
+            android:title="@string/dynamic_bar_event_media"
+            android:defaultValue="true" />
+
+        <SwitchPreferenceCompat
+            android:key="dynamic_bar_event_timer"
+            android:title="@string/dynamic_bar_event_timer"
+            android:defaultValue="true" />
+
+        <SwitchPreferenceCompat
+            android:key="dynamic_bar_event_stopwatch"
+            android:title="@string/dynamic_bar_event_stopwatch"
+            android:defaultValue="true" />
+
+        <SwitchPreferenceCompat
+            android:key="dynamic_bar_event_alarm"
+            android:title="@string/dynamic_bar_event_alarm"
+            android:defaultValue="true" />
+
+        <SwitchPreferenceCompat
+            android:key="dynamic_bar_event_audio_recording"
+            android:title="@string/dynamic_bar_event_audio_recording"
+            android:defaultValue="true" />
+
+        <SwitchPreferenceCompat
+            android:key="dynamic_bar_event_charging"
+            android:title="@string/dynamic_bar_event_charging"
+            android:defaultValue="true" />
+
+        <SwitchPreferenceCompat
+            android:key="dynamic_bar_event_bluetooth"
+            android:title="@string/dynamic_bar_event_bluetooth"
+            android:defaultValue="true" />
+
+        <SwitchPreferenceCompat
+            android:key="dynamic_bar_event_hotspot"
+            android:title="@string/dynamic_bar_event_hotspot"
+            android:defaultValue="true" />
+
+        <SwitchPreferenceCompat
+            android:key="dynamic_bar_event_ringer"
+            android:title="@string/dynamic_bar_event_ringer"
+            android:defaultValue="true" />
+
+        <SwitchPreferenceCompat
+            android:key="dynamic_bar_event_vpn"
+            android:title="@string/dynamic_bar_event_vpn"
+            android:defaultValue="true" />
+
+        <SwitchPreferenceCompat
+            android:key="dynamic_bar_event_clipboard"
+            android:title="@string/dynamic_bar_event_clipboard"
+            android:defaultValue="true" />
+
+        <SwitchPreferenceCompat
+            android:key="dynamic_bar_event_torch"
+            android:title="@string/dynamic_bar_event_torch"
+            android:defaultValue="true" />
+
+        <SwitchPreferenceCompat
+            android:key="dynamic_bar_event_promoted_ongoing"
+            android:title="@string/dynamic_bar_event_ongoing"
+            android:defaultValue="true" />
+
+        <SwitchPreferenceCompat
+            android:key="dynamic_bar_event_sports"
+            android:title="@string/dynamic_bar_event_sports"
+            android:defaultValue="true" />
+
+        <SwitchPreferenceCompat
+            android:key="dynamic_bar_event_app_switch"
+            android:title="@string/dynamic_bar_event_app_switch"
+            android:defaultValue="true" />
+
+        <SwitchPreferenceCompat
+            android:key="dynamic_bar_event_biometric_unlock"
+            android:title="@string/dynamic_bar_event_biometric"
+            android:defaultValue="true" />
+
+    </PreferenceCategory>
+
+</PreferenceScreen>

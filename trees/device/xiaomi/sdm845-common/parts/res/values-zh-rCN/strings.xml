@@ -122,4 +122,32 @@
     <string name="edge_light_color_violet">柔紫罗兰</string>
     <string name="edge_light_spread_title">光晕扩散宽度</string>
     <string name="edge_light_intensity_title">光效亮度</string>
+
+    <!-- Dynamic Bar -->
+    <string name="dynamic_bar_title">灵动胶囊 (Dynamic Bar)</string>
+    <string name="dynamic_bar_summary">在状态栏与锁屏显示实时活动交互胶囊</string>
+    <string name="dynamic_bar_enable_title">启用灵动胶囊</string>
+    <string name="dynamic_bar_enable_summary">将实时活动、媒体与系统状态聚合为顶部交互胶囊</string>
+    <string name="dynamic_bar_lockscreen_category">锁屏显示</string>
+    <string name="dynamic_bar_keyguard_enable_title">在锁屏显示</string>
+    <string name="dynamic_bar_keyguard_enable_summary">在锁屏界面展示实时活动胶囊并支持点击展开</string>
+    <string name="dynamic_bar_keyguard_hide_media_title">隐藏锁屏原生媒体卡片</string>
+    <string name="dynamic_bar_keyguard_hide_media_summary">由灵动胶囊接管锁屏媒体控制，避免重复显示</string>
+    <string name="dynamic_bar_events_category">实时活动类型</string>
+    <string name="dynamic_bar_event_media">媒体播放</string>
+    <string name="dynamic_bar_event_timer">计时器</string>
+    <string name="dynamic_bar_event_stopwatch">秒表</string>
+    <string name="dynamic_bar_event_alarm">闹钟</string>
+    <string name="dynamic_bar_event_audio_recording">录音</string>
+    <string name="dynamic_bar_event_charging">充电状态</string>
+    <string name="dynamic_bar_event_bluetooth">蓝牙设备连接</string>
+    <string name="dynamic_bar_event_hotspot">便携热点</string>
+    <string name="dynamic_bar_event_ringer">响铃模式切换</string>
+    <string name="dynamic_bar_event_vpn">VPN 状态</string>
+    <string name="dynamic_bar_event_clipboard">剪贴板预览</string>
+    <string name="dynamic_bar_event_torch">手电筒</string>
+    <string name="dynamic_bar_event_ongoing">系统实时活动通知</string>
+    <string name="dynamic_bar_event_sports">体育赛事比分</string>
+    <string name="dynamic_bar_event_app_switch">近期应用切换</string>
+    <string name="dynamic_bar_event_biometric">生物识别解锁提示</string>
 </resources>
