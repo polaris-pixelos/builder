@@ -32,7 +32,7 @@ on:
           - 'user'
           - 'eng'
       release_mode:
-        description: 'Publish Mode (r2: full zip to R2 + boot.img to base-assets; github_release: split >2GiB; local_only)'
+        description: 'Publish Mode (r2: full zip to R2 + boot.img to base-assets; github_release: rolling prerelease rom-nightly-polaris, split >2GiB; local_only)'
         required: true
         type: choice
         default: 'github_release'
@@ -640,15 +640,48 @@ jobs:
           echo "SPLIT_UPLOAD=$SPLIT_UPLOAD" >> "$GITHUB_ENV"
           echo "RELEASE_STAGE=$RELEASE_STAGE" >> "$GITHUB_ENV"
 
-      - name: Publish PixelOS ROM Release
+      - name: Prune Stale Assets on Rolling ROM Prerelease
+        if: ${{ inputs.release_mode == 'github_release' }}
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          RESP_JSON="$RUNNER_TEMP/rom_nightly.json"
+          HTTP_CODE="$(curl -sS -o "$RESP_JSON" -w '%{http_code}' \
+            -H "Authorization: Bearer ${GH_TOKEN}" \
+            -H "Accept: application/vnd.github+json" \
+            "https://api.github.com/repos/${GITHUB_REPOSITORY}/releases/tags/rom-nightly-polaris")"
+          if [ "$HTTP_CODE" = "200" ]; then
+            OLD_IDS="$(python3 - "$RESP_JSON" <<'PY'
+          import json, sys
+          data = json.load(open(sys.argv[1]))
+          for a in data.get("assets", []):
+              print(a["id"])
+          PY
+          )"
+            for asset_id in $OLD_IDS; do
+              curl -fsSL -X DELETE \
+                -H "Authorization: Bearer ${GH_TOKEN}" \
+                -H "Accept: application/vnd.github+json" \
+                "https://api.github.com/repos/${GITHUB_REPOSITORY}/releases/assets/${asset_id}" >/dev/null
+            done
+            echo "[+] Pruned stale assets from rom-nightly-polaris before overwrite."
+          fi
+          rm -f "$RESP_JSON"
+
+      - name: Publish Rolling PixelOS ROM Prerelease
         if: ${{ inputs.release_mode == 'github_release' }}
         uses: softprops/action-gh-release@v3
         with:
-          tag_name: ${{ env.RELEASE_TAG }}
-          name: PixelOS 17 for Xiaomi Mi MIX 2S (${{ env.RELEASE_TAG }})
+          tag_name: rom-nightly-polaris
+          name: '[Nightly] PixelOS 17 ROM for Xiaomi Mi MIX 2S'
+          prerelease: true
+          make_latest: false
           body: |
-            ### PixelOS `seventeen` (`polaris`) ROM Build
+            ### [Nightly] PixelOS `seventeen` (`polaris`) Rolling ROM Build
+            *自动滚动覆写的测试版 ROM（Prerelease），始终保留最新一次构建产物。*
+
             - **Device**: `Xiaomi Mi MIX 2S (polaris)`
+            - **Build Tag**: `${{ env.RELEASE_TAG }}`
             - **Variant**: `${{ inputs.variant }}`
             - **ROM File**: `${{ env.ROM_ZIP_NAME }}` (`${{ env.ROM_ZIP_SIZE }}` bytes)
             - **ROM SHA256**: `${{ env.ROM_SHA256 }}`
