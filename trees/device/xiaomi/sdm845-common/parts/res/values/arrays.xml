@@ -157,4 +157,36 @@
         <item>5</item>
         <item>6</item>
     </string-array>
+
+    <!-- EdgeLight notification glow -->
+    <string-array name="edge_light_color_mode_entries" translatable="false">
+        <item>@string/edge_light_color_mode_default</item>
+        <item>@string/edge_light_color_mode_accent</item>
+        <item>@string/edge_light_color_mode_custom</item>
+    </string-array>
+
+    <string-array name="edge_light_color_mode_values" translatable="false">
+        <item>default</item>
+        <item>accent</item>
+        <item>custom</item>
+    </string-array>
+
+    <string-array name="edge_light_custom_color_entries" translatable="false">
+        <item>@string/edge_light_color_white</item>
+        <item>@string/edge_light_color_sky_blue</item>
+        <item>@string/edge_light_color_mint</item>
+        <item>@string/edge_light_color_amber</item>
+        <item>@string/edge_light_color_rose</item>
+        <item>@string/edge_light_color_violet</item>
+    </string-array>
+
+    <string-array name="edge_light_custom_color_values" translatable="false">
+        <item>#FFFFFFFF</item>
+        <item>#FF38BDF8</item>
+        <item>#FF34D399</item>
+        <item>#FFFBBF24</item>
+        <item>#FFFB7185</item>
+        <item>#FFA78BFA</item>
+    </string-array>
+
 </resources>

@@ -104,4 +104,22 @@
     <string name="zram_status_title">ZRAM 状态</string>
     <string name="zram_status_active">已启用：%1$d MB；修改后重启生效。</string>
     <string name="zram_status_inactive">未启用（0 MB）；修改后重启生效。</string>
+
+    <!-- EdgeLight notification glow -->
+    <string name="edge_light_category_title">边缘光效</string>
+    <string name="edge_light_enable_title">通知边缘流光</string>
+    <string name="edge_light_enable_summary">息屏收到新通知时在屏幕两侧亮起柔和边缘光效</string>
+    <string name="edge_light_color_mode_title">光效配色</string>
+    <string name="edge_light_color_mode_default">跟随应用通知颜色</string>
+    <string name="edge_light_color_mode_accent">跟随系统主题色</string>
+    <string name="edge_light_color_mode_custom">自定义颜色</string>
+    <string name="edge_light_custom_color_title">自定义配色预设</string>
+    <string name="edge_light_color_white">纯净白</string>
+    <string name="edge_light_color_sky_blue">晴空蓝</string>
+    <string name="edge_light_color_mint">薄荷绿</string>
+    <string name="edge_light_color_amber">暖琥珀</string>
+    <string name="edge_light_color_rose">珊瑚粉</string>
+    <string name="edge_light_color_violet">柔紫罗兰</string>
+    <string name="edge_light_spread_title">光晕扩散宽度</string>
+    <string name="edge_light_intensity_title">光效亮度</string>
 </resources>

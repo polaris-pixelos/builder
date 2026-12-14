@@ -17,6 +17,7 @@
 -->
 <PreferenceScreen
     xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
     android:title="@string/ambient_display_title">
 
     <com.android.settingslib.widget.TopIntroPreference
@@ -67,6 +68,50 @@
             android:defaultValue="false"
             android:title="@string/pocket_gesture_title"
             android:summary="@string/pocket_gesture_summary" />
+
+    </PreferenceCategory>
+
+    <PreferenceCategory
+        android:key="edge_light_category"
+        android:title="@string/edge_light_category_title">
+
+        <SwitchPreferenceCompat
+            android:key="edge_light_enabled"
+            android:title="@string/edge_light_enable_title"
+            android:summary="@string/edge_light_enable_summary"
+            android:persistent="false" />
+
+        <ListPreference
+            android:key="edge_light_color_mode"
+            android:title="@string/edge_light_color_mode_title"
+            android:entries="@array/edge_light_color_mode_entries"
+            android:entryValues="@array/edge_light_color_mode_values"
+            android:persistent="false"
+            app:useSimpleSummaryProvider="true" />
+
+        <ListPreference
+            android:key="edge_light_custom_color"
+            android:title="@string/edge_light_custom_color_title"
+            android:entries="@array/edge_light_custom_color_entries"
+            android:entryValues="@array/edge_light_custom_color_values"
+            android:persistent="false"
+            app:useSimpleSummaryProvider="true" />
+
+        <SeekBarPreference
+            android:key="edge_light_spread"
+            android:title="@string/edge_light_spread_title"
+            android:max="100"
+            app:min="15"
+            app:showSeekBarValue="true"
+            android:persistent="false" />
+
+        <SeekBarPreference
+            android:key="edge_light_intensity"
+            android:title="@string/edge_light_intensity_title"
+            android:max="100"
+            app:min="20"
+            app:showSeekBarValue="true"
+            android:persistent="false" />
 
     </PreferenceCategory>
 

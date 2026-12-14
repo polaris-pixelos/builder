@@ -1,0 +1,611 @@
+From 6910a42a89ae5cae30eaedf7afce91baf33e73b6 Mon Sep 17 00:00:00 2001
+From: polaris-pixelos <builder@polaris-pixelos.local>
+Date: Mon, 14 Dec 2026 10:09:29 +0000
+Subject: [PATCH] SystemUI: add EdgeLight notification edge glow
+
+Ported from AxionOS (2b323f1 + f359c6a) and adapted for PixelOS 17:
+- Uses standard StatusBarStateController & KeyguardStateController callbacks
+- Mounts full-screen ComposeView via KeyguardBlueprint (EdgeLightSection)
+- Falls back cleanly to system accent when notification color is unset
+---
+ packages/SystemUI/res/values/ids.xml          |   3 +
+ .../systemui/edgelight/EdgeLightComposable.kt |  80 ++++++
+ .../systemui/edgelight/EdgeLightInteractor.kt | 245 ++++++++++++++++++
+ .../edgelight/EdgeLightSettingsRepository.kt  |  87 +++++++
+ .../blueprints/DefaultKeyguardBlueprint.kt    |   3 +
+ .../blueprints/SplitShadeKeyguardBlueprint.kt |   3 +
+ .../view/layout/sections/EdgeLightSection.kt  |  82 ++++++
+ 7 files changed, 503 insertions(+)
+ create mode 100644 packages/SystemUI/src/com/android/systemui/edgelight/EdgeLightComposable.kt
+ create mode 100644 packages/SystemUI/src/com/android/systemui/edgelight/EdgeLightInteractor.kt
+ create mode 100644 packages/SystemUI/src/com/android/systemui/edgelight/EdgeLightSettingsRepository.kt
+ create mode 100644 packages/SystemUI/src/com/android/systemui/keyguard/ui/view/layout/sections/EdgeLightSection.kt
+
+diff --git a/packages/SystemUI/res/values/ids.xml b/packages/SystemUI/res/values/ids.xml
+index a2e8b5e..bb91ab8 100644
+--- a/packages/SystemUI/res/values/ids.xml
++++ b/packages/SystemUI/res/values/ids.xml
+@@ -310,4 +310,7 @@
+ 
+     <!-- Identifier for the phishing animated smart action. -->
+     <item type="id" name="is_phishing_animated_action" />
++
++    <!-- EdgeLight notification edge glow overlay -->
++    <item type="id" name="edge_light_view" />
+ </resources>
+diff --git a/packages/SystemUI/src/com/android/systemui/edgelight/EdgeLightComposable.kt b/packages/SystemUI/src/com/android/systemui/edgelight/EdgeLightComposable.kt
+new file mode 100644
+index 0000000..83a4510
+--- /dev/null
++++ b/packages/SystemUI/src/com/android/systemui/edgelight/EdgeLightComposable.kt
+@@ -0,0 +1,80 @@
++/*
++ * Copyright (C) 2025-2026 AxionOS
++ *
++ * Licensed under the Apache License, Version 2.0 (the "License");
++ * you may not use this file except in compliance with the License.
++ * You may obtain a copy of the License at
++ *
++ *      http://www.apache.org/licenses/LICENSE-2.0
++ *
++ * Unless required by applicable law or agreed to in writing, software
++ * distributed under the License is distributed on an "AS IS" BASIS,
++ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
++ * See the License for the specific language governing permissions and
++ * limitations under the License.
++ */
++package com.android.systemui.edgelight
++
++import androidx.compose.foundation.Canvas
++import androidx.compose.foundation.layout.fillMaxSize
++import androidx.compose.runtime.Composable
++import androidx.compose.ui.Modifier
++import androidx.compose.ui.graphics.Brush
++import androidx.compose.ui.graphics.Color
++import androidx.compose.ui.graphics.drawscope.DrawScope
++
++@Composable
++fun EdgeLight(
++    state: EdgeLightUiState,
++    modifier: Modifier = Modifier,
++) {
++    if (!state.isEnabled || !state.isVisible) return
++
++    val color = Color(state.color)
++
++    Canvas(modifier = modifier.fillMaxSize()) {
++        drawEdgeGlow(color, state.pulseAlpha, state.spread, state.intensity, fromStart = true)
++        drawEdgeGlow(color, state.pulseAlpha, state.spread, state.intensity, fromStart = false)
++    }
++}
++
++private fun DrawScope.drawEdgeGlow(
++    color: Color,
++    alpha: Float,
++    spread: Float,
++    intensity: Float,
++    fromStart: Boolean,
++) {
++    val a = (alpha * intensity).coerceIn(0f, 1f)
++    val s = spread.coerceIn(0.05f, 1f)
++
++    val p0 = 0.00f
++    val p1 = s * 0.10f
++    val p2 = s * 0.30f
++    val p3 = s * 0.60f
++    val p4 = s
++
++    val brush =
++        if (fromStart) {
++            Brush.horizontalGradient(
++                p0 to color.copy(alpha = a),
++                p1 to color.copy(alpha = a * 0.65f),
++                p2 to color.copy(alpha = a * 0.28f),
++                p3 to color.copy(alpha = a * 0.08f),
++                p4 to Color.Transparent,
++                startX = 0f,
++                endX = size.width,
++            )
++        } else {
++            Brush.horizontalGradient(
++                (1f - p4) to Color.Transparent,
++                (1f - p3) to color.copy(alpha = a * 0.08f),
++                (1f - p2) to color.copy(alpha = a * 0.28f),
++                (1f - p1) to color.copy(alpha = a * 0.65f),
++                (1f - p0) to color.copy(alpha = a),
++                startX = 0f,
++                endX = size.width,
++            )
++        }
++    drawRect(brush = brush)
++}
+diff --git a/packages/SystemUI/src/com/android/systemui/edgelight/EdgeLightInteractor.kt b/packages/SystemUI/src/com/android/systemui/edgelight/EdgeLightInteractor.kt
+new file mode 100644
+index 0000000..ea40553
+--- /dev/null
++++ b/packages/SystemUI/src/com/android/systemui/edgelight/EdgeLightInteractor.kt
+@@ -0,0 +1,245 @@
++/*
++ * Copyright (C) 2025-2026 AxionOS
++ *
++ * Licensed under the Apache License, Version 2.0 (the "License");
++ * you may not use this file except in compliance with the License.
++ * You may obtain a copy of the License at
++ *
++ *      http://www.apache.org/licenses/LICENSE-2.0
++ *
++ * Unless required by applicable law or agreed to in writing, software
++ * distributed under the License is distributed on an "AS IS" BASIS,
++ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
++ * See the License for the specific language governing permissions and
++ * limitations under the License.
++ */
++package com.android.systemui.edgelight
++
++import android.app.Notification
++import android.content.Context
++import android.graphics.Color
++import android.service.notification.NotificationListenerService.RankingMap
++import android.service.notification.StatusBarNotification
++import com.android.systemui.dagger.SysUISingleton
++import com.android.systemui.dagger.qualifiers.Application
++import com.android.systemui.plugins.statusbar.StatusBarStateController
++import com.android.systemui.res.R
++import com.android.systemui.statusbar.NotificationListener
++import com.android.systemui.statusbar.policy.KeyguardStateController
++import javax.inject.Inject
++import kotlinx.coroutines.CoroutineScope
++import kotlinx.coroutines.Job
++import kotlinx.coroutines.delay
++import kotlinx.coroutines.flow.MutableStateFlow
++import kotlinx.coroutines.flow.StateFlow
++import kotlinx.coroutines.flow.asStateFlow
++import kotlinx.coroutines.flow.update
++import kotlinx.coroutines.isActive
++import kotlinx.coroutines.launch
++
++data class EdgeLightUiState(
++    val isEnabled: Boolean = false,
++    val isVisible: Boolean = false,
++    val isPulsing: Boolean = false,
++    val color: Int = Color.WHITE,
++    val pulseAlpha: Float = 0f,
++    val spread: Float = EDGE_LIGHT_DEFAULT_SPREAD,
++    val intensity: Float = EDGE_LIGHT_DEFAULT_INTENSITY,
++)
++
++@SysUISingleton
++class EdgeLightInteractor
++@Inject
++constructor(
++    @Application private val context: Context,
++    private val listener: NotificationListener,
++    private val statusBarStateController: StatusBarStateController,
++    private val keyguardStateController: KeyguardStateController,
++    @Application private val scope: CoroutineScope,
++    private val settingsRepo: EdgeLightSettingsRepository,
++) :
++    StatusBarStateController.StateListener,
++    KeyguardStateController.Callback,
++    NotificationListener.NotificationHandler {
++
++    private val _uiState = MutableStateFlow(EdgeLightUiState())
++    val uiState: StateFlow<EdgeLightUiState> = _uiState.asStateFlow()
++
++    private val accentColor: Int
++        get() = context.getColor(android.R.color.system_accent1_100)
++
++    private val dozing: Boolean
++        get() = statusBarStateController.isDozing()
++
++    private val pulsing: Boolean
++        get() = statusBarStateController.isPulsing()
++
++    @Volatile private var lastNotificationKey: String? = null
++    @Volatile private var lastNotificationText: CharSequence? = null
++    @Volatile private var lastNotificationTime: Long = 0L
++    @Volatile private var pendingNotification: StatusBarNotification? = null
++    @Volatile private var pulseJob: Job? = null
++    @Volatile private var cachedSettings: EdgeLightSettings = EdgeLightSettings()
++
++    private val totalPulseDuration: Long by lazy {
++        context.resources.getInteger(R.integer.doze_pulse_duration_visible).toLong()
++    }
++
++    private val fadeFraction = 0.2f
++
++    init {
++        statusBarStateController.addCallback(this)
++        keyguardStateController.addCallback(this)
++        listener.addNotificationHandler(this)
++        observeSettings()
++    }
++
++    private fun observeSettings() {
++        scope.launch {
++            settingsRepo.settingsFlow.collect { settings ->
++                cachedSettings = settings
++                _uiState.update { current ->
++                    current.copy(
++                        isEnabled = settings.isEnabled,
++                        spread = settings.spread,
++                        intensity = settings.intensity,
++                        color =
++                            when (settings.colorMode) {
++                                COLOR_MODE_CUSTOM -> settings.customColor
++                                else -> accentColor
++                            },
++                    )
++                }
++                if (!settings.isEnabled) {
++                    stopPulse()
++                }
++            }
++        }
++    }
++
++    private fun resolveColor(sbn: StatusBarNotification?): Int {
++        val settings = cachedSettings
++        return when (settings.colorMode) {
++            COLOR_MODE_CUSTOM -> settings.customColor
++            COLOR_MODE_ACCENT -> accentColor
++            else -> {
++                val notifColor = sbn?.notification?.color ?: Notification.COLOR_DEFAULT
++                if (notifColor != Notification.COLOR_DEFAULT) notifColor else accentColor
++            }
++        }
++    }
++
++    private fun startPulse(color: Int) {
++        pulseJob?.cancel()
++        pulseJob =
++            scope.launch {
++                _uiState.update {
++                    it.copy(isVisible = true, isPulsing = true, color = color, pulseAlpha = 0f)
++                }
++
++                val startTime = System.currentTimeMillis()
++                while (isActive) {
++                    val elapsed = System.currentTimeMillis() - startTime
++                    if (elapsed >= totalPulseDuration) break
++
++                    val progress = elapsed.toFloat() / totalPulseDuration * PULSE_COUNT
++                    val fraction = progress - progress.toInt()
++                    val alpha =
++                        when {
++                            fraction < fadeFraction -> fraction / fadeFraction
++                            fraction > 1f - fadeFraction -> (1f - fraction) / fadeFraction
++                            else -> 1f
++                        }
++                    _uiState.update { it.copy(pulseAlpha = alpha) }
++                    delay(FRAME_DELAY_MS)
++                }
++
++                _uiState.update { it.copy(isVisible = false, isPulsing = false, pulseAlpha = 0f) }
++            }
++    }
++
++    private fun stopPulse() {
++        pulseJob?.cancel()
++        pulseJob = null
++        pendingNotification = null
++        _uiState.update { it.copy(isVisible = false, isPulsing = false, pulseAlpha = 0f) }
++    }
++
++    override fun onNotificationPosted(sbn: StatusBarNotification, rankingMap: RankingMap) {
++        val currentState = _uiState.value
++        if (!currentState.isEnabled || !dozing) return
++
++        val currentKey = sbn.key
++        val currentText = sbn.notification.extras.getCharSequence(Notification.EXTRA_TEXT)
++        val now = System.currentTimeMillis()
++
++        if (
++            currentKey == lastNotificationKey &&
++                currentText == lastNotificationText &&
++                (now - lastNotificationTime < DEDUPLICATION_WINDOW_MS)
++        ) {
++            return
++        }
++
++        lastNotificationKey = currentKey
++        lastNotificationText = currentText
++        lastNotificationTime = now
++        if (pulsing) {
++            pendingNotification = null
++            startPulse(resolveColor(sbn))
++        } else {
++            pendingNotification = sbn
++        }
++    }
++
++    override fun onNotificationRemoved(sbn: StatusBarNotification, rankingMap: RankingMap) {}
++
++    override fun onNotificationRemoved(
++        sbn: StatusBarNotification,
++        rankingMap: RankingMap,
++        reason: Int,
++    ) {}
++
++    override fun onNotificationsInitialized() {}
++
++    override fun onNotificationRankingUpdate(rankingMap: RankingMap) {}
++
++    override fun onDozingChanged(isDozing: Boolean) {
++        if (!isDozing) stopPulse()
++    }
++
++    override fun onPulsingChanged(pulsing: Boolean) {
++        val currentState = _uiState.value
++        if (!pulsing || !currentState.isEnabled || !dozing) return
++
++        val sbn = pendingNotification ?: return
++        pendingNotification = null
++        startPulse(resolveColor(sbn))
++    }
++
++    override fun onKeyguardShowingChanged() {
++        if (!keyguardStateController.isShowing()) {
++            stopPulse()
++        }
++    }
++
++    override fun onKeyguardFadingAwayChanged() {
++        if (keyguardStateController.isKeyguardFadingAway()) {
++            stopPulse()
++        }
++    }
++
++    override fun onKeyguardGoingAwayChanged() {
++        if (keyguardStateController.isKeyguardGoingAway()) {
++            stopPulse()
++        }
++    }
++
++    companion object {
++        private const val COLOR_MODE_CUSTOM = "custom"
++        private const val COLOR_MODE_ACCENT = "accent"
++        private const val DEDUPLICATION_WINDOW_MS = 5000L
++        private const val PULSE_COUNT = 3
++        private const val FRAME_DELAY_MS = 16L
++    }
++}
+diff --git a/packages/SystemUI/src/com/android/systemui/edgelight/EdgeLightSettingsRepository.kt b/packages/SystemUI/src/com/android/systemui/edgelight/EdgeLightSettingsRepository.kt
+new file mode 100644
+index 0000000..4927a5f
+--- /dev/null
++++ b/packages/SystemUI/src/com/android/systemui/edgelight/EdgeLightSettingsRepository.kt
+@@ -0,0 +1,87 @@
++/*
++ * Copyright (C) 2025-2026 AxionOS
++ *
++ * Licensed under the Apache License, Version 2.0 (the "License");
++ * you may not use this file except in compliance with the License.
++ * You may obtain a copy of the License at
++ *
++ *      http://www.apache.org/licenses/LICENSE-2.0
++ *
++ * Unless required by applicable law or agreed to in writing, software
++ * distributed under the License is distributed on an "AS IS" BASIS,
++ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
++ * See the License for the specific language governing permissions and
++ * limitations under the License.
++ */
++package com.android.systemui.edgelight
++
++import android.graphics.Color
++import com.android.systemui.dagger.SysUISingleton
++import com.android.systemui.dagger.qualifiers.Background
++import com.android.systemui.util.settings.SecureSettings
++import com.android.systemui.util.settings.SettingsProxyExt.observerFlow
++import javax.inject.Inject
++import kotlinx.coroutines.CoroutineDispatcher
++import kotlinx.coroutines.flow.Flow
++import kotlinx.coroutines.flow.distinctUntilChanged
++import kotlinx.coroutines.flow.flowOn
++import kotlinx.coroutines.flow.map
++import kotlinx.coroutines.flow.onStart
++
++private const val DEFAULT_COLOR_MODE = "default"
++const val EDGE_LIGHT_DEFAULT_SPREAD = 0.50f
++const val EDGE_LIGHT_DEFAULT_INTENSITY = 1.00f
++
++data class EdgeLightSettings(
++    val isEnabled: Boolean = false,
++    val colorMode: String = DEFAULT_COLOR_MODE,
++    val customColor: Int = Color.WHITE,
++    val spread: Float = EDGE_LIGHT_DEFAULT_SPREAD,
++    val intensity: Float = EDGE_LIGHT_DEFAULT_INTENSITY,
++)
++
++@SysUISingleton
++class EdgeLightSettingsRepository
++@Inject
++constructor(
++    private val secureSettings: SecureSettings,
++    @Background private val backgroundDispatcher: CoroutineDispatcher,
++) {
++    val settingsFlow: Flow<EdgeLightSettings> =
++        secureSettings
++            .observerFlow(
++                SETTING_ENABLED,
++                SETTING_COLOR_MODE,
++                SETTING_CUSTOM_COLOR,
++                SETTING_SPREAD,
++                SETTING_INTENSITY,
++            )
++            .onStart { emit(Unit) }
++            .map { readSettings() }
++            .distinctUntilChanged()
++            .flowOn(backgroundDispatcher)
++
++    private fun readSettings(): EdgeLightSettings {
++        return EdgeLightSettings(
++            isEnabled = secureSettings.getInt(SETTING_ENABLED, 0) == 1,
++            colorMode = secureSettings.getString(SETTING_COLOR_MODE) ?: DEFAULT_COLOR_MODE,
++            customColor = secureSettings.getInt(SETTING_CUSTOM_COLOR, Color.WHITE),
++            spread =
++                secureSettings.getInt(SETTING_SPREAD, (EDGE_LIGHT_DEFAULT_SPREAD * 100).toInt()) /
++                    100f,
++            intensity =
++                secureSettings.getInt(
++                    SETTING_INTENSITY,
++                    (EDGE_LIGHT_DEFAULT_INTENSITY * 100).toInt(),
++                ) / 100f,
++        )
++    }
++
++    companion object {
++        private const val SETTING_ENABLED = "edge_light_enabled"
++        private const val SETTING_COLOR_MODE = "edge_light_color_mode"
++        private const val SETTING_CUSTOM_COLOR = "edge_light_custom_color"
++        private const val SETTING_SPREAD = "edge_light_spread"
++        private const val SETTING_INTENSITY = "edge_light_intensity"
++    }
++}
+diff --git a/packages/SystemUI/src/com/android/systemui/keyguard/ui/view/layout/blueprints/DefaultKeyguardBlueprint.kt b/packages/SystemUI/src/com/android/systemui/keyguard/ui/view/layout/blueprints/DefaultKeyguardBlueprint.kt
+index 0feca9f..66e7f04 100644
+--- a/packages/SystemUI/src/com/android/systemui/keyguard/ui/view/layout/blueprints/DefaultKeyguardBlueprint.kt
++++ b/packages/SystemUI/src/com/android/systemui/keyguard/ui/view/layout/blueprints/DefaultKeyguardBlueprint.kt
+@@ -32,6 +32,7 @@ import com.android.systemui.keyguard.ui.view.layout.sections.DefaultSettingsPopu
+ import com.android.systemui.keyguard.ui.view.layout.sections.DefaultShortcutsSection
+ import com.android.systemui.keyguard.ui.view.layout.sections.DefaultStatusBarSection
+ import com.android.systemui.keyguard.ui.view.layout.sections.DefaultUdfpsAccessibilityOverlaySection
++import com.android.systemui.keyguard.ui.view.layout.sections.EdgeLightSection
+ import com.android.systemui.keyguard.ui.view.layout.sections.KeyguardSectionsModule.Companion.KEYGUARD_AMBIENT_INDICATION_AREA_SECTION
+ import com.android.systemui.keyguard.ui.view.layout.sections.KeyguardSectionsModule.Companion.KEYGUARD_BATTERY_CHARGING_SECTION
+ import com.android.systemui.keyguard.ui.view.layout.sections.KeyguardSliceViewSection
+@@ -69,6 +70,7 @@ constructor(
+     smartspaceSection: SmartspaceSection,
+     keyguardSliceViewSection: KeyguardSliceViewSection,
+     udfpsAccessibilityOverlaySection: DefaultUdfpsAccessibilityOverlaySection,
++    edgeLightSection: EdgeLightSection,
+ ) : KeyguardBlueprint {
+     override val id: String = DEFAULT
+ 
+@@ -90,6 +92,7 @@ constructor(
+             keyguardSliceViewSection,
+             defaultDeviceEntrySection,
+             udfpsAccessibilityOverlaySection, // Add LAST: Intentionally has z-order above others
++            edgeLightSection,
+         )
+ 
+     companion object {
+diff --git a/packages/SystemUI/src/com/android/systemui/keyguard/ui/view/layout/blueprints/SplitShadeKeyguardBlueprint.kt b/packages/SystemUI/src/com/android/systemui/keyguard/ui/view/layout/blueprints/SplitShadeKeyguardBlueprint.kt
+index 88cad4b..2c05ca7 100644
+--- a/packages/SystemUI/src/com/android/systemui/keyguard/ui/view/layout/blueprints/SplitShadeKeyguardBlueprint.kt
++++ b/packages/SystemUI/src/com/android/systemui/keyguard/ui/view/layout/blueprints/SplitShadeKeyguardBlueprint.kt
+@@ -30,6 +30,7 @@ import com.android.systemui.keyguard.ui.view.layout.sections.DefaultIndicationAr
+ import com.android.systemui.keyguard.ui.view.layout.sections.DefaultSettingsPopupMenuSection
+ import com.android.systemui.keyguard.ui.view.layout.sections.DefaultShortcutsSection
+ import com.android.systemui.keyguard.ui.view.layout.sections.DefaultStatusBarSection
++import com.android.systemui.keyguard.ui.view.layout.sections.EdgeLightSection
+ import com.android.systemui.keyguard.ui.view.layout.sections.KeyguardSectionsModule
+ import com.android.systemui.keyguard.ui.view.layout.sections.KeyguardSliceViewSection
+ import com.android.systemui.keyguard.ui.view.layout.sections.SmartspaceSection
+@@ -70,6 +71,7 @@ constructor(
+     keyguardSliceViewSection: KeyguardSliceViewSection,
+     smartspaceSection: SmartspaceSection,
+     mediaSection: SplitShadeMediaSection,
++    edgeLightSection: EdgeLightSection,
+ ) : KeyguardBlueprint {
+     override val id: String = ID
+ 
+@@ -93,6 +95,7 @@ constructor(
+             keyguardSliceViewSection,
+             mediaSection,
+             defaultDeviceEntrySection, // Add LAST: Intentionally has z-order above other views.
++            edgeLightSection,
+         )
+     }
+ 
+diff --git a/packages/SystemUI/src/com/android/systemui/keyguard/ui/view/layout/sections/EdgeLightSection.kt b/packages/SystemUI/src/com/android/systemui/keyguard/ui/view/layout/sections/EdgeLightSection.kt
+new file mode 100644
+index 0000000..1506901
+--- /dev/null
++++ b/packages/SystemUI/src/com/android/systemui/keyguard/ui/view/layout/sections/EdgeLightSection.kt
+@@ -0,0 +1,82 @@
++/*
++ * Copyright (C) 2025-2026 AxionOS
++ *
++ * Licensed under the Apache License, Version 2.0 (the "License");
++ * you may not use this file except in compliance with the License.
++ * You may obtain a copy of the License at
++ *
++ *      http://www.apache.org/licenses/LICENSE-2.0
++ *
++ * Unless required by applicable law or agreed to in writing, software
++ * distributed under the License is distributed on an "AS IS" BASIS,
++ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
++ * See the License for the specific language governing permissions and
++ * limitations under the License.
++ */
++package com.android.systemui.keyguard.ui.view.layout.sections
++
++import android.view.View
++import androidx.compose.runtime.collectAsState
++import androidx.compose.runtime.getValue
++import androidx.compose.ui.platform.ComposeView
++import androidx.constraintlayout.widget.ConstraintLayout
++import androidx.constraintlayout.widget.ConstraintSet
++import androidx.constraintlayout.widget.ConstraintSet.BOTTOM
++import androidx.constraintlayout.widget.ConstraintSet.END
++import androidx.constraintlayout.widget.ConstraintSet.MATCH_CONSTRAINT
++import androidx.constraintlayout.widget.ConstraintSet.PARENT_ID
++import androidx.constraintlayout.widget.ConstraintSet.START
++import androidx.constraintlayout.widget.ConstraintSet.TOP
++import com.android.systemui.edgelight.EdgeLight
++import com.android.systemui.edgelight.EdgeLightInteractor
++import com.android.systemui.keyguard.shared.model.KeyguardSection
++import com.android.systemui.res.R
++import javax.inject.Inject
++
++class EdgeLightSection
++@Inject
++constructor(
++    private val interactor: EdgeLightInteractor,
++) : KeyguardSection() {
++    private var view: ComposeView? = null
++
++    override fun addViews(constraintLayout: ConstraintLayout) {
++        if (view != null) return
++        view =
++            ComposeView(constraintLayout.context).apply {
++                id = viewId
++                isClickable = false
++                isFocusable = false
++                importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
++                setContent {
++                    val state by interactor.uiState.collectAsState()
++                    EdgeLight(state = state)
++                }
++                constraintLayout.addView(this)
++            }
++    }
++
++    override fun bindData(constraintLayout: ConstraintLayout) {
++        // Bound via Compose state collection in addViews.
++    }
++
++    override fun applyConstraints(constraintSet: ConstraintSet) {
++        constraintSet.apply {
++            connect(viewId, TOP, PARENT_ID, TOP, 0)
++            connect(viewId, BOTTOM, PARENT_ID, BOTTOM, 0)
++            connect(viewId, START, PARENT_ID, START, 0)
++            connect(viewId, END, PARENT_ID, END, 0)
++            constrainWidth(viewId, MATCH_CONSTRAINT)
++            constrainHeight(viewId, MATCH_CONSTRAINT)
++        }
++    }
++
++    override fun removeViews(constraintLayout: ConstraintLayout) {
++        view?.let { constraintLayout.removeView(it) }
++        view = null
++    }
++
++    companion object {
++        val viewId = R.id.edge_light_view
++    }
++}
+-- 
+2.39.5

@@ -114,4 +114,22 @@
     <string name="zram_status_title">ZRAM status</string>
     <string name="zram_status_active">Active: %1$d MB. Reboot to apply changes.</string>
     <string name="zram_status_inactive">Inactive (0 MB). Reboot to apply changes.</string>
-    </resources>
+
+    <!-- EdgeLight notification glow -->
+    <string name="edge_light_category_title">Edge lighting</string>
+    <string name="edge_light_enable_title">Notification edge glow</string>
+    <string name="edge_light_enable_summary">Pulse soft light along screen edges for new notifications while dozing</string>
+    <string name="edge_light_color_mode_title">Glow color</string>
+    <string name="edge_light_color_mode_default">App notification color</string>
+    <string name="edge_light_color_mode_accent">System accent color</string>
+    <string name="edge_light_color_mode_custom">Custom color</string>
+    <string name="edge_light_custom_color_title">Custom color preset</string>
+    <string name="edge_light_color_white">Pure white</string>
+    <string name="edge_light_color_sky_blue">Sky blue</string>
+    <string name="edge_light_color_mint">Mint green</string>
+    <string name="edge_light_color_amber">Warm amber</string>
+    <string name="edge_light_color_rose">Coral rose</string>
+    <string name="edge_light_color_violet">Soft violet</string>
+    <string name="edge_light_spread_title">Glow spread</string>
+    <string name="edge_light_intensity_title">Glow brightness</string>
+</resources>

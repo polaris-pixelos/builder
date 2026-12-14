@@ -19,13 +19,17 @@ package org.lineageos.settings.doze;
 
 import android.content.Context;
 import android.content.SharedPreferences;
+import android.graphics.Color;
 import android.os.Bundle;
 import android.os.Handler;
+import android.provider.Settings;
 import android.widget.CompoundButton;
 
 import androidx.appcompat.app.AlertDialog;
+import androidx.preference.ListPreference;
 import androidx.preference.Preference;
 import androidx.preference.PreferenceCategory;
+import androidx.preference.SeekBarPreference;
 import androidx.preference.SwitchPreferenceCompat;
 
 import com.android.settingslib.widget.MainSwitchPreference;
@@ -36,6 +40,12 @@ import org.lineageos.settings.widget.PartsBasePreferenceFragment;
 public class DozeSettingsFragment extends PartsBasePreferenceFragment implements
         Preference.OnPreferenceChangeListener, CompoundButton.OnCheckedChangeListener {
 
+    private static final String KEY_EDGE_LIGHT_ENABLED = "edge_light_enabled";
+    private static final String KEY_EDGE_LIGHT_COLOR_MODE = "edge_light_color_mode";
+    private static final String KEY_EDGE_LIGHT_CUSTOM_COLOR = "edge_light_custom_color";
+    private static final String KEY_EDGE_LIGHT_SPREAD = "edge_light_spread";
+    private static final String KEY_EDGE_LIGHT_INTENSITY = "edge_light_intensity";
+
     private MainSwitchPreference mSwitchBar;
 
     private SwitchPreferenceCompat mAlwaysOnDisplayPreference;
@@ -43,6 +53,12 @@ public class DozeSettingsFragment extends PartsBasePreferenceFragment implements
     private SwitchPreferenceCompat mPickUpPreference;
     private SwitchPreferenceCompat mHandwavePreference;
     private SwitchPreferenceCompat mPocketPreference;
+
+    private SwitchPreferenceCompat mEdgeLightEnabledPreference;
+    private ListPreference mEdgeLightColorModePreference;
+    private ListPreference mEdgeLightCustomColorPreference;
+    private SeekBarPreference mEdgeLightSpreadPreference;
+    private SeekBarPreference mEdgeLightIntensityPreference;
 
     private Handler mHandler = new Handler();
 
@@ -96,12 +112,92 @@ public class DozeSettingsFragment extends PartsBasePreferenceFragment implements
             pickupSensorCategory.setDependency(DozeUtils.ALWAYS_ON_DISPLAY);
             proximitySensorCategory.setDependency(DozeUtils.ALWAYS_ON_DISPLAY);
         }
+
+        initEdgeLightPreferences(dozeEnabled);
+    }
+
+    private void initEdgeLightPreferences(boolean dozeEnabled) {
+        Context context = getActivity();
+        boolean edgeEnabled = Settings.Secure.getInt(
+                context.getContentResolver(), KEY_EDGE_LIGHT_ENABLED, 0) == 1;
+        String colorMode = Settings.Secure.getString(
+                context.getContentResolver(), KEY_EDGE_LIGHT_COLOR_MODE);
+        if (colorMode == null || colorMode.isEmpty()) {
+            colorMode = "default";
+        }
+        int customColor = Settings.Secure.getInt(
+                context.getContentResolver(), KEY_EDGE_LIGHT_CUSTOM_COLOR, Color.WHITE);
+        int spread = Settings.Secure.getInt(
+                context.getContentResolver(), KEY_EDGE_LIGHT_SPREAD, 50);
+        int intensity = Settings.Secure.getInt(
+                context.getContentResolver(), KEY_EDGE_LIGHT_INTENSITY, 100);
+
+        mEdgeLightEnabledPreference = (SwitchPreferenceCompat) findPreference(KEY_EDGE_LIGHT_ENABLED);
+        mEdgeLightEnabledPreference.setChecked(edgeEnabled);
+        mEdgeLightEnabledPreference.setOnPreferenceChangeListener(this);
+
+        mEdgeLightColorModePreference = (ListPreference) findPreference(KEY_EDGE_LIGHT_COLOR_MODE);
+        mEdgeLightColorModePreference.setValue(colorMode);
+        mEdgeLightColorModePreference.setOnPreferenceChangeListener(this);
+
+        mEdgeLightCustomColorPreference =
+                (ListPreference) findPreference(KEY_EDGE_LIGHT_CUSTOM_COLOR);
+        String hexColor = String.format("#%08X", customColor);
+        if (mEdgeLightCustomColorPreference.findIndexOfValue(hexColor) >= 0) {
+            mEdgeLightCustomColorPreference.setValue(hexColor);
+        } else {
+            mEdgeLightCustomColorPreference.setValueIndex(0);
+        }
+        mEdgeLightCustomColorPreference.setOnPreferenceChangeListener(this);
+
+        mEdgeLightSpreadPreference = (SeekBarPreference) findPreference(KEY_EDGE_LIGHT_SPREAD);
+        mEdgeLightSpreadPreference.setValue(Math.max(15, Math.min(100, spread)));
+        mEdgeLightSpreadPreference.setOnPreferenceChangeListener(this);
+
+        mEdgeLightIntensityPreference = (SeekBarPreference) findPreference(KEY_EDGE_LIGHT_INTENSITY);
+        mEdgeLightIntensityPreference.setValue(Math.max(20, Math.min(100, intensity)));
+        mEdgeLightIntensityPreference.setOnPreferenceChangeListener(this);
+
+        updateEdgeLightEnabledState(dozeEnabled, edgeEnabled, colorMode);
+    }
+
+    private void updateEdgeLightEnabledState(
+            boolean dozeEnabled, boolean edgeEnabled, String colorMode) {
+        mEdgeLightEnabledPreference.setEnabled(dozeEnabled);
+        boolean subEnabled = dozeEnabled && edgeEnabled;
+        mEdgeLightColorModePreference.setEnabled(subEnabled);
+        mEdgeLightCustomColorPreference.setEnabled(subEnabled && "custom".equals(colorMode));
+        mEdgeLightSpreadPreference.setEnabled(subEnabled);
+        mEdgeLightIntensityPreference.setEnabled(subEnabled);
     }
 
     @Override
     public boolean onPreferenceChange(Preference preference, Object newValue) {
-        if (DozeUtils.ALWAYS_ON_DISPLAY.equals(preference.getKey())) {
+        String key = preference.getKey();
+        Context context = getActivity();
+        if (DozeUtils.ALWAYS_ON_DISPLAY.equals(key)) {
             DozeUtils.enableAlwaysOn(getActivity(), (Boolean) newValue);
+        } else if (KEY_EDGE_LIGHT_ENABLED.equals(key)) {
+            boolean enabled = (Boolean) newValue;
+            Settings.Secure.putInt(context.getContentResolver(), KEY_EDGE_LIGHT_ENABLED, enabled ? 1 : 0);
+            updateEdgeLightEnabledState(mSwitchBar.isChecked(), enabled,
+                    mEdgeLightColorModePreference.getValue());
+            return true;
+        } else if (KEY_EDGE_LIGHT_COLOR_MODE.equals(key)) {
+            String mode = (String) newValue;
+            Settings.Secure.putString(context.getContentResolver(), KEY_EDGE_LIGHT_COLOR_MODE, mode);
+            updateEdgeLightEnabledState(mSwitchBar.isChecked(), mEdgeLightEnabledPreference.isChecked(), mode);
+            return true;
+        } else if (KEY_EDGE_LIGHT_CUSTOM_COLOR.equals(key)) {
+            int color = Color.parseColor((String) newValue);
+            Settings.Secure.putInt(context.getContentResolver(), KEY_EDGE_LIGHT_CUSTOM_COLOR, color);
+            return true;
+        } else if (KEY_EDGE_LIGHT_SPREAD.equals(key)) {
+            Settings.Secure.putInt(context.getContentResolver(), KEY_EDGE_LIGHT_SPREAD, (Integer) newValue);
+            return true;
+        } else if (KEY_EDGE_LIGHT_INTENSITY.equals(key)) {
+            Settings.Secure.putInt(context.getContentResolver(), KEY_EDGE_LIGHT_INTENSITY, (Integer) newValue);
+            return true;
         }
 
         mHandler.post(() -> DozeUtils.checkDozeService(getActivity()));
@@ -125,6 +221,9 @@ public class DozeSettingsFragment extends PartsBasePreferenceFragment implements
         mPickUpPreference.setEnabled(isChecked);
         mHandwavePreference.setEnabled(isChecked);
         mPocketPreference.setEnabled(isChecked);
+        updateEdgeLightEnabledState(isChecked,
+                mEdgeLightEnabledPreference.isChecked(),
+                mEdgeLightColorModePreference.getValue());
     }
 
     private void showHelp() {
