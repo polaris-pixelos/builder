@@ -6,7 +6,6 @@
 
 package org.lineageos.settings.routines;
 
-import android.app.AlertDialog;
 import android.content.ContentResolver;
 import android.media.AudioManager;
 import android.os.Bundle;
@@ -16,6 +15,7 @@ import android.text.InputType;
 import android.view.View;
 import android.widget.AdapterView;
 import android.widget.ArrayAdapter;
+import android.widget.CompoundButton;
 import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
@@ -23,9 +23,12 @@ import android.widget.Spinner;
 import android.widget.TextView;
 import android.widget.Toast;
 
+import androidx.appcompat.app.AlertDialog;
 import androidx.preference.Preference;
 import androidx.preference.PreferenceCategory;
 import androidx.preference.SwitchPreferenceCompat;
+
+import com.android.settingslib.widget.MainSwitchPreference;
 
 import org.json.JSONArray;
 import org.json.JSONException;
@@ -39,7 +42,7 @@ import java.util.Locale;
 import java.util.UUID;
 
 public class RoutinesFragment extends PartsBasePreferenceFragment
-        implements Preference.OnPreferenceChangeListener {
+        implements CompoundButton.OnCheckedChangeListener {
 
     private static final String KEY_ROUTINES_ENABLED = "ax_routines_enabled";
     private static final String KEY_ROUTINES_DATA = "ax_routines_data";
@@ -87,19 +90,19 @@ public class RoutinesFragment extends PartsBasePreferenceFragment
         "brightness",
     };
 
-    private SwitchPreferenceCompat mMasterSwitch;
+    private MainSwitchPreference mMasterSwitch;
     private PreferenceCategory mListCategory;
 
     @Override
     public void onCreatePreferences(Bundle savedInstanceState, String rootKey) {
-        addPreferencesFromResource(R.xml.routines_settings);
+        setPreferencesFromResource(R.xml.routines_settings, rootKey);
 
-        mMasterSwitch = findPreference(PREF_MASTER);
+        mMasterSwitch = (MainSwitchPreference) findPreference(PREF_MASTER);
         mListCategory = findPreference(PREF_LIST_CATEGORY);
 
         if (mMasterSwitch != null) {
+            mMasterSwitch.addOnSwitchChangeListener(this);
             mMasterSwitch.setChecked(isMasterEnabled());
-            mMasterSwitch.setOnPreferenceChangeListener(this);
         }
 
         Preference addPref = findPreference(PREF_ADD);
@@ -131,17 +134,12 @@ public class RoutinesFragment extends PartsBasePreferenceFragment
     }
 
     @Override
-    public boolean onPreferenceChange(Preference preference, Object newValue) {
-        if (PREF_MASTER.equals(preference.getKey())) {
-            boolean enabled = (Boolean) newValue;
-            Settings.Secure.putIntForUser(
-                    requireContext().getContentResolver(),
-                    KEY_ROUTINES_ENABLED,
-                    enabled ? 1 : 0,
-                    UserHandle.USER_CURRENT);
-            return true;
-        }
-        return false;
+    public void onCheckedChanged(CompoundButton buttonView, boolean isChecked) {
+        Settings.Secure.putIntForUser(
+                requireContext().getContentResolver(),
+                KEY_ROUTINES_ENABLED,
+                isChecked ? 1 : 0,
+                UserHandle.USER_CURRENT);
     }
 
     private boolean isMasterEnabled() {
@@ -195,6 +193,7 @@ public class RoutinesFragment extends PartsBasePreferenceFragment
             empty.setSummary(R.string.routines_empty_summary);
             empty.setSelectable(false);
             mListCategory.addPreference(empty);
+            applyGroupSpacing();
             return;
         }
 
@@ -227,6 +226,7 @@ public class RoutinesFragment extends PartsBasePreferenceFragment
             });
             mListCategory.addPreference(pref);
         }
+        applyGroupSpacing();
     }
 
     private String buildRoutineSummary(JSONObject routine) {

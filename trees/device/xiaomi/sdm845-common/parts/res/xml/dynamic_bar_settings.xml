@@ -4,15 +4,20 @@
 
      SPDX-License-Identifier: Apache-2.0
 -->
-<PreferenceScreen xmlns:android="http://schemas.android.com/apk/res/android">
+<PreferenceScreen xmlns:android="http://schemas.android.com/apk/res/android"
+    android:title="@string/dynamic_bar_title">
 
-    <SwitchPreferenceCompat
+    <com.android.settingslib.widget.TopIntroPreference
+        android:key="dynamic_bar_top_intro"
+        android:title="@string/dynamic_bar_enable_summary" />
+
+    <com.android.settingslib.widget.MainSwitchPreference
         android:key="ax_dynamic_bar_enabled"
         android:title="@string/dynamic_bar_enable_title"
-        android:summary="@string/dynamic_bar_enable_summary"
         android:defaultValue="false" />
 
     <PreferenceCategory
+        android:key="dynamic_bar_lockscreen_category"
         android:title="@string/dynamic_bar_lockscreen_category">
 
         <SwitchPreferenceCompat
@@ -30,7 +35,8 @@
     </PreferenceCategory>
 
     <PreferenceCategory
-        android:title="@string/dynamic_bar_events_category">
+        android:key="dynamic_bar_events_media_category"
+        android:title="@string/dynamic_bar_events_media_category">
 
         <SwitchPreferenceCompat
             android:key="dynamic_bar_event_media"
@@ -58,6 +64,17 @@
             android:defaultValue="true" />
 
         <SwitchPreferenceCompat
+            android:key="dynamic_bar_event_sports"
+            android:title="@string/dynamic_bar_event_sports"
+            android:defaultValue="true" />
+
+    </PreferenceCategory>
+
+    <PreferenceCategory
+        android:key="dynamic_bar_events_device_category"
+        android:title="@string/dynamic_bar_events_device_category">
+
+        <SwitchPreferenceCompat
             android:key="dynamic_bar_event_charging"
             android:title="@string/dynamic_bar_event_charging"
             android:defaultValue="true" />
@@ -73,18 +90,8 @@
             android:defaultValue="true" />
 
         <SwitchPreferenceCompat
-            android:key="dynamic_bar_event_ringer"
-            android:title="@string/dynamic_bar_event_ringer"
-            android:defaultValue="true" />
-
-        <SwitchPreferenceCompat
             android:key="dynamic_bar_event_vpn"
             android:title="@string/dynamic_bar_event_vpn"
-            android:defaultValue="true" />
-
-        <SwitchPreferenceCompat
-            android:key="dynamic_bar_event_clipboard"
-            android:title="@string/dynamic_bar_event_clipboard"
             android:defaultValue="true" />
 
         <SwitchPreferenceCompat
@@ -93,13 +100,24 @@
             android:defaultValue="true" />
 
         <SwitchPreferenceCompat
+            android:key="dynamic_bar_event_ringer"
+            android:title="@string/dynamic_bar_event_ringer"
+            android:defaultValue="true" />
+
+    </PreferenceCategory>
+
+    <PreferenceCategory
+        android:key="dynamic_bar_events_system_category"
+        android:title="@string/dynamic_bar_events_system_category">
+
+        <SwitchPreferenceCompat
             android:key="dynamic_bar_event_promoted_ongoing"
             android:title="@string/dynamic_bar_event_ongoing"
             android:defaultValue="true" />
 
         <SwitchPreferenceCompat
-            android:key="dynamic_bar_event_sports"
-            android:title="@string/dynamic_bar_event_sports"
+            android:key="dynamic_bar_event_clipboard"
+            android:title="@string/dynamic_bar_event_clipboard"
             android:defaultValue="true" />
 
         <SwitchPreferenceCompat
@@ -113,5 +131,10 @@
             android:defaultValue="true" />
 
     </PreferenceCategory>
+
+    <com.android.settingslib.widget.FooterPreference
+        android:key="dynamic_bar_footer"
+        android:title="@string/dynamic_bar_footer_summary"
+        android:selectable="false" />
 
 </PreferenceScreen>

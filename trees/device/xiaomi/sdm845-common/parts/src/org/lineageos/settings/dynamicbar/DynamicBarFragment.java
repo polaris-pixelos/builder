@@ -10,9 +10,12 @@ import android.content.ContentResolver;
 import android.os.Bundle;
 import android.os.UserHandle;
 import android.provider.Settings;
+import android.widget.CompoundButton;
 
 import androidx.preference.Preference;
 import androidx.preference.SwitchPreferenceCompat;
+
+import com.android.settingslib.widget.MainSwitchPreference;
 
 import org.json.JSONArray;
 import org.lineageos.settings.R;
@@ -22,7 +25,7 @@ import java.util.HashSet;
 import java.util.Set;
 
 public class DynamicBarFragment extends PartsBasePreferenceFragment
-        implements Preference.OnPreferenceChangeListener {
+        implements Preference.OnPreferenceChangeListener, CompoundButton.OnCheckedChangeListener {
 
     private static final String KEY_ENABLED = "ax_dynamic_bar_enabled";
     private static final String KEY_KEYGUARD_ENABLED = "ax_dynamic_bar_keyguard_enabled";
@@ -50,7 +53,7 @@ public class DynamicBarFragment extends PartsBasePreferenceFragment
         "biometric_unlock",
     };
 
-    private SwitchPreferenceCompat mMasterSwitch;
+    private MainSwitchPreference mMasterSwitch;
     private SwitchPreferenceCompat mKeyguardSwitch;
     private SwitchPreferenceCompat mHideMediaSwitch;
 
@@ -66,10 +69,10 @@ public class DynamicBarFragment extends PartsBasePreferenceFragment
         boolean hideMedia = Settings.Secure.getIntForUser(
                 resolver, KEY_KEYGUARD_HIDE_MEDIA, 0, UserHandle.USER_CURRENT) == 1;
 
-        mMasterSwitch = findPreference(KEY_ENABLED);
+        mMasterSwitch = (MainSwitchPreference) findPreference(KEY_ENABLED);
         if (mMasterSwitch != null) {
+            mMasterSwitch.addOnSwitchChangeListener(this);
             mMasterSwitch.setChecked(enabled);
-            mMasterSwitch.setOnPreferenceChangeListener(this);
         }
 
         mKeyguardSwitch = findPreference(KEY_KEYGUARD_ENABLED);
@@ -98,18 +101,20 @@ public class DynamicBarFragment extends PartsBasePreferenceFragment
     }
 
     @Override
+    public void onCheckedChanged(CompoundButton buttonView, boolean isChecked) {
+        Settings.Secure.putIntForUser(
+                requireContext().getContentResolver(),
+                KEY_ENABLED, isChecked ? 1 : 0, UserHandle.USER_CURRENT);
+        updateDependentState(isChecked,
+                mKeyguardSwitch != null && mKeyguardSwitch.isChecked());
+    }
+
+    @Override
     public boolean onPreferenceChange(Preference preference, Object newValue) {
         ContentResolver resolver = requireContext().getContentResolver();
         boolean checked = Boolean.TRUE.equals(newValue);
         String key = preference.getKey();
 
-        if (KEY_ENABLED.equals(key)) {
-            Settings.Secure.putIntForUser(
-                    resolver, KEY_ENABLED, checked ? 1 : 0, UserHandle.USER_CURRENT);
-            updateDependentState(checked,
-                    mKeyguardSwitch != null && mKeyguardSwitch.isChecked());
-            return true;
-        }
         if (KEY_KEYGUARD_ENABLED.equals(key)) {
             Settings.Secure.putIntForUser(
                     resolver, KEY_KEYGUARD_ENABLED, checked ? 1 : 0, UserHandle.USER_CURRENT);

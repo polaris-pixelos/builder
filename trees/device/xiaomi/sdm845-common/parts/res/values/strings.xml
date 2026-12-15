@@ -160,6 +160,10 @@
     <string name="dynamic_bar_event_sports">Sports scores</string>
     <string name="dynamic_bar_event_app_switch">Recent app switch</string>
     <string name="dynamic_bar_event_biometric">Biometric unlock</string>
+    <string name="dynamic_bar_events_media_category">Media &amp; timers</string>
+    <string name="dynamic_bar_events_device_category">Connectivity &amp; hardware</string>
+    <string name="dynamic_bar_events_system_category">System &amp; notifications</string>
+    <string name="dynamic_bar_footer_summary">Dynamic Bar displays live activities as a compact status bar and lockscreen pill. Tap the pill to expand quick controls.</string>
 
     <!-- Routines -->
     <string name="routines_title">Routines</string>
@@ -188,6 +192,7 @@
     <string name="routines_tpl_low_battery">Low battery saver (Battery &lt; 20% -> Battery Saver)</string>
     <string name="routines_tpl_charging_sync">Charging sync (Plugged in -> Auto-sync On)</string>
     <string name="routines_tpl_bt_volume">Bluetooth media volume (BT connected -> 60%)</string>
+    <string name="routines_footer_summary">Add the Routines tile in Quick Settings to run enabled rules with one tap, or long-press the tile to open this page.</string>
 
     <string-array name="routines_trigger_labels">
         <item>Time of day (HH:MM)</item>

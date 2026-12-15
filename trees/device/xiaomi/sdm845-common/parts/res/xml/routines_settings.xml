@@ -4,12 +4,16 @@
 
      SPDX-License-Identifier: Apache-2.0
 -->
-<PreferenceScreen xmlns:android="http://schemas.android.com/apk/res/android">
+<PreferenceScreen xmlns:android="http://schemas.android.com/apk/res/android"
+    android:title="@string/routines_title">
 
-    <SwitchPreferenceCompat
+    <com.android.settingslib.widget.TopIntroPreference
+        android:key="routines_top_intro"
+        android:title="@string/routines_enable_summary" />
+
+    <com.android.settingslib.widget.MainSwitchPreference
         android:key="routines_master_switch"
         android:title="@string/routines_enable_title"
-        android:summary="@string/routines_enable_summary"
         android:defaultValue="false" />
 
     <PreferenceCategory
@@ -31,5 +35,10 @@
     <PreferenceCategory
         android:key="routines_list_category"
         android:title="@string/routines_list_category_title" />
+
+    <com.android.settingslib.widget.FooterPreference
+        android:key="routines_footer"
+        android:title="@string/routines_footer_summary"
+        android:selectable="false" />
 
 </PreferenceScreen>
