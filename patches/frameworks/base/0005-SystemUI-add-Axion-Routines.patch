@@ -1,0 +1,4111 @@
+From 1e609d74d46af6bb31a42ccb981bae4b3c7712b0 Mon Sep 17 00:00:00 2001
+From: Builder <builder@local>
+Date: Tue, 15 Dec 2026 14:40:52 +0800
+Subject: [PATCH] SystemUI: add Axion Routines automation engine and QS tile
+
+Port AxionOS Routines backend, QS tile, and status bar indicator to PixelOS 17
+with a pure-AOSP RoutinesPlatformBridge decoupling AxPlatform dependencies.
+---
+ core/res/res/values/config.xml                |   1 +
+ .../res/drawable/qs_routines_icon.xml         |  10 +
+ packages/SystemUI/res/values/config.xml       |   2 +-
+ packages/SystemUI/res/values/strings.xml      |  17 +
+ .../dagger/SystemUICoreStartableModule.kt     |   9 +-
+ .../systemui/qs/dagger/QSModuleBase.kt        |  11 +-
+ .../routines/data/RoutineSerializer.kt        | 632 ++++++++++++++++++
+ .../routines/data/RoutinesRepository.kt       | 129 ++++
+ .../routines/domain/RoutinesInteractor.kt     | 222 ++++++
+ .../routines/domain/RoutinesPlatformBridge.kt | 381 +++++++++++
+ .../routines/domain/RoutinesSettings.kt       |  56 ++
+ .../routines/domain/action/ActionExecutor.kt  | 521 +++++++++++++++
+ .../domain/condition/ConditionEvaluator.kt    | 224 +++++++
+ .../domain/trigger/EventTriggerMonitor.kt     | 484 ++++++++++++++
+ .../domain/trigger/LocationTriggerMonitor.kt  | 133 ++++
+ .../domain/trigger/TimeTriggerScheduler.kt    | 181 +++++
+ .../domain/trigger/TriggerEvaluator.kt        | 140 ++++
+ .../android/systemui/routines/model/Action.kt | 124 ++++
+ .../systemui/routines/model/Condition.kt      |  89 +++
+ .../systemui/routines/model/Routine.kt        |  30 +
+ .../systemui/routines/model/Trigger.kt        | 136 ++++
+ .../systemui/routines/ui/RoutinesManager.kt   |  65 ++
+ .../systemui/routines/ui/qs/RoutinesTile.kt   | 160 +++++
+ .../ui/qs/RoutinesTileDialogDelegate.kt       | 117 ++++
+ 24 files changed, 3871 insertions(+), 3 deletions(-)
+ create mode 100644 packages/SystemUI/res/drawable/qs_routines_icon.xml
+ create mode 100644 packages/SystemUI/src/com/android/systemui/routines/data/RoutineSerializer.kt
+ create mode 100644 packages/SystemUI/src/com/android/systemui/routines/data/RoutinesRepository.kt
+ create mode 100644 packages/SystemUI/src/com/android/systemui/routines/domain/RoutinesInteractor.kt
+ create mode 100644 packages/SystemUI/src/com/android/systemui/routines/domain/RoutinesPlatformBridge.kt
+ create mode 100644 packages/SystemUI/src/com/android/systemui/routines/domain/RoutinesSettings.kt
+ create mode 100644 packages/SystemUI/src/com/android/systemui/routines/domain/action/ActionExecutor.kt
+ create mode 100644 packages/SystemUI/src/com/android/systemui/routines/domain/condition/ConditionEvaluator.kt
+ create mode 100644 packages/SystemUI/src/com/android/systemui/routines/domain/trigger/EventTriggerMonitor.kt
+ create mode 100644 packages/SystemUI/src/com/android/systemui/routines/domain/trigger/LocationTriggerMonitor.kt
+ create mode 100644 packages/SystemUI/src/com/android/systemui/routines/domain/trigger/TimeTriggerScheduler.kt
+ create mode 100644 packages/SystemUI/src/com/android/systemui/routines/domain/trigger/TriggerEvaluator.kt
+ create mode 100644 packages/SystemUI/src/com/android/systemui/routines/model/Action.kt
+ create mode 100644 packages/SystemUI/src/com/android/systemui/routines/model/Condition.kt
+ create mode 100644 packages/SystemUI/src/com/android/systemui/routines/model/Routine.kt
+ create mode 100644 packages/SystemUI/src/com/android/systemui/routines/model/Trigger.kt
+ create mode 100644 packages/SystemUI/src/com/android/systemui/routines/ui/RoutinesManager.kt
+ create mode 100644 packages/SystemUI/src/com/android/systemui/routines/ui/qs/RoutinesTile.kt
+ create mode 100644 packages/SystemUI/src/com/android/systemui/routines/ui/qs/RoutinesTileDialogDelegate.kt
+
+diff --git a/core/res/res/values/config.xml b/core/res/res/values/config.xml
+index 1061369..cb92721 100644
+--- a/core/res/res/values/config.xml
++++ b/core/res/res/values/config.xml
+@@ -65,6 +65,7 @@
+         <item><xliff:g id="id">@string/status_bar_airplane</xliff:g></item>
+         <item><xliff:g id="id">@string/status_bar_battery</xliff:g></item>
+         <item><xliff:g id="id">@string/status_bar_sensors_off</xliff:g></item>
++        <item>routines</item>
+     </string-array>
+ 
+     <string translatable="false" name="status_bar_rotate">rotate</string>
+diff --git a/packages/SystemUI/res/drawable/qs_routines_icon.xml b/packages/SystemUI/res/drawable/qs_routines_icon.xml
+new file mode 100644
+index 0000000..3971422
+--- /dev/null
++++ b/packages/SystemUI/res/drawable/qs_routines_icon.xml
+@@ -0,0 +1,10 @@
++<vector xmlns:android="http://schemas.android.com/apk/res/android"
++    android:width="24dp"
++    android:height="24dp"
++    android:viewportWidth="24"
++    android:viewportHeight="24"
++    android:tint="?attr/colorControlNormal">
++    <path
++        android:fillColor="#FF000000"
++        android:pathData="M12,2C6.48,2 2,6.48 2,12s4.48,10 10,10 10,-4.48 10,-10S17.52,2 12,2zM12,20c-4.41,0 -8,-3.59 -8,-8s3.59,-8 8,-8 8,3.59 8,8 -3.59,8 -8,8zM10,16.5l6,-4.5 -6,-4.5z"/>
++</vector>
+diff --git a/packages/SystemUI/res/values/config.xml b/packages/SystemUI/res/values/config.xml
+index a467f97..62e577e 100644
+--- a/packages/SystemUI/res/values/config.xml
++++ b/packages/SystemUI/res/values/config.xml
+@@ -107,7 +107,7 @@
+ 
+     <!-- Tiles native to System UI. Order should match "quick_settings_tiles_default" -->
+     <string name="quick_settings_tiles_stock" translatable="false">
+-        internet,wifi,bt,flashlight,dnd,modes_dnd,alarm,airplane,nfc,controls,wallet,rotation,battery,cast,screenrecord,mictoggle,cameratoggle,location,hotspot,inversion,saver,dark,work,night,reverse,reduce_brightness,qr_code_scanner,onehanded,color_correction,font_scaling,record_issue,hearing_devices,notes,desktopeffects,cell,caffeine,heads_up,sync,ambient_display,usb_tether,aod,powershare,reading_mode,vpn,auto_brightness,data_switch
++        internet,wifi,bt,flashlight,dnd,modes_dnd,alarm,airplane,nfc,controls,wallet,rotation,battery,cast,screenrecord,mictoggle,cameratoggle,location,hotspot,inversion,saver,dark,work,night,reverse,reduce_brightness,qr_code_scanner,onehanded,color_correction,font_scaling,record_issue,hearing_devices,notes,desktopeffects,cell,caffeine,heads_up,sync,ambient_display,usb_tether,aod,powershare,reading_mode,vpn,auto_brightness,data_switch,routines
+     </string>
+ 
+     <!-- The tiles to display in QuickSettings -->
+diff --git a/packages/SystemUI/res/values/strings.xml b/packages/SystemUI/res/values/strings.xml
+index a18a845..d0ff8d3 100644
+--- a/packages/SystemUI/res/values/strings.xml
++++ b/packages/SystemUI/res/values/strings.xml
+@@ -5157,4 +5157,21 @@
+     <string name="ax_dynamic_bar_sports_final">Final</string>
+     <string name="ax_dynamic_bar_sports_halftime">Halftime</string>
+     <string name="ax_dynamic_bar_sports_upcoming">Upcoming</string>
++
++    <!-- Routines -->
++    <string name="ax_routines_notification_channel_name">Routines</string>
++    <string name="ax_routines_toast_executing">Running routine: <xliff:g id="name">%1$s</xliff:g></string>
++    <string name="ax_routines_sms_location_reply">Current location: <xliff:g id="location">%1$s</xliff:g></string>
++    <string name="ax_routines_sms_location_unavailable">Current location unavailable</string>
++    <string name="status_bar_routines">Routines active</string>
++    <string name="quick_settings_routines_label">Routines</string>
++    <string name="quick_settings_routines_off">Off</string>
++    <string name="quick_settings_routines_dialog_title">Run a routine</string>
++    <string name="quick_settings_routines_empty">No routines available. Create one in System settings.</string>
++    <string name="quick_settings_routines_action_count">%1$d actions</string>
++    <plurals name="quick_settings_routines_count">
++        <item quantity="zero">No routines</item>
++        <item quantity="one"><xliff:g id="count" example="1">%d</xliff:g> routine</item>
++        <item quantity="other"><xliff:g id="count" example="3">%d</xliff:g> routines</item>
++    </plurals>
+ </resources>
+diff --git a/packages/SystemUI/src/com/android/systemui/dagger/SystemUICoreStartableModule.kt b/packages/SystemUI/src/com/android/systemui/dagger/SystemUICoreStartableModule.kt
+index 55a754d..5251f99 100644
+--- a/packages/SystemUI/src/com/android/systemui/dagger/SystemUICoreStartableModule.kt
++++ b/packages/SystemUI/src/com/android/systemui/dagger/SystemUICoreStartableModule.kt
+@@ -20,6 +20,7 @@ import com.android.keyguard.KeyguardBiometricLockoutLogger
+ import com.android.systemui.CoreStartable
+ import com.android.systemui.axdynamicbar.domain.AxDynamicBarChipsRefiner
+ import com.android.systemui.axdynamicbar.ui.AxDynamicBarManager
++import com.android.systemui.routines.ui.RoutinesManager
+ import com.android.systemui.statusbar.chips.ui.viewmodel.OngoingActivityChipsRefiner
+ import dagger.multibindings.IntoSet
+ import com.android.systemui.LatencyTester
+@@ -353,4 +354,10 @@ abstract class SystemUICoreStartableModule {
+     abstract fun bindDynamicBarChipsRefiner(
+         impl: AxDynamicBarChipsRefiner
+     ): OngoingActivityChipsRefiner
+-}
++
++    /** Inject into RoutinesManager. */
++    @Binds
++    @IntoMap
++    @ClassKey(RoutinesManager::class)
++    abstract fun bindRoutinesManager(sysui: RoutinesManager): CoreStartable
++}
+\ No newline at end of file
+diff --git a/packages/SystemUI/src/com/android/systemui/qs/dagger/QSModuleBase.kt b/packages/SystemUI/src/com/android/systemui/qs/dagger/QSModuleBase.kt
+index 046d76f..fe57641 100644
+--- a/packages/SystemUI/src/com/android/systemui/qs/dagger/QSModuleBase.kt
++++ b/packages/SystemUI/src/com/android/systemui/qs/dagger/QSModuleBase.kt
+@@ -23,10 +23,13 @@ import com.android.systemui.qs.composefragment.dagger.QSFragmentComposeModule
+ import com.android.systemui.qs.external.QSExternalModule
+ import com.android.systemui.qs.pipeline.dagger.QSPipelineModule
+ import com.android.systemui.qs.tileimpl.QSTileImpl
++import com.android.systemui.routines.ui.qs.RoutinesTile
+ import com.android.systemui.qs.tiles.base.ui.model.QSTilesModule
+ import dagger.Binds
+ import dagger.Module
++import dagger.multibindings.IntoMap
+ import dagger.multibindings.Multibinds
++import dagger.multibindings.StringKey
+ 
+ /**
+  * QS Module for shared dependencies between AOSP and variants. Include this module in more
+@@ -54,4 +57,10 @@ interface QSModuleBase {
+     fun bindReduceBrightColorsController(
+         impl: ReduceBrightColorsControllerImpl
+     ): ReduceBrightColorsController
+-}
++
++    /** Routines QS tile */
++    @Binds
++    @IntoMap
++    @StringKey(RoutinesTile.TILE_SPEC)
++    fun bindRoutinesTile(tile: RoutinesTile): QSTileImpl<*>
++}
+\ No newline at end of file
+diff --git a/packages/SystemUI/src/com/android/systemui/routines/data/RoutineSerializer.kt b/packages/SystemUI/src/com/android/systemui/routines/data/RoutineSerializer.kt
+new file mode 100644
+index 0000000..0ff966f
+--- /dev/null
++++ b/packages/SystemUI/src/com/android/systemui/routines/data/RoutineSerializer.kt
+@@ -0,0 +1,632 @@
++/*
++ * Copyright (C) 2025-2026 AxionOS
++ *
++ * Licensed under the Apache License, Version 2.0 (the "License");
++ * you may not use this file except in compliance with the License.
++ * You may obtain a copy of the License at
++ *
++ *      http://www.apache.org/licenses/LICENSE-2.0
++ *
++ * Unless required by applicable law or agreed to in writing, software
++ * distributed under the License is distributed on an "AS IS" BASIS,
++ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
++ * See the License for the specific language governing permissions and
++ * limitations under the License.
++ */
++
++package com.android.systemui.routines.data
++
++import com.android.systemui.routines.domain.RoutinesPlatformBridge
++import com.android.systemui.routines.model.Action
++import com.android.systemui.routines.model.Condition
++import com.android.systemui.routines.model.Routine
++import com.android.systemui.routines.model.Trigger
++import org.json.JSONArray
++import org.json.JSONObject
++import javax.inject.Inject
++
++class RoutineSerializer @Inject constructor() {
++
++    fun serializeRoutines(routines: List<Routine>): String {
++        val array = JSONArray()
++        routines.forEach { array.put(serializeRoutine(it)) }
++        return array.toString()
++    }
++
++    fun deserializeRoutines(json: String): List<Routine> {
++        if (json.isBlank()) return emptyList()
++        val array = runCatching { JSONArray(json) }.getOrNull() ?: return emptyList()
++        return (0 until array.length()).mapNotNull { i ->
++            runCatching { array.getJSONObject(i) }.getOrNull()?.let { obj ->
++                runCatching { deserializeRoutine(obj) }.getOrNull()
++            }
++        }
++    }
++
++    private fun serializeRoutine(routine: Routine): JSONObject = JSONObject().apply {
++        put(KEY_ID, routine.id)
++        put(KEY_NAME, routine.name)
++        put(KEY_ENABLED, routine.enabled)
++        put(KEY_TRIGGERS, JSONArray().apply {
++            routine.triggers.forEach { put(serializeTrigger(it)) }
++        })
++        put(KEY_CONDITIONS, JSONArray().apply {
++            routine.conditions.forEach { put(serializeCondition(it)) }
++        })
++        put(KEY_ACTIONS, JSONArray().apply {
++            routine.actions.forEach { put(serializeAction(it)) }
++        })
++        put(KEY_CREATED_AT, routine.createdAt)
++        routine.lastTriggeredAt?.let { put(KEY_LAST_TRIGGERED_AT, it) }
++    }
++
++    private fun deserializeRoutine(json: JSONObject): Routine = Routine(
++        id = json.getString(KEY_ID),
++        name = json.getString(KEY_NAME),
++        enabled = json.optBoolean(KEY_ENABLED, true),
++        triggers = deserializeList(json.getJSONArray(KEY_TRIGGERS)) { deserializeTrigger(it) },
++        conditions = deserializeList(json.optJSONArray(KEY_CONDITIONS) ?: JSONArray()) {
++            deserializeCondition(it)
++        },
++        actions = deserializeList(json.getJSONArray(KEY_ACTIONS)) { deserializeAction(it) },
++        createdAt = json.optLong(KEY_CREATED_AT, System.currentTimeMillis()),
++        lastTriggeredAt = json.optLong(KEY_LAST_TRIGGERED_AT, -1L).takeIf { it >= 0 },
++    )
++
++    private fun serializeTrigger(trigger: Trigger): JSONObject = JSONObject().apply {
++        when (trigger) {
++            is Trigger.TimeOfDay -> {
++                put(KEY_TYPE, Trigger.TYPE_TIME_OF_DAY)
++                put(KEY_HOUR, trigger.hour)
++                put(KEY_MINUTE, trigger.minute)
++                put(KEY_DAYS_OF_WEEK, JSONArray(trigger.daysOfWeek.toList()))
++            }
++            is Trigger.Interval -> {
++                put(KEY_TYPE, Trigger.TYPE_INTERVAL)
++                put(KEY_INTERVAL_MINUTES, trigger.intervalMinutes)
++            }
++            is Trigger.ChargingState -> {
++                put(KEY_TYPE, Trigger.TYPE_CHARGING_STATE)
++                put(KEY_CHARGING, trigger.charging)
++            }
++            is Trigger.BatteryLevel -> {
++                put(KEY_TYPE, Trigger.TYPE_BATTERY_LEVEL)
++                put(KEY_THRESHOLD, trigger.threshold)
++                put(KEY_DIRECTION, trigger.direction.name)
++            }
++            is Trigger.WifiState -> {
++                put(KEY_TYPE, Trigger.TYPE_WIFI_STATE)
++                put(KEY_CONNECTED, trigger.connected)
++                trigger.ssid?.let { put(KEY_SSID, it) }
++                trigger.ssidPattern?.let { put(KEY_SSID_PATTERN, it) }
++            }
++            is Trigger.BluetoothState -> {
++                put(KEY_TYPE, Trigger.TYPE_BLUETOOTH_STATE)
++                put(KEY_CONNECTED, trigger.connected)
++                trigger.deviceAddress?.let { put(KEY_DEVICE_ADDRESS, it) }
++            }
++            is Trigger.ScreenState -> {
++                put(KEY_TYPE, Trigger.TYPE_SCREEN_STATE)
++                put(KEY_ON, trigger.on)
++            }
++            is Trigger.FeatureState -> {
++                put(KEY_TYPE, Trigger.TYPE_FEATURE_STATE)
++                put(KEY_FEATURE, trigger.feature)
++                put(KEY_ACTIVE, trigger.active)
++            }
++            is Trigger.HeadphonesState -> {
++                put(KEY_TYPE, Trigger.TYPE_HEADPHONES_STATE)
++                put(KEY_CONNECTED, trigger.connected)
++            }
++            is Trigger.RingerMode -> {
++                put(KEY_TYPE, Trigger.TYPE_RINGER_MODE)
++                put(KEY_MODE, trigger.mode)
++            }
++            is Trigger.IncomingCall -> {
++                put(KEY_TYPE, Trigger.TYPE_INCOMING_CALL)
++                put(KEY_PHONE_NUMBERS, JSONArray(trigger.phoneNumbers.toList()))
++            }
++            is Trigger.SmsMessage -> {
++                put(KEY_TYPE, Trigger.TYPE_SMS_MESSAGE)
++                put(KEY_TEXT, trigger.text)
++                put(KEY_SENDER_NUMBERS, JSONArray(trigger.senderNumbers.toList()))
++            }
++            is Trigger.AppLaunch -> {
++                put(KEY_TYPE, Trigger.TYPE_APP_LAUNCH)
++                put(KEY_PACKAGE_NAME, trigger.packageName)
++            }
++            is Trigger.AppClose -> {
++                put(KEY_TYPE, Trigger.TYPE_APP_CLOSE)
++                put(KEY_PACKAGE_NAME, trigger.packageName)
++            }
++            is Trigger.SensorPrivacyState -> {
++                put(KEY_TYPE, Trigger.TYPE_SENSOR_PRIVACY_STATE)
++                put(KEY_SENSOR, trigger.sensor)
++                put(KEY_BLOCKED, trigger.blocked)
++            }
++            is Trigger.Location -> {
++                put(KEY_TYPE, Trigger.TYPE_LOCATION)
++                put(KEY_LATITUDE, trigger.latitude)
++                put(KEY_LONGITUDE, trigger.longitude)
++                put(KEY_RADIUS_METERS, trigger.radiusMeters.toDouble())
++                put(KEY_ENTERING, trigger.entering)
++            }
++            is Trigger.CaptivePortal -> {
++                put(KEY_TYPE, Trigger.TYPE_CAPTIVE_PORTAL)
++                trigger.ssid?.let { put(KEY_SSID, it) }
++            }
++            is Trigger.NfcTag -> {
++                put(KEY_TYPE, Trigger.TYPE_NFC_TAG)
++                put(KEY_TAG_ID, trigger.tagId)
++                trigger.tagName?.let { put(KEY_TAG_NAME, it) }
++            }
++        }
++    }
++
++    private fun deserializeTrigger(json: JSONObject): Trigger =
++        when (json.getString(KEY_TYPE)) {
++            Trigger.TYPE_TIME_OF_DAY -> Trigger.TimeOfDay(
++                hour = json.getInt(KEY_HOUR),
++                minute = json.getInt(KEY_MINUTE),
++                daysOfWeek = deserializeIntSet(json.optJSONArray(KEY_DAYS_OF_WEEK)),
++            )
++            Trigger.TYPE_INTERVAL -> Trigger.Interval(
++                intervalMinutes = json.getInt(KEY_INTERVAL_MINUTES),
++            )
++            Trigger.TYPE_CHARGING_STATE -> Trigger.ChargingState(
++                charging = json.getBoolean(KEY_CHARGING),
++            )
++            Trigger.TYPE_BATTERY_LEVEL -> Trigger.BatteryLevel(
++                threshold = json.getInt(KEY_THRESHOLD),
++                direction = Trigger.BatteryLevel.Direction.valueOf(json.getString(KEY_DIRECTION)),
++            )
++            Trigger.TYPE_WIFI_STATE -> Trigger.WifiState(
++                connected = json.getBoolean(KEY_CONNECTED),
++                ssid = json.optString(KEY_SSID, null),
++                ssidPattern = json.optString(KEY_SSID_PATTERN, null),
++            )
++            Trigger.TYPE_BLUETOOTH_STATE -> Trigger.BluetoothState(
++                connected = json.getBoolean(KEY_CONNECTED),
++                deviceAddress = json.optString(KEY_DEVICE_ADDRESS, null),
++            )
++            Trigger.TYPE_SCREEN_STATE -> Trigger.ScreenState(
++                on = json.getBoolean(KEY_ON),
++            )
++            Trigger.TYPE_FEATURE_STATE -> Trigger.FeatureState(
++                feature = resolveFeature(json.getString(KEY_FEATURE)),
++                active = json.getBoolean(KEY_ACTIVE),
++            )
++            Trigger.TYPE_HEADPHONES_STATE -> Trigger.HeadphonesState(
++                connected = json.getBoolean(KEY_CONNECTED),
++            )
++            Trigger.TYPE_RINGER_MODE -> Trigger.RingerMode(
++                mode = json.getInt(KEY_MODE),
++            )
++            Trigger.TYPE_INCOMING_CALL -> Trigger.IncomingCall(
++                phoneNumbers = deserializeStringSet(json.optJSONArray(KEY_PHONE_NUMBERS)),
++            )
++            Trigger.TYPE_SMS_MESSAGE -> Trigger.SmsMessage(
++                text = json.optString(KEY_TEXT, ""),
++                senderNumbers = deserializeStringSet(json.optJSONArray(KEY_SENDER_NUMBERS)),
++            )
++            Trigger.TYPE_APP_LAUNCH -> Trigger.AppLaunch(
++                packageName = json.getString(KEY_PACKAGE_NAME),
++            )
++            Trigger.TYPE_APP_CLOSE -> Trigger.AppClose(
++                packageName = json.getString(KEY_PACKAGE_NAME),
++            )
++            Trigger.TYPE_SENSOR_PRIVACY_STATE -> Trigger.SensorPrivacyState(
++                sensor = json.getInt(KEY_SENSOR),
++                blocked = json.getBoolean(KEY_BLOCKED),
++            )
++            Trigger.TYPE_LOCATION -> Trigger.Location(
++                latitude = json.getDouble(KEY_LATITUDE),
++                longitude = json.getDouble(KEY_LONGITUDE),
++                radiusMeters = json.getDouble(KEY_RADIUS_METERS).toFloat(),
++                entering = json.getBoolean(KEY_ENTERING),
++            )
++            Trigger.TYPE_CAPTIVE_PORTAL -> Trigger.CaptivePortal(
++                ssid = json.optString(KEY_SSID, null),
++            )
++            Trigger.TYPE_NFC_TAG -> Trigger.NfcTag(
++                tagId = json.getString(KEY_TAG_ID),
++                tagName = json.optString(KEY_TAG_NAME, null),
++            )
++            else -> throw IllegalArgumentException("Unknown trigger type: ${json.getString(KEY_TYPE)}")
++        }
++
++    private fun serializeCondition(condition: Condition): JSONObject = JSONObject().apply {
++        when (condition) {
++            is Condition.TimeRange -> {
++                put(KEY_TYPE, Condition.TYPE_TIME_RANGE)
++                put(KEY_START_HOUR, condition.startHour)
++                put(KEY_START_MINUTE, condition.startMinute)
++                put(KEY_END_HOUR, condition.endHour)
++                put(KEY_END_MINUTE, condition.endMinute)
++            }
++            is Condition.DayOfWeek -> {
++                put(KEY_TYPE, Condition.TYPE_DAY_OF_WEEK)
++                put(KEY_DAYS, JSONArray(condition.days.toList()))
++            }
++            is Condition.BatteryRange -> {
++                put(KEY_TYPE, Condition.TYPE_BATTERY_RANGE)
++                put(KEY_MIN, condition.min)
++                put(KEY_MAX, condition.max)
++            }
++            is Condition.ChargingState -> {
++                put(KEY_TYPE, Condition.TYPE_CHARGING_STATE)
++                put(KEY_CHARGING, condition.charging)
++            }
++            is Condition.WifiConnected -> {
++                put(KEY_TYPE, Condition.TYPE_WIFI_CONNECTED)
++                condition.ssid?.let { put(KEY_SSID, it) }
++                condition.ssidPattern?.let { put(KEY_SSID_PATTERN, it) }
++            }
++            is Condition.BluetoothConnected -> {
++                put(KEY_TYPE, Condition.TYPE_BLUETOOTH_CONNECTED)
++                condition.deviceAddress?.let { put(KEY_DEVICE_ADDRESS, it) }
++            }
++            is Condition.ScreenOn -> {
++                put(KEY_TYPE, Condition.TYPE_SCREEN_ON)
++                put(KEY_ON, condition.on)
++            }
++            is Condition.FeatureActive -> {
++                put(KEY_TYPE, Condition.TYPE_FEATURE_ACTIVE)
++                put(KEY_FEATURE, condition.feature)
++                put(KEY_ACTIVE, condition.active)
++            }
++            is Condition.SensorBlocked -> {
++                put(KEY_TYPE, Condition.TYPE_SENSOR_BLOCKED)
++                put(KEY_SENSOR, condition.sensor)
++                put(KEY_BLOCKED, condition.blocked)
++            }
++            is Condition.LocationNear -> {
++                put(KEY_TYPE, Condition.TYPE_LOCATION_NEAR)
++                put(KEY_LATITUDE, condition.latitude)
++                put(KEY_LONGITUDE, condition.longitude)
++                put(KEY_RADIUS_METERS, condition.radiusMeters.toDouble())
++            }
++            is Condition.IpAddress -> {
++                put(KEY_TYPE, Condition.TYPE_IP_ADDRESS)
++                put(KEY_CIDR, condition.cidr)
++                put(KEY_IS_REGEX, condition.isRegex)
++            }
++        }
++    }
++
++    private fun deserializeCondition(json: JSONObject): Condition =
++        when (json.getString(KEY_TYPE)) {
++            Condition.TYPE_TIME_RANGE -> Condition.TimeRange(
++                startHour = json.getInt(KEY_START_HOUR),
++                startMinute = json.getInt(KEY_START_MINUTE),
++                endHour = json.getInt(KEY_END_HOUR),
++                endMinute = json.getInt(KEY_END_MINUTE),
++            )
++            Condition.TYPE_DAY_OF_WEEK -> Condition.DayOfWeek(
++                days = deserializeIntSet(json.optJSONArray(KEY_DAYS)),
++            )
++            Condition.TYPE_BATTERY_RANGE -> Condition.BatteryRange(
++                min = json.getInt(KEY_MIN),
++                max = json.getInt(KEY_MAX),
++            )
++            Condition.TYPE_CHARGING_STATE -> Condition.ChargingState(
++                charging = json.getBoolean(KEY_CHARGING),
++            )
++            Condition.TYPE_WIFI_CONNECTED -> Condition.WifiConnected(
++                ssid = json.optString(KEY_SSID, null),
++                ssidPattern = json.optString(KEY_SSID_PATTERN, null),
++            )
++            Condition.TYPE_BLUETOOTH_CONNECTED -> Condition.BluetoothConnected(
++                deviceAddress = json.optString(KEY_DEVICE_ADDRESS, null),
++            )
++            Condition.TYPE_SCREEN_ON -> Condition.ScreenOn(
++                on = json.getBoolean(KEY_ON),
++            )
++            Condition.TYPE_FEATURE_ACTIVE -> Condition.FeatureActive(
++                feature = resolveFeature(json.getString(KEY_FEATURE)),
++                active = json.getBoolean(KEY_ACTIVE),
++            )
++            Condition.TYPE_SENSOR_BLOCKED -> Condition.SensorBlocked(
++                sensor = json.getInt(KEY_SENSOR),
++                blocked = json.getBoolean(KEY_BLOCKED),
++            )
++            Condition.TYPE_LOCATION_NEAR -> Condition.LocationNear(
++                latitude = json.getDouble(KEY_LATITUDE),
++                longitude = json.getDouble(KEY_LONGITUDE),
++                radiusMeters = json.getDouble(KEY_RADIUS_METERS).toFloat(),
++            )
++            Condition.TYPE_IP_ADDRESS -> Condition.IpAddress(
++                cidr = json.getString(KEY_CIDR),
++                isRegex = json.optBoolean(KEY_IS_REGEX, false),
++            )
++            else -> throw IllegalArgumentException("Unknown condition type: ${json.getString(KEY_TYPE)}")
++        }
++
++    private fun serializeAction(action: Action): JSONObject = JSONObject().apply {
++        when (action) {
++            is Action.SetFeature -> {
++                put(KEY_TYPE, Action.TYPE_SET_FEATURE)
++                put(KEY_FEATURE, action.feature)
++                put(KEY_ENABLED, action.enabled)
++            }
++            is Action.ToggleFeature -> {
++                put(KEY_TYPE, Action.TYPE_TOGGLE_FEATURE)
++                put(KEY_FEATURE, action.feature)
++            }
++            is Action.SetVolume -> {
++                put(KEY_TYPE, Action.TYPE_SET_VOLUME)
++                put(KEY_STREAM_TYPE, action.streamType)
++                put(KEY_LEVEL, action.level)
++            }
++            is Action.SetBrightness -> {
++                put(KEY_TYPE, Action.TYPE_SET_BRIGHTNESS)
++                put(KEY_LEVEL, action.level)
++            }
++            is Action.SetRingerMode -> {
++                put(KEY_TYPE, Action.TYPE_SET_RINGER_MODE)
++                put(KEY_MODE, action.mode)
++            }
++            is Action.LaunchApp -> {
++                put(KEY_TYPE, Action.TYPE_LAUNCH_APP)
++                put(KEY_PACKAGE_NAME, action.packageName)
++                put(KEY_LAUNCH_MODE, action.launchMode.name)
++            }
++            is Action.SendBroadcast -> {
++                put(KEY_TYPE, Action.TYPE_SEND_BROADCAST)
++                action.action?.let { put(KEY_ACTION, it) }
++                put(KEY_INTENT_MODE, action.mode.name)
++                action.componentPackage?.let { put(KEY_COMPONENT_PACKAGE, it) }
++                action.componentClass?.let { put(KEY_COMPONENT_CLASS, it) }
++                put(KEY_EXTRAS, JSONObject().apply {
++                    action.extras.forEach { (key, extra) ->
++                        put(key, JSONObject().apply {
++                            put(KEY_EXTRA_TYPE, extra.type.name)
++                            put(KEY_EXTRA_VALUE, extra.value)
++                        })
++                    }
++                })
++            }
++            is Action.ShowNotification -> {
++                put(KEY_TYPE, Action.TYPE_SHOW_NOTIFICATION)
++                put(KEY_TITLE, action.title)
++                put(KEY_TEXT, action.text)
++            }
++            is Action.Delay -> {
++                put(KEY_TYPE, Action.TYPE_DELAY)
++                put(KEY_DURATION_MS, action.durationMs)
++            }
++            is Action.SetSetting -> {
++                put(KEY_TYPE, Action.TYPE_SET_SETTING)
++                put(KEY_TABLE, action.table.name)
++                put(KEY_SETTING_KEY, action.key)
++                put(KEY_VALUE, action.value)
++            }
++            is Action.SetSensorPrivacy -> {
++                put(KEY_TYPE, Action.TYPE_SET_SENSOR_PRIVACY)
++                put(KEY_SENSOR, action.sensor)
++                put(KEY_BLOCKED, action.blocked)
++            }
++            is Action.PlaySound -> {
++                put(KEY_TYPE, Action.TYPE_PLAY_SOUND)
++                put(KEY_SOUND_TYPE, action.soundType)
++                action.uri?.let { put(KEY_URI, it) }
++            }
++            is Action.SendLocationSms -> {
++                put(KEY_TYPE, Action.TYPE_SEND_LOCATION_SMS)
++                action.phoneNumber?.let { put(KEY_PHONE_NUMBER, it) }
++            }
++            is Action.HttpRequest -> {
++                put(KEY_TYPE, Action.TYPE_HTTP_REQUEST)
++                put(KEY_URL, action.url)
++                put(KEY_METHOD, action.method)
++                if (action.headers.isNotEmpty()) {
++                    put(KEY_HEADERS, JSONObject(action.headers))
++                }
++                action.body?.let { put(KEY_BODY, it) }
++                put(KEY_TIMEOUT_MS, action.timeoutMs)
++                put(KEY_IGNORE_SSL_ERRORS, action.ignoreSslErrors)
++                put(KEY_REQUIRE_VALIDATED_INTERNET, action.requireValidatedInternet)
++            }
++        }
++    }
++
++    private fun deserializeAction(json: JSONObject): Action =
++        when (json.getString(KEY_TYPE)) {
++            Action.TYPE_SET_FEATURE -> Action.SetFeature(
++                feature = resolveFeature(json.getString(KEY_FEATURE)),
++                enabled = json.getBoolean(KEY_ENABLED),
++            )
++            Action.TYPE_TOGGLE_FEATURE -> Action.ToggleFeature(
++                feature = resolveFeature(json.getString(KEY_FEATURE)),
++            )
++            Action.TYPE_SET_VOLUME -> Action.SetVolume(
++                streamType = json.getInt(KEY_STREAM_TYPE),
++                level = json.getInt(KEY_LEVEL),
++            )
++            Action.TYPE_SET_BRIGHTNESS -> Action.SetBrightness(
++                level = json.getInt(KEY_LEVEL),
++            )
++            Action.TYPE_SET_RINGER_MODE -> Action.SetRingerMode(
++                mode = json.getInt(KEY_MODE),
++            )
++            Action.TYPE_LAUNCH_APP -> Action.LaunchApp(
++                packageName = json.getString(KEY_PACKAGE_NAME),
++                launchMode = runCatching {
++                    Action.LaunchApp.LaunchMode.valueOf(
++                        json.optString(KEY_LAUNCH_MODE, Action.LaunchApp.LaunchMode.FULLSCREEN.name)
++                    )
++                }.getOrDefault(Action.LaunchApp.LaunchMode.FULLSCREEN),
++            )
++            Action.TYPE_SEND_BROADCAST -> Action.SendBroadcast(
++                action = json.optString(KEY_ACTION, null),
++                mode = runCatching {
++                    Action.SendBroadcast.Mode.valueOf(
++                        json.optString(KEY_INTENT_MODE, Action.SendBroadcast.Mode.BROADCAST.name)
++                    )
++                }.getOrDefault(Action.SendBroadcast.Mode.BROADCAST),
++                componentPackage = json.optString(KEY_COMPONENT_PACKAGE, null),
++                componentClass = json.optString(KEY_COMPONENT_CLASS, null),
++                extras = deserializeIntentExtras(json.optJSONObject(KEY_EXTRAS)),
++            )
++            Action.TYPE_SHOW_NOTIFICATION -> Action.ShowNotification(
++                title = json.getString(KEY_TITLE),
++                text = json.getString(KEY_TEXT),
++            )
++            Action.TYPE_DELAY -> Action.Delay(
++                durationMs = json.getLong(KEY_DURATION_MS),
++            )
++            Action.TYPE_SET_SETTING -> Action.SetSetting(
++                table = Action.SetSetting.SettingsTable.valueOf(json.getString(KEY_TABLE)),
++                key = json.getString(KEY_SETTING_KEY),
++                value = json.getString(KEY_VALUE),
++            )
++            Action.TYPE_SET_SENSOR_PRIVACY -> Action.SetSensorPrivacy(
++                sensor = json.getInt(KEY_SENSOR),
++                blocked = json.getBoolean(KEY_BLOCKED),
++            )
++            Action.TYPE_PLAY_SOUND -> Action.PlaySound(
++                soundType = json.getInt(KEY_SOUND_TYPE),
++                uri = json.optString(KEY_URI, null),
++            )
++            Action.TYPE_SEND_LOCATION_SMS -> Action.SendLocationSms(
++                phoneNumber = json.optString(KEY_PHONE_NUMBER, null),
++            )
++            Action.TYPE_HTTP_REQUEST -> Action.HttpRequest(
++                url = json.getString(KEY_URL),
++                method = json.optString(KEY_METHOD, Action.METHOD_GET),
++                headers = deserializeStringMap(json.optJSONObject(KEY_HEADERS)),
++                body = json.optString(KEY_BODY, null),
++                timeoutMs = json.optInt(KEY_TIMEOUT_MS, Action.DEFAULT_HTTP_TIMEOUT_MS),
++                ignoreSslErrors = json.optBoolean(KEY_IGNORE_SSL_ERRORS, false),
++                requireValidatedInternet = json.optBoolean(KEY_REQUIRE_VALIDATED_INTERNET, true),
++            )
++            else -> throw IllegalArgumentException("Unknown action type: ${json.getString(KEY_TYPE)}")
++        }
++
++    private fun <T> deserializeList(
++        array: JSONArray,
++        mapper: (JSONObject) -> T,
++    ): List<T> = (0 until array.length()).mapNotNull { i ->
++        runCatching { mapper(array.getJSONObject(i)) }.getOrNull()
++    }
++
++    private fun deserializeIntSet(array: JSONArray?): Set<Int> {
++        if (array == null || array.length() == 0) return Trigger.ALL_DAYS
++        return (0 until array.length()).map { array.getInt(it) }.toSet()
++    }
++
++    private fun deserializeStringSet(array: JSONArray?): Set<String> {
++        if (array == null) return emptySet()
++        return (0 until array.length())
++            .mapNotNull { index ->
++                array.optString(index).trim().takeIf { value -> value.isNotBlank() }
++            }
++            .toSet()
++    }
++
++    private fun deserializeStringMap(json: JSONObject?): Map<String, String> {
++        if (json == null) return emptyMap()
++        return json.keys().asSequence().associateWith { json.getString(it) }
++    }
++
++    private fun deserializeIntentExtras(
++        json: JSONObject?,
++    ): Map<String, Action.SendBroadcast.IntentExtra> {
++        if (json == null) return emptyMap()
++        return json.keys().asSequence().associateWith { key ->
++            val obj = json.optJSONObject(key)
++            if (obj != null) {
++                val type = runCatching {
++                    Action.SendBroadcast.IntentExtra.ExtraType.valueOf(
++                        obj.optString(
++                            KEY_EXTRA_TYPE,
++                            Action.SendBroadcast.IntentExtra.ExtraType.STRING.name,
++                        )
++                    )
++                }.getOrDefault(Action.SendBroadcast.IntentExtra.ExtraType.STRING)
++                Action.SendBroadcast.IntentExtra(type, obj.optString(KEY_EXTRA_VALUE, ""))
++            } else {
++                Action.SendBroadcast.IntentExtra(
++                    Action.SendBroadcast.IntentExtra.ExtraType.STRING,
++                    json.getString(key),
++                )
++            }
++        }
++    }
++
++    private fun resolveFeature(name: String): String =
++        RoutinesPlatformBridge.resolveFeature(name)
++
++    companion object {
++        private const val KEY_ID = "id"
++        private const val KEY_NAME = "name"
++        private const val KEY_ENABLED = "enabled"
++        private const val KEY_TRIGGERS = "triggers"
++        private const val KEY_CONDITIONS = "conditions"
++        private const val KEY_ACTIONS = "actions"
++        private const val KEY_CREATED_AT = "created_at"
++        private const val KEY_LAST_TRIGGERED_AT = "last_triggered_at"
++        private const val KEY_TYPE = "type"
++        private const val KEY_HOUR = "hour"
++        private const val KEY_MINUTE = "minute"
++        private const val KEY_DAYS_OF_WEEK = "days_of_week"
++        private const val KEY_INTERVAL_MINUTES = "interval_minutes"
++        private const val KEY_CHARGING = "charging"
++        private const val KEY_THRESHOLD = "threshold"
++        private const val KEY_DIRECTION = "direction"
++        private const val KEY_CONNECTED = "connected"
++        private const val KEY_SSID = "ssid"
++        private const val KEY_SSID_PATTERN = "ssid_pattern"
++        private const val KEY_PHONE_NUMBER = "phone_number"
++        private const val KEY_PHONE_NUMBERS = "phone_numbers"
++        private const val KEY_SENDER_NUMBERS = "sender_numbers"
++        private const val KEY_DEVICE_ADDRESS = "device_address"
++        private const val KEY_ON = "on"
++        private const val KEY_FEATURE = "feature"
++        private const val KEY_ACTIVE = "active"
++        private const val KEY_MODE = "mode"
++        private const val KEY_STREAM_TYPE = "stream_type"
++        private const val KEY_LEVEL = "level"
++        private const val KEY_PACKAGE_NAME = "package_name"
++        private const val KEY_LAUNCH_MODE = "launch_mode"
++        private const val KEY_ACTION = "action"
++        private const val KEY_EXTRAS = "extras"
++        private const val KEY_TITLE = "title"
++        private const val KEY_TEXT = "text"
++        private const val KEY_DURATION_MS = "duration_ms"
++        private const val KEY_TABLE = "table"
++        private const val KEY_SETTING_KEY = "setting_key"
++        private const val KEY_VALUE = "value"
++        private const val KEY_DAYS = "days"
++        private const val KEY_MIN = "min"
++        private const val KEY_MAX = "max"
++        private const val KEY_START_HOUR = "start_hour"
++        private const val KEY_START_MINUTE = "start_minute"
++        private const val KEY_END_HOUR = "end_hour"
++        private const val KEY_END_MINUTE = "end_minute"
++        private const val KEY_SENSOR = "sensor"
++        private const val KEY_BLOCKED = "blocked"
++        private const val KEY_LATITUDE = "latitude"
++        private const val KEY_LONGITUDE = "longitude"
++        private const val KEY_RADIUS_METERS = "radius_meters"
++        private const val KEY_ENTERING = "entering"
++        private const val KEY_SOUND_TYPE = "sound_type"
++        private const val KEY_URI = "uri"
++        private const val KEY_CIDR = "cidr"
++        private const val KEY_URL = "url"
++        private const val KEY_METHOD = "method"
++        private const val KEY_HEADERS = "headers"
++        private const val KEY_BODY = "body"
++        private const val KEY_TIMEOUT_MS = "timeout_ms"
++        private const val KEY_IS_REGEX = "is_regex"
++        private const val KEY_IGNORE_SSL_ERRORS = "ignore_ssl_errors"
++        private const val KEY_REQUIRE_VALIDATED_INTERNET = "require_validated_internet"
++        private const val KEY_INTENT_MODE = "intent_mode"
++        private const val KEY_COMPONENT_PACKAGE = "component_package"
++        private const val KEY_COMPONENT_CLASS = "component_class"
++        private const val KEY_EXTRA_TYPE = "extra_type"
++        private const val KEY_EXTRA_VALUE = "extra_value"
++        private const val KEY_TAG_ID = "tag_id"
++        private const val KEY_TAG_NAME = "tag_name"
++    }
++}
+diff --git a/packages/SystemUI/src/com/android/systemui/routines/data/RoutinesRepository.kt b/packages/SystemUI/src/com/android/systemui/routines/data/RoutinesRepository.kt
+new file mode 100644
+index 0000000..f2caeb2
+--- /dev/null
++++ b/packages/SystemUI/src/com/android/systemui/routines/data/RoutinesRepository.kt
+@@ -0,0 +1,129 @@
++/*
++ * Copyright (C) 2025-2026 AxionOS
++ *
++ * Licensed under the Apache License, Version 2.0 (the "License");
++ * you may not use this file except in compliance with the License.
++ * You may obtain a copy of the License at
++ *
++ *      http://www.apache.org/licenses/LICENSE-2.0
++ *
++ * Unless required by applicable law or agreed to in writing, software
++ * distributed under the License is distributed on an "AS IS" BASIS,
++ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
++ * See the License for the specific language governing permissions and
++ * limitations under the License.
++ */
++
++package com.android.systemui.routines.data
++
++import android.os.UserHandle
++import android.util.Log
++import com.android.systemui.dagger.SysUISingleton
++import com.android.systemui.dagger.qualifiers.Background
++import com.android.systemui.routines.model.Routine
++import com.android.systemui.util.settings.SecureSettings
++import com.android.systemui.util.settings.SettingsProxyExt.observerFlow
++import kotlinx.coroutines.CoroutineDispatcher
++import kotlinx.coroutines.flow.Flow
++import kotlinx.coroutines.flow.MutableStateFlow
++import kotlinx.coroutines.flow.StateFlow
++import kotlinx.coroutines.flow.asStateFlow
++import kotlinx.coroutines.flow.flowOn
++import kotlinx.coroutines.flow.map
++import kotlinx.coroutines.flow.onStart
++import kotlinx.coroutines.withContext
++import javax.inject.Inject
++
++@SysUISingleton
++class RoutinesRepository @Inject constructor(
++    private val secureSettings: SecureSettings,
++    @Background private val bgDispatcher: CoroutineDispatcher,
++    private val serializer: RoutineSerializer,
++) {
++
++    private val _routines = MutableStateFlow<List<Routine>>(emptyList())
++    val routines: StateFlow<List<Routine>> = _routines.asStateFlow()
++
++    val routinesFlow: Flow<List<Routine>> =
++        secureSettings.observerFlow(KEY_ROUTINES_DATA)
++            .onStart { emit(Unit) }
++            .map { readRoutines() }
++            .flowOn(bgDispatcher)
++
++    private fun readRoutines(): List<Routine> {
++        val json = runCatching {
++            secureSettings.getStringForUser(
++                KEY_ROUTINES_DATA, UserHandle.USER_CURRENT,
++            ) ?: ""
++        }.getOrElse { e ->
++            Log.e(TAG, "Failed to read routines from Settings", e)
++            ""
++        }
++        return runCatching { serializer.deserializeRoutines(json) }
++            .getOrElse { e ->
++                Log.e(TAG, "Failed to deserialize routines: $json", e)
++                emptyList()
++            }
++    }
++
++    fun updateCache(routines: List<Routine>) {
++        _routines.value = routines
++    }
++
++    suspend fun save() {
++        withContext(bgDispatcher) {
++            runCatching {
++                val json = serializer.serializeRoutines(_routines.value)
++                secureSettings.putStringForUser(
++                    KEY_ROUTINES_DATA, json, UserHandle.USER_CURRENT,
++                )
++            }.onFailure { e ->
++                Log.e(TAG, "Failed to save routines to Settings", e)
++            }
++        }
++    }
++
++    suspend fun addRoutine(routine: Routine) {
++        _routines.value = _routines.value + routine
++        save()
++    }
++
++    suspend fun updateRoutine(routine: Routine) {
++        _routines.value = _routines.value.map {
++            if (it.id == routine.id) routine else it
++        }
++        save()
++    }
++
++    suspend fun removeRoutine(routineId: String) {
++        _routines.value = _routines.value.filter { it.id != routineId }
++        save()
++    }
++
++    suspend fun getRoutine(routineId: String): Routine? =
++        _routines.value.find { it.id == routineId }
++
++    suspend fun setRoutineEnabled(routineId: String, enabled: Boolean) {
++        _routines.value = _routines.value.map {
++            if (it.id == routineId) it.copy(enabled = enabled) else it
++        }
++        save()
++    }
++
++    suspend fun markTriggered(routineId: String, timestamp: Long = System.currentTimeMillis()) {
++        _routines.value = _routines.value.map {
++            if (it.id == routineId) it.copy(lastTriggeredAt = timestamp) else it
++        }
++        save()
++    }
++
++    fun getLastTriggeredRoutine(): Routine? =
++        _routines.value
++            .filter { it.enabled && it.lastTriggeredAt != null }
++            .maxByOrNull { it.lastTriggeredAt ?: Long.MIN_VALUE }
++
++    companion object {
++        private const val TAG = "RoutinesRepository"
++        private const val KEY_ROUTINES_DATA = "ax_routines_data"
++    }
++}
+diff --git a/packages/SystemUI/src/com/android/systemui/routines/domain/RoutinesInteractor.kt b/packages/SystemUI/src/com/android/systemui/routines/domain/RoutinesInteractor.kt
+new file mode 100644
+index 0000000..6097871
+--- /dev/null
++++ b/packages/SystemUI/src/com/android/systemui/routines/domain/RoutinesInteractor.kt
+@@ -0,0 +1,222 @@
++/*
++ * Copyright (C) 2025-2026 AxionOS
++ *
++ * Licensed under the Apache License, Version 2.0 (the "License");
++ * you may not use this file except in compliance with the License.
++ * You may obtain a copy of the License at
++ *
++ *      http://www.apache.org/licenses/LICENSE-2.0
++ *
++ * Unless required by applicable law or agreed to in writing, software
++ * distributed under the License is distributed on an "AS IS" BASIS,
++ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
++ * See the License for the specific language governing permissions and
++ * limitations under the License.
++ */
++
++package com.android.systemui.routines.domain
++
++import android.content.Context
++import android.os.Handler
++import android.util.Log
++import android.widget.Toast
++import com.android.systemui.dagger.SysUISingleton
++import com.android.systemui.dagger.qualifiers.Application
++import com.android.systemui.dagger.qualifiers.Main
++import com.android.systemui.res.R
++import com.android.systemui.routines.data.RoutinesRepository
++import com.android.systemui.routines.domain.action.ActionExecutor
++import com.android.systemui.routines.domain.condition.ConditionEvaluator
++import com.android.systemui.routines.domain.trigger.EventTriggerMonitor
++import com.android.systemui.routines.domain.trigger.LocationTriggerMonitor
++import com.android.systemui.routines.domain.trigger.TimeTriggerScheduler
++import com.android.systemui.routines.domain.trigger.TriggerEvaluator
++import com.android.systemui.routines.model.Routine
++import com.android.systemui.routines.model.Trigger
++import kotlinx.coroutines.CoroutineScope
++import kotlinx.coroutines.Job
++import kotlinx.coroutines.flow.collectLatest
++import kotlinx.coroutines.flow.combine
++import kotlinx.coroutines.launch
++import java.util.concurrent.ConcurrentHashMap
++import javax.inject.Inject
++
++@SysUISingleton
++class RoutinesInteractor @Inject constructor(
++    @Application private val context: Context,
++    @Application private val scope: CoroutineScope,
++    @Main private val mainHandler: Handler,
++    private val repository: RoutinesRepository,
++    private val settings: RoutinesSettings,
++    private val timeTriggerScheduler: TimeTriggerScheduler,
++    private val eventTriggerMonitor: EventTriggerMonitor,
++    private val locationTriggerMonitor: LocationTriggerMonitor,
++    private val triggerEvaluator: TriggerEvaluator,
++    private val conditionEvaluator: ConditionEvaluator,
++    private val actionExecutor: ActionExecutor,
++) {
++
++    private var monitorJob: Job? = null
++    private val executionGuard = ConcurrentHashMap<String, Long>()
++
++    fun init() {
++        timeTriggerScheduler.setCallback { routineId, _ ->
++            scope.launch { onTimeTriggerFired(routineId) }
++        }
++
++        eventTriggerMonitor.setCallback { trigger ->
++            scope.launch { onEventTriggerFired(trigger) }
++        }
++
++        locationTriggerMonitor.setCallback { trigger ->
++            scope.launch { onEventTriggerFired(trigger) }
++        }
++
++        monitorJob = scope.launch {
++            combine(
++                settings.isEnabled,
++                repository.routinesFlow,
++            ) { enabled, routines -> enabled to routines }
++                .collectLatest { (enabled, routines) ->
++                    repository.updateCache(routines)
++                    if (enabled) {
++                        startMonitoring(routines)
++                    } else {
++                        stopMonitoring()
++                    }
++                }
++        }
++    }
++
++    fun runRoutineNow(routineId: String) {
++        scope.launch {
++            val routine = repository.getRoutine(routineId)
++            if (routine == null) {
++                Log.w(TAG, "runRoutineNow: routine $routineId not found")
++                return@launch
++            }
++            executeRoutine(routine)
++        }
++    }
++
++    fun destroy() {
++        monitorJob?.cancel()
++        monitorJob = null
++        stopMonitoring()
++        timeTriggerScheduler.setCallback { _, _ -> }
++        eventTriggerMonitor.setCallback { }
++        locationTriggerMonitor.setCallback { }
++    }
++
++    private fun startMonitoring(routines: List<Routine>) {
++        timeTriggerScheduler.cancelAll()
++        locationTriggerMonitor.removeAllGeofences()
++        timeTriggerScheduler.start()
++        locationTriggerMonitor.start()
++
++        val activeRoutines = routines.filter { it.enabled }
++        val activeIds = mutableSetOf<String>()
++
++        val requiredGroups = mutableSetOf<EventTriggerMonitor.ListenerGroup>()
++        activeRoutines.forEach { routine ->
++            registerTriggers(routine)
++            activeIds.add(routine.id)
++            routine.triggers.forEach { trigger ->
++                EventTriggerMonitor.triggerToGroup(trigger)?.let { requiredGroups.add(it) }
++            }
++        }
++
++        eventTriggerMonitor.updateListeners(requiredGroups)
++        executionGuard.keys.removeAll { it !in activeIds }
++        Log.d(TAG, "Monitoring started for ${activeIds.size} routines, " +
++            "${requiredGroups.size} listener groups")
++    }
++
++    private fun stopMonitoring() {
++        timeTriggerScheduler.stop()
++        eventTriggerMonitor.stop()
++        locationTriggerMonitor.stop()
++        executionGuard.clear()
++        Log.d(TAG, "Monitoring stopped")
++    }
++
++    private fun registerTriggers(routine: Routine) {
++        routine.triggers.forEachIndexed { index, trigger ->
++            when (trigger) {
++                is Trigger.TimeOfDay ->
++                    timeTriggerScheduler.scheduleTimeOfDay(routine.id, index, trigger)
++                is Trigger.Interval ->
++                    timeTriggerScheduler.scheduleInterval(routine.id, index, trigger)
++                is Trigger.Location ->
++                    locationTriggerMonitor.registerGeofence(routine.id, index, trigger)
++                else -> Unit
++            }
++        }
++    }
++
++    private suspend fun onTimeTriggerFired(routineId: String) {
++        val routine = repository.getRoutine(routineId) ?: return
++        if (!routine.enabled) return
++        if (!settings.isEnabled.value) return
++
++        if (conditionEvaluator.evaluateAll(routine.conditions)) {
++            executeRoutine(routine)
++        }
++
++        routine.triggers.forEachIndexed { index, trigger ->
++            when (trigger) {
++                is Trigger.TimeOfDay ->
++                    timeTriggerScheduler.rescheduleTimeOfDay(routine.id, index, trigger)
++                is Trigger.Interval ->
++                    timeTriggerScheduler.rescheduleInterval(routine.id, index, trigger)
++                else -> Unit
++            }
++        }
++    }
++
++    private suspend fun onEventTriggerFired(event: Trigger) {
++        val routines = repository.routines.value
++        if (!settings.isEnabled.value) return
++
++        val matching = triggerEvaluator.findMatchingRoutines(routines, event)
++        for (routine in matching) {
++            if (conditionEvaluator.evaluateAll(routine.conditions)) {
++                executeRoutine(routine, event)
++            }
++        }
++    }
++
++    private suspend fun executeRoutine(routine: Routine, sourceTrigger: Trigger? = null) {
++        if (!checkExecutionGuard(routine.id)) return
++        Log.d(TAG, "Executing routine: ${routine.name} (${routine.id})")
++        mainHandler.post {
++            Toast.makeText(
++                context,
++                context.getString(R.string.ax_routines_toast_executing, routine.name),
++                Toast.LENGTH_SHORT,
++            ).show()
++        }
++        runCatching {
++            actionExecutor.executeActions(routine.actions, routine.name, sourceTrigger)
++            repository.markTriggered(routine.id)
++        }.onFailure { e ->
++            Log.e(TAG, "Failed to execute routine: ${routine.name}", e)
++        }
++    }
++
++    private fun checkExecutionGuard(routineId: String): Boolean {
++        val now = System.currentTimeMillis()
++        val lastExecution = executionGuard[routineId] ?: 0L
++        if (now - lastExecution < MIN_EXECUTION_INTERVAL_MS) {
++            Log.d(TAG, "Skipping routine $routineId: too soon since last execution")
++            return false
++        }
++        executionGuard[routineId] = now
++        return true
++    }
++
++    companion object {
++        private const val TAG = "RoutinesInteractor"
++        private const val MIN_EXECUTION_INTERVAL_MS = 5_000L
++    }
++}
+diff --git a/packages/SystemUI/src/com/android/systemui/routines/domain/RoutinesPlatformBridge.kt b/packages/SystemUI/src/com/android/systemui/routines/domain/RoutinesPlatformBridge.kt
+new file mode 100644
+index 0000000..ccdada1
+--- /dev/null
++++ b/packages/SystemUI/src/com/android/systemui/routines/domain/RoutinesPlatformBridge.kt
+@@ -0,0 +1,381 @@
++/*
++ * Copyright (C) 2025-2026 AxionOS
++ * Copyright (C) 2026 Polaris PixelOS
++ *
++ * Licensed under the Apache License, Version 2.0 (the "License");
++ * you may not use this file except in compliance with the License.
++ * You may obtain a copy of the License at
++ *
++ *      http://www.apache.org/licenses/LICENSE-2.0
++ *
++ * Unless required by applicable law or agreed to in writing, software
++ * distributed under the License is distributed on an "AS IS" BASIS,
++ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
++ * See the License for the specific language governing permissions and
++ * limitations under the License.
++ */
++
++package com.android.systemui.routines.domain
++
++import android.app.UiModeManager
++import android.content.ContentResolver
++import android.content.Context
++import android.hardware.SensorPrivacyManager
++import android.hardware.display.ColorDisplayManager
++import android.media.AudioManager
++import android.net.ConnectivityManager
++import android.net.wifi.WifiManager
++import android.nfc.NfcAdapter
++import android.os.BatteryManager
++import android.os.Bundle
++import android.os.UserHandle
++import android.provider.Settings
++import android.util.Log
++import com.android.systemui.dagger.SysUISingleton
++import com.android.systemui.dagger.qualifiers.Application
++import com.android.systemui.statusbar.connectivity.NetworkController
++import com.android.systemui.statusbar.connectivity.SignalCallback
++import com.android.systemui.statusbar.connectivity.WifiIndicators
++import com.android.systemui.statusbar.policy.BatteryController
++import com.android.systemui.statusbar.policy.BluetoothController
++import com.android.systemui.statusbar.policy.DataSaverController
++import com.android.systemui.statusbar.policy.FlashlightController
++import com.android.systemui.statusbar.policy.HotspotController
++import com.android.systemui.statusbar.policy.IndividualSensorPrivacyController
++import com.android.systemui.statusbar.policy.LocationController
++import com.android.systemui.statusbar.policy.RotationLockController
++import com.android.systemui.statusbar.policy.ZenModeController
++import java.util.concurrent.CopyOnWriteArrayList
++import java.util.concurrent.Executor
++import javax.inject.Inject
++
++/**
++ * Pure-AOSP bridge providing feature state queries, feature toggles, and state change callbacks
++ * for Routines without requiring Axion's private AxPlatform service.
++ */
++@SysUISingleton
++class RoutinesPlatformBridge @Inject constructor(
++    @Application private val context: Context,
++    private val networkController: NetworkController,
++    private val bluetoothController: BluetoothController,
++    private val hotspotController: HotspotController,
++    private val flashlightController: FlashlightController,
++    private val locationController: LocationController,
++    private val rotationLockController: RotationLockController,
++    private val batteryController: BatteryController,
++    private val zenModeController: ZenModeController,
++    private val dataSaverController: DataSaverController,
++    private val sensorPrivacyController: IndividualSensorPrivacyController,
++) {
++
++    fun interface StateListener {
++        fun onStateChanged(feature: String, active: Boolean)
++    }
++
++    private data class ListenerEntry(val executor: Executor, val listener: StateListener)
++
++    private val listeners = CopyOnWriteArrayList<ListenerEntry>()
++    @Volatile private var callbacksRegistered = false
++    @Volatile private var lastWifiEnabled = false
++    @Volatile private var lastBatteryLevel = -1
++
++    private val signalCallback = object : SignalCallback {
++        override fun setWifiIndicators(wifiIndicators: WifiIndicators) {
++            val active = wifiIndicators.enabled
++            if (active != lastWifiEnabled) {
++                lastWifiEnabled = active
++                dispatch(FEATURE_WIFI, active)
++            }
++        }
++    }
++
++    private val btCallback = object : BluetoothController.Callback {
++        override fun onBluetoothStateChange(enabled: Boolean) {
++            dispatch(FEATURE_BLUETOOTH, enabled)
++        }
++        override fun onBluetoothDevicesChanged() {}
++    }
++
++    private val hotspotCallback = object : HotspotController.Callback {
++        override fun onHotspotChanged(enabled: Boolean, numDevices: Int) {
++            dispatch(FEATURE_HOTSPOT, enabled)
++        }
++    }
++
++    private val flashlightCallback = object : FlashlightController.FlashlightListener {
++        override fun onFlashlightChanged(enabled: Boolean) {
++            dispatch(FEATURE_FLASHLIGHT, enabled)
++        }
++        override fun onFlashlightError() {}
++        override fun onFlashlightAvailabilityChanged(available: Boolean) {}
++    }
++
++    private val locationCallback = object : LocationController.LocationChangeCallback {
++        override fun onLocationSettingsChanged(locationEnabled: Boolean) {
++            dispatch(FEATURE_LOCATION, locationEnabled)
++        }
++    }
++
++    private val rotationCallback = RotationLockController.RotationLockControllerCallback { locked, _ ->
++        dispatch(FEATURE_ROTATION, !locked)
++    }
++
++    private val batteryCallback = object : BatteryController.BatteryStateChangeCallback {
++        override fun onBatteryLevelChanged(level: Int, pluggedIn: Boolean, charging: Boolean) {
++            lastBatteryLevel = level
++        }
++        override fun onPowerSaveChanged(isPowerSave: Boolean) {
++            dispatch(FEATURE_BATTERY_SAVER, isPowerSave)
++        }
++    }
++
++    private val zenCallback = object : ZenModeController.Callback {
++        override fun onZenChanged(zen: Int) {
++            dispatch(FEATURE_ZEN, zen != Settings.Global.ZEN_MODE_OFF)
++        }
++    }
++
++    private val dataSaverCallback = DataSaverController.Listener { isSaving ->
++        dispatch(FEATURE_DATA_SAVER, isSaving)
++    }
++
++    private val sensorPrivacyCallback = IndividualSensorPrivacyController.Callback { sensor, blocked ->
++        when (sensor) {
++            SensorPrivacyManager.Sensors.CAMERA -> dispatch(FEATURE_CAMERA_PRIVACY, blocked)
++            SensorPrivacyManager.Sensors.MICROPHONE -> dispatch(FEATURE_MIC_PRIVACY, blocked)
++        }
++    }
++
++    private fun dispatch(feature: String, active: Boolean) {
++        for (entry in listeners) {
++            entry.executor.execute { entry.listener.onStateChanged(feature, active) }
++        }
++    }
++
++    @Synchronized
++    fun addListener(executor: Executor, listener: StateListener) {
++        listeners.add(ListenerEntry(executor, listener))
++        if (!callbacksRegistered) {
++            callbacksRegistered = true
++            runCatching { networkController.addCallback(signalCallback) }
++            runCatching { bluetoothController.addCallback(btCallback) }
++            runCatching { hotspotController.addCallback(hotspotCallback) }
++            runCatching { flashlightController.addCallback(flashlightCallback) }
++            runCatching { locationController.addCallback(locationCallback) }
++            runCatching { rotationLockController.addCallback(rotationCallback) }
++            runCatching { batteryController.addCallback(batteryCallback) }
++            runCatching { zenModeController.addCallback(zenCallback) }
++            runCatching { dataSaverController.addCallback(dataSaverCallback) }
++            runCatching { sensorPrivacyController.addCallback(sensorPrivacyCallback) }
++        }
++    }
++
++    @Synchronized
++    fun removeListener(listener: StateListener) {
++        listeners.removeIf { it.listener === listener }
++        if (listeners.isEmpty() && callbacksRegistered) {
++            callbacksRegistered = false
++            runCatching { networkController.removeCallback(signalCallback) }
++            runCatching { bluetoothController.removeCallback(btCallback) }
++            runCatching { hotspotController.removeCallback(hotspotCallback) }
++            runCatching { flashlightController.removeCallback(flashlightCallback) }
++            runCatching { locationController.removeCallback(locationCallback) }
++            runCatching { rotationLockController.removeCallback(rotationCallback) }
++            runCatching { batteryController.removeCallback(batteryCallback) }
++            runCatching { zenModeController.removeCallback(zenCallback) }
++            runCatching { dataSaverController.removeCallback(dataSaverCallback) }
++            runCatching { sensorPrivacyController.removeCallback(sensorPrivacyCallback) }
++        }
++    }
++
++    fun getState(feature: String): Bundle {
++        val canonical = resolveFeature(feature)
++        val bundle = Bundle()
++        if (canonical == KEY_BATTERY) {
++            var level = lastBatteryLevel
++            if (level < 0) {
++                val bm = context.getSystemService(BatteryManager::class.java)
++                level = bm?.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY) ?: -1
++            }
++            bundle.putInt("level", level)
++            return bundle
++        }
++        val active = isFeatureActive(canonical)
++        bundle.putBoolean("active", active)
++        bundle.putBoolean("enabled", active)
++        return bundle
++    }
++
++    fun isFeatureActive(feature: String): Boolean {
++        val canonical = resolveFeature(feature)
++        return runCatching {
++            when (canonical) {
++                FEATURE_WIFI -> context.getSystemService(WifiManager::class.java)?.isWifiEnabled == true
++                FEATURE_MOBILE_DATA -> networkController.mobileDataController?.isMobileDataEnabled == true
++                FEATURE_BLUETOOTH -> bluetoothController.isBluetoothEnabled
++                FEATURE_HOTSPOT -> hotspotController.isHotspotEnabled
++                FEATURE_FLASHLIGHT -> flashlightController.isEnabled
++                FEATURE_LOCATION -> locationController.isLocationEnabled
++                FEATURE_ROTATION -> !rotationLockController.isRotationLocked
++                FEATURE_BATTERY_SAVER -> batteryController.isPowerSave
++                FEATURE_ZEN -> zenModeController.zen != Settings.Global.ZEN_MODE_OFF
++                FEATURE_AOD -> getSecureBool(Settings.Secure.DOZE_ALWAYS_ON)
++                FEATURE_AMBIENT_DISPLAY -> getSecureBool(Settings.Secure.DOZE_ENABLED)
++                FEATURE_DATA_SAVER -> dataSaverController.isDataSaverEnabled
++                FEATURE_AIRPLANE_MODE -> getGlobalBool(Settings.Global.AIRPLANE_MODE_ON)
++                FEATURE_DARK_MODE ->
++                    context.getSystemService(UiModeManager::class.java)?.nightMode == UiModeManager.MODE_NIGHT_YES
++                FEATURE_NIGHT_LIGHT ->
++                    context.getSystemService(ColorDisplayManager::class.java)?.isNightDisplayActivated == true
++                FEATURE_COLOR_INVERSION ->
++                    getSecureBool(Settings.Secure.ACCESSIBILITY_DISPLAY_INVERSION_ENABLED)
++                FEATURE_COLOR_CORRECTION ->
++                    getSecureBool(Settings.Secure.ACCESSIBILITY_DISPLAY_DALTONIZER_ENABLED)
++                FEATURE_REDUCE_BRIGHTNESS -> getSecureBool(SETTING_REDUCE_BRIGHT)
++                FEATURE_ONE_HANDED_MODE -> getSecureBool(SETTING_ONE_HANDED)
++                FEATURE_HEADS_UP -> getGlobalBool(Settings.Global.HEADS_UP_NOTIFICATIONS_ENABLED)
++                FEATURE_AUTO_SYNC -> ContentResolver.getMasterSyncAutomatically()
++                FEATURE_NFC -> NfcAdapter.getDefaultAdapter(context)?.isEnabled == true
++                FEATURE_CAMERA_PRIVACY ->
++                    sensorPrivacyController.isSensorBlocked(SensorPrivacyManager.Sensors.CAMERA)
++                FEATURE_MIC_PRIVACY ->
++                    sensorPrivacyController.isSensorBlocked(SensorPrivacyManager.Sensors.MICROPHONE)
++                FEATURE_RINGER_MODE ->
++                    context.getSystemService(AudioManager::class.java)?.ringerMode == AudioManager.RINGER_MODE_NORMAL
++                else -> false
++            }
++        }.getOrDefault(false)
++    }
++
++    fun toggle(feature: String) {
++        val canonical = resolveFeature(feature)
++        setEnabled(canonical, !isFeatureActive(canonical))
++    }
++
++    fun setEnabled(feature: String, enabled: Boolean) {
++        val canonical = resolveFeature(feature)
++        runCatching {
++            when (canonical) {
++                FEATURE_WIFI -> networkController.setWifiEnabled(enabled)
++                FEATURE_MOBILE_DATA ->
++                    networkController.mobileDataController?.let { it.isMobileDataEnabled = enabled }
++                FEATURE_BLUETOOTH -> bluetoothController.setBluetoothEnabled(enabled)
++                FEATURE_HOTSPOT -> hotspotController.setHotspotEnabled(enabled)
++                FEATURE_FLASHLIGHT -> flashlightController.setFlashlight(enabled)
++                FEATURE_LOCATION -> locationController.setLocationEnabled(enabled)
++                FEATURE_ROTATION -> rotationLockController.setRotationLocked(!enabled, TAG)
++                FEATURE_BATTERY_SAVER -> batteryController.setPowerSaveMode(enabled)
++                FEATURE_ZEN -> zenModeController.setZen(
++                    if (enabled) Settings.Global.ZEN_MODE_IMPORTANT_INTERRUPTIONS else Settings.Global.ZEN_MODE_OFF,
++                    null,
++                    TAG,
++                )
++                FEATURE_AOD -> setSecureBool(Settings.Secure.DOZE_ALWAYS_ON, enabled)
++                FEATURE_AMBIENT_DISPLAY -> setSecureBool(Settings.Secure.DOZE_ENABLED, enabled)
++                FEATURE_DATA_SAVER -> dataSaverController.setDataSaverEnabled(enabled)
++                FEATURE_AIRPLANE_MODE ->
++                    context.getSystemService(ConnectivityManager::class.java)?.setAirplaneMode(enabled)
++                FEATURE_DARK_MODE ->
++                    context.getSystemService(UiModeManager::class.java)?.setNightModeActivated(enabled)
++                FEATURE_NIGHT_LIGHT ->
++                    context.getSystemService(ColorDisplayManager::class.java)?.setNightDisplayActivated(enabled)
++                FEATURE_COLOR_INVERSION ->
++                    setSecureBool(Settings.Secure.ACCESSIBILITY_DISPLAY_INVERSION_ENABLED, enabled)
++                FEATURE_COLOR_CORRECTION ->
++                    setSecureBool(Settings.Secure.ACCESSIBILITY_DISPLAY_DALTONIZER_ENABLED, enabled)
++                FEATURE_REDUCE_BRIGHTNESS -> setSecureBool(SETTING_REDUCE_BRIGHT, enabled)
++                FEATURE_ONE_HANDED_MODE -> setSecureBool(SETTING_ONE_HANDED, enabled)
++                FEATURE_HEADS_UP ->
++                    setGlobalBool(Settings.Global.HEADS_UP_NOTIFICATIONS_ENABLED, enabled)
++                FEATURE_AUTO_SYNC -> ContentResolver.setMasterSyncAutomatically(enabled)
++                FEATURE_NFC -> NfcAdapter.getDefaultAdapter(context)?.let {
++                    if (enabled) it.enable() else it.disable()
++                }
++                FEATURE_CAMERA_PRIVACY -> sensorPrivacyController.setSensorBlocked(
++                    SensorPrivacyManager.Sources.QS_TILE,
++                    SensorPrivacyManager.Sensors.CAMERA,
++                    enabled,
++                )
++                FEATURE_MIC_PRIVACY -> sensorPrivacyController.setSensorBlocked(
++                    SensorPrivacyManager.Sources.QS_TILE,
++                    SensorPrivacyManager.Sensors.MICROPHONE,
++                    enabled,
++                )
++                FEATURE_RINGER_MODE -> {
++                    context.getSystemService(AudioManager::class.java)?.ringerMode =
++                        if (enabled) AudioManager.RINGER_MODE_NORMAL else AudioManager.RINGER_MODE_SILENT
++                }
++                else -> Log.w(TAG, "Unsupported routine feature: $canonical")
++            }
++        }.onFailure { e ->
++            Log.e(TAG, "Failed to setEnabled($canonical, $enabled)", e)
++        }
++    }
++
++    private fun getSecureBool(key: String): Boolean =
++        Settings.Secure.getIntForUser(context.contentResolver, key, 0, UserHandle.USER_CURRENT) != 0
++
++    private fun setSecureBool(key: String, enabled: Boolean) {
++        Settings.Secure.putIntForUser(
++            context.contentResolver, key, if (enabled) 1 else 0, UserHandle.USER_CURRENT,
++        )
++    }
++
++    private fun getGlobalBool(key: String): Boolean =
++        Settings.Global.getInt(context.contentResolver, key, 0) != 0
++
++    private fun setGlobalBool(key: String, enabled: Boolean) {
++        Settings.Global.putInt(context.contentResolver, key, if (enabled) 1 else 0)
++    }
++
++    companion object {
++        private const val TAG = "RoutinesPlatformBridge"
++        private const val KEY_BATTERY = "battery"
++        private const val SETTING_REDUCE_BRIGHT = "reduce_bright_colors_activated"
++        private const val SETTING_ONE_HANDED = "one_handed_mode_enabled"
++
++        const val FEATURE_WIFI = "wifi"
++        const val FEATURE_MOBILE_DATA = "mobile_data"
++        const val FEATURE_BLUETOOTH = "bluetooth"
++        const val FEATURE_HOTSPOT = "hotspot"
++        const val FEATURE_FLASHLIGHT = "flashlight"
++        const val FEATURE_LOCATION = "location"
++        const val FEATURE_ROTATION = "rotation"
++        const val FEATURE_BATTERY_SAVER = "battery_saver"
++        const val FEATURE_ZEN = "zen"
++        const val FEATURE_AOD = "aod"
++        const val FEATURE_AMBIENT_DISPLAY = "ambient_display"
++        const val FEATURE_DATA_SAVER = "data_saver"
++        const val FEATURE_AIRPLANE_MODE = "airplane_mode"
++        const val FEATURE_DARK_MODE = "dark_mode"
++        const val FEATURE_NIGHT_LIGHT = "night_light"
++        const val FEATURE_COLOR_INVERSION = "color_inversion"
++        const val FEATURE_COLOR_CORRECTION = "color_correction"
++        const val FEATURE_REDUCE_BRIGHTNESS = "reduce_brightness"
++        const val FEATURE_ONE_HANDED_MODE = "one_handed_mode"
++        const val FEATURE_HEADS_UP = "heads_up"
++        const val FEATURE_AUTO_SYNC = "auto_sync"
++        const val FEATURE_NFC = "nfc"
++        const val FEATURE_CAMERA_PRIVACY = "camera_privacy"
++        const val FEATURE_MIC_PRIVACY = "mic_privacy"
++        const val FEATURE_RINGER_MODE = "ringer_mode"
++
++        private val ALIASES = mapOf(
++            "do_not_disturb" to FEATURE_ZEN,
++            "dnd" to FEATURE_ZEN,
++            "auto_rotate" to FEATURE_ROTATION,
++            "bt" to FEATURE_BLUETOOTH,
++            "cell" to FEATURE_MOBILE_DATA,
++            "saver" to FEATURE_BATTERY_SAVER,
++            "dark" to FEATURE_DARK_MODE,
++            "night" to FEATURE_NIGHT_LIGHT,
++            "airplane" to FEATURE_AIRPLANE_MODE,
++            "sync" to FEATURE_AUTO_SYNC,
++        )
++
++        fun resolveFeature(name: String): String {
++            val normalized = name.trim().lowercase()
++            return ALIASES[normalized] ?: normalized
++        }
++    }
++}
+diff --git a/packages/SystemUI/src/com/android/systemui/routines/domain/RoutinesSettings.kt b/packages/SystemUI/src/com/android/systemui/routines/domain/RoutinesSettings.kt
+new file mode 100644
+index 0000000..6e96b01
+--- /dev/null
++++ b/packages/SystemUI/src/com/android/systemui/routines/domain/RoutinesSettings.kt
+@@ -0,0 +1,56 @@
++/*
++ * Copyright (C) 2025-2026 AxionOS
++ *
++ * Licensed under the Apache License, Version 2.0 (the "License");
++ * you may not use this file except in compliance with the License.
++ * You may obtain a copy of the License at
++ *
++ *      http://www.apache.org/licenses/LICENSE-2.0
++ *
++ * Unless required by applicable law or agreed to in writing, software
++ * distributed under the License is distributed on an "AS IS" BASIS,
++ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
++ * See the License for the specific language governing permissions and
++ * limitations under the License.
++ */
++
++package com.android.systemui.routines.domain
++
++import android.os.UserHandle
++import com.android.systemui.dagger.SysUISingleton
++import com.android.systemui.dagger.qualifiers.Application
++import com.android.systemui.dagger.qualifiers.Background
++import com.android.systemui.util.settings.SecureSettings
++import com.android.systemui.util.settings.SettingsProxyExt.observerFlow
++import kotlinx.coroutines.CoroutineDispatcher
++import kotlinx.coroutines.CoroutineScope
++import kotlinx.coroutines.flow.SharingStarted
++import kotlinx.coroutines.flow.StateFlow
++import kotlinx.coroutines.flow.flowOn
++import kotlinx.coroutines.flow.map
++import kotlinx.coroutines.flow.onStart
++import kotlinx.coroutines.flow.stateIn
++import javax.inject.Inject
++
++@SysUISingleton
++class RoutinesSettings @Inject constructor(
++    private val secureSettings: SecureSettings,
++    @Application private val scope: CoroutineScope,
++    @Background private val bgDispatcher: CoroutineDispatcher,
++) {
++
++    val isEnabled: StateFlow<Boolean> =
++        secureSettings.observerFlow(KEY_ENABLED)
++            .onStart { emit(Unit) }
++            .map {
++                secureSettings.getIntForUser(
++                    KEY_ENABLED, 0, UserHandle.USER_CURRENT,
++                ) == 1
++            }
++            .flowOn(bgDispatcher)
++            .stateIn(scope, SharingStarted.Eagerly, false)
++
++    companion object {
++        const val KEY_ENABLED = "ax_routines_enabled"
++    }
++}
+diff --git a/packages/SystemUI/src/com/android/systemui/routines/domain/action/ActionExecutor.kt b/packages/SystemUI/src/com/android/systemui/routines/domain/action/ActionExecutor.kt
+new file mode 100644
+index 0000000..5857355
+--- /dev/null
++++ b/packages/SystemUI/src/com/android/systemui/routines/domain/action/ActionExecutor.kt
+@@ -0,0 +1,521 @@
++/*
++ * Copyright (C) 2025-2026 AxionOS
++ *
++ * Licensed under the Apache License, Version 2.0 (the "License");
++ * you may not use this file except in compliance with the License.
++ * You may obtain a copy of the License at
++ *
++ *      http://www.apache.org/licenses/LICENSE-2.0
++ *
++ * Unless required by applicable law or agreed to in writing, software
++ * distributed under the License is distributed on an "AS IS" BASIS,
++ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
++ * See the License for the specific language governing permissions and
++ * limitations under the License.
++ */
++
++package com.android.systemui.routines.domain.action
++
++import android.app.Notification
++import android.app.NotificationChannel
++import android.app.NotificationManager
++import android.content.ComponentName
++import android.content.ContentResolver
++import android.content.Context
++import android.content.Intent
++import android.hardware.SensorPrivacyManager
++import android.hardware.display.DisplayManager
++import android.location.Location
++import android.location.LocationManager
++import android.media.AudioAttributes
++import android.media.AudioManager
++import android.media.Ringtone
++import android.media.RingtoneManager
++import android.net.ConnectivityManager
++import android.net.DnsResolver
++import android.net.InetAddresses
++import android.net.Network
++import android.net.NetworkCapabilities
++import android.net.NetworkRequest
++import android.net.Uri
++import android.os.Binder
++import android.os.Handler
++import android.os.UserHandle
++import android.provider.Settings
++import android.telephony.SmsManager
++import android.util.Log
++import android.view.Display
++import com.android.settingslib.display.BrightnessUtils
++import com.android.systemui.routines.domain.RoutinesPlatformBridge
++import com.android.systemui.dagger.SysUISingleton
++import com.android.systemui.dagger.qualifiers.Application
++import com.android.systemui.dagger.qualifiers.Background
++import com.android.systemui.dagger.qualifiers.Main
++import com.android.systemui.res.R
++import com.android.systemui.routines.model.Action
++import com.android.systemui.routines.model.Trigger
++import com.android.systemui.statusbar.policy.IndividualSensorPrivacyController
++import java.io.BufferedReader
++import java.io.InputStreamReader
++import java.net.HttpURLConnection
++import java.net.InetAddress
++import java.net.InetSocketAddress
++import java.net.Socket
++import java.net.URL
++import java.security.cert.X509Certificate
++import java.util.Locale
++import kotlin.math.roundToInt
++import javax.net.ssl.SNIHostName
++import javax.net.ssl.SSLContext
++import javax.net.ssl.SSLSocket
++import javax.net.ssl.X509TrustManager
++import kotlinx.coroutines.CoroutineDispatcher
++import kotlinx.coroutines.delay
++import kotlinx.coroutines.suspendCancellableCoroutine
++import kotlinx.coroutines.withContext
++import kotlinx.coroutines.withTimeoutOrNull
++import org.json.JSONObject
++import javax.inject.Inject
++
++@SysUISingleton
++class ActionExecutor @Inject constructor(
++    @Application private val context: Context,
++    private val featureController: RoutinesPlatformBridge,
++    private val sensorPrivacyController: IndividualSensorPrivacyController,
++    @Main private val mainHandler: Handler,
++    @Background private val bgDispatcher: CoroutineDispatcher,
++    private val connectivityManager: ConnectivityManager,
++    private val displayManager: DisplayManager,
++    private val locationManager: LocationManager,
++) {
++
++    private val audioManager by lazy {
++        context.getSystemService(AudioManager::class.java)
++    }
++
++    private val notificationManager by lazy {
++        context.getSystemService(NotificationManager::class.java)
++    }
++
++    private val resolver: ContentResolver = context.contentResolver
++    private var activeRingtone: Ringtone? = null
++
++    @Volatile
++    private var channelCreated = false
++
++    suspend fun executeActions(
++        actions: List<Action>,
++        routineName: String,
++        sourceTrigger: Trigger? = null,
++    ) {
++        for (action in actions) {
++            runCatching {
++                execute(action, routineName, sourceTrigger)
++            }.onFailure { e ->
++                Log.e(TAG, "Failed to execute action: $action [${e.javaClass.simpleName}: ${e.message}]", e)
++            }
++        }
++    }
++
++    private suspend fun execute(action: Action, routineName: String, sourceTrigger: Trigger?) {
++        when (action) {
++            is Action.SetFeature -> featureController.setEnabled(action.feature, action.enabled)
++            is Action.ToggleFeature -> featureController.toggle(action.feature)
++            is Action.SetVolume -> setVolume(action)
++            is Action.SetBrightness -> setBrightness(action)
++            is Action.SetRingerMode -> setRingerMode(action)
++            is Action.LaunchApp -> launchApp(action)
++            is Action.SendBroadcast -> sendBroadcast(action)
++            is Action.ShowNotification -> showNotification(action, routineName)
++            is Action.Delay -> delay(action.durationMs)
++            is Action.SetSetting -> setSetting(action)
++            is Action.SetSensorPrivacy -> setSensorPrivacy(action)
++            is Action.PlaySound -> playSound(action)
++            is Action.SendLocationSms -> sendLocationSms(action, sourceTrigger)
++            is Action.HttpRequest -> executeHttpRequest(action)
++        }
++    }
++
++    private fun setVolume(action: Action.SetVolume) {
++        val audio = audioManager ?: return
++        val minVolume = audio.getStreamMinVolume(action.streamType)
++        val maxVolume = audio.getStreamMaxVolume(action.streamType)
++        val targetVolume = streamLevelForVolumePercent(action.level, minVolume, maxVolume)
++        audio.setStreamVolume(
++            action.streamType,
++            targetVolume,
++            0,
++        )
++    }
++
++    private fun streamLevelForVolumePercent(percent: Int, minVolume: Int, maxVolume: Int): Int {
++        if (maxVolume <= minVolume) return minVolume
++        val fraction = percent.coerceIn(0, 100) / 100f
++        return (minVolume + fraction * (maxVolume - minVolume))
++            .roundToInt()
++            .coerceIn(minVolume, maxVolume)
++    }
++
++    private fun setBrightness(action: Action.SetBrightness) {
++        Settings.System.putIntForUser(
++            resolver,
++            Settings.System.SCREEN_BRIGHTNESS_MODE,
++            Settings.System.SCREEN_BRIGHTNESS_MODE_MANUAL,
++            UserHandle.USER_CURRENT,
++        )
++        val percent = action.level.coerceIn(0, 100)
++        val display = context.display ?: context.getSystemService(DisplayManager::class.java)
++            ?.getDisplay(Display.DEFAULT_DISPLAY)
++        val info = display?.brightnessInfo
++        val min = info?.brightnessMinimum ?: 0f
++        val max = info?.brightnessMaximum ?: 1f
++        val gammaVal = (percent * BrightnessUtils.GAMMA_SPACE_MAX) / 100
++        val valFloat = BrightnessUtils.convertGammaToLinearFloat(gammaVal, min, max)
++            .coerceIn(min, max)
++        runCatching {
++            displayManager.setBrightness(Display.DEFAULT_DISPLAY, valFloat)
++        }.onFailure { e ->
++            Log.e(TAG, "Failed to set display brightness via DisplayManager", e)
++        }
++    }
++
++    private fun setRingerMode(action: Action.SetRingerMode) {
++        audioManager?.ringerMode = action.mode
++    }
++
++    private fun launchApp(action: Action.LaunchApp) {
++        val pm = context.packageManager
++        val intent = pm.getLaunchIntentForPackage(action.packageName) ?: return
++        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
++        context.startActivityAsUser(intent, UserHandle.CURRENT)
++    }
++
++    private fun sendBroadcast(action: Action.SendBroadcast) {
++        if (action.action.isNullOrBlank() &&
++            (action.componentPackage.isNullOrBlank() || action.componentClass.isNullOrBlank())) {
++            Log.w(TAG, "SendBroadcast missing both action and component; skipping")
++            return
++        }
++        val intent = Intent().apply {
++            action.action?.takeIf { it.isNotBlank() }?.let { setAction(it) }
++            if (!action.componentPackage.isNullOrBlank() &&
++                !action.componentClass.isNullOrBlank()) {
++                component = ComponentName(action.componentPackage, action.componentClass)
++            } else if (!action.componentPackage.isNullOrBlank()) {
++                setPackage(action.componentPackage)
++            }
++            action.extras.forEach { (key, extra) -> putTypedExtra(this, key, extra) }
++        }
++        runCatching {
++            when (action.mode) {
++                Action.SendBroadcast.Mode.BROADCAST ->
++                    context.sendBroadcastAsUser(intent, UserHandle.CURRENT)
++                Action.SendBroadcast.Mode.START_SERVICE ->
++                    context.startServiceAsUser(intent, UserHandle.CURRENT)
++                Action.SendBroadcast.Mode.START_FOREGROUND_SERVICE ->
++                    context.startForegroundServiceAsUser(intent, UserHandle.CURRENT)
++            }
++        }.onFailure { e ->
++            Log.e(TAG, "Failed to dispatch ${action.mode} for $intent", e)
++        }
++    }
++
++    private fun putTypedExtra(intent: Intent, key: String, extra: Action.SendBroadcast.IntentExtra) {
++        val raw = extra.value
++        runCatching {
++            when (extra.type) {
++                Action.SendBroadcast.IntentExtra.ExtraType.STRING -> intent.putExtra(key, raw)
++                Action.SendBroadcast.IntentExtra.ExtraType.INT -> intent.putExtra(key, raw.toInt())
++                Action.SendBroadcast.IntentExtra.ExtraType.LONG -> intent.putExtra(key, raw.toLong())
++                Action.SendBroadcast.IntentExtra.ExtraType.BOOLEAN ->
++                    intent.putExtra(key, raw.equals("true", ignoreCase = true) || raw == "1")
++                Action.SendBroadcast.IntentExtra.ExtraType.FLOAT -> intent.putExtra(key, raw.toFloat())
++                Action.SendBroadcast.IntentExtra.ExtraType.DOUBLE -> intent.putExtra(key, raw.toDouble())
++            }
++        }.onFailure { e ->
++            Log.w(TAG, "Failed to coerce extra '$key' (${extra.type}) value '$raw'; sending as String", e)
++            intent.putExtra(key, raw)
++        }
++    }
++
++    private fun showNotification(action: Action.ShowNotification, routineName: String) {
++        ensureNotificationChannel()
++        val notification = Notification.Builder(context, NOTIFICATION_CHANNEL_ID)
++            .setSmallIcon(android.R.drawable.ic_menu_info_details)
++            .setContentTitle(action.title)
++            .setContentText(action.text)
++            .setSubText(routineName)
++            .setAutoCancel(true)
++            .build()
++        val notificationId = (routineName + action.title + action.text).hashCode()
++        notificationManager?.notify(
++            notificationId,
++            notification,
++        )
++    }
++
++    private fun setSetting(action: Action.SetSetting) {
++        when (action.table) {
++            Action.SetSetting.SettingsTable.SECURE ->
++                Settings.Secure.putStringForUser(
++                    resolver, action.key, action.value, UserHandle.USER_CURRENT,
++                )
++            Action.SetSetting.SettingsTable.GLOBAL ->
++                Settings.Global.putString(resolver, action.key, action.value)
++            Action.SetSetting.SettingsTable.SYSTEM ->
++                Settings.System.putStringForUser(
++                    resolver, action.key, action.value, UserHandle.USER_CURRENT,
++                )
++        }
++    }
++
++    private fun setSensorPrivacy(action: Action.SetSensorPrivacy) {
++        sensorPrivacyController.setSensorBlocked(
++            SensorPrivacyManager.Sources.OTHER,
++            action.sensor,
++            action.blocked,
++        )
++    }
++
++    private fun playSound(action: Action.PlaySound) {
++        activeRingtone?.stop()
++        val soundUri = action.uri?.let { Uri.parse(it) }
++            ?: RingtoneManager.getDefaultUri(action.soundType)
++            ?: return
++        val ringtone = RingtoneManager.getRingtone(context, soundUri) ?: return
++        ringtone.audioAttributes = AudioAttributes.Builder()
++            .setUsage(AudioAttributes.USAGE_MEDIA)
++            .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
++            .build()
++        ringtone.isLooping = false
++        activeRingtone = ringtone
++        ringtone.play()
++        mainHandler.postDelayed({
++            ringtone.stop()
++            if (activeRingtone === ringtone) activeRingtone = null
++        }, SOUND_MAX_DURATION_MS)
++    }
++
++    private fun sendLocationSms(action: Action.SendLocationSms, sourceTrigger: Trigger?) {
++        val target = action.phoneNumber?.takeIf { it.isNotBlank() }
++            ?: sourcePhoneNumber(sourceTrigger)
++        if (target.isNullOrBlank()) {
++            Log.w(TAG, "SendLocationSms missing target phone number")
++            return
++        }
++        val location = getLastKnownLocation()
++        val message = location?.let {
++            context.getString(R.string.ax_routines_sms_location_reply, formatLocationUrl(it))
++        } ?: context.getString(R.string.ax_routines_sms_location_unavailable)
++        SmsManager.getDefault().sendTextMessage(target, null, message, null, null)
++    }
++
++    private fun sourcePhoneNumber(sourceTrigger: Trigger?): String? = when (sourceTrigger) {
++        is Trigger.SmsMessage -> sourceTrigger.senderNumbers.firstOrNull()
++        is Trigger.IncomingCall -> sourceTrigger.phoneNumbers.firstOrNull()
++        else -> null
++    }
++
++    private fun getLastKnownLocation(): Location? =
++        runCatching {
++            locationManager.getLastKnownLocation(LocationManager.FUSED_PROVIDER)
++                ?: locationManager.getLastKnownLocation(LocationManager.GPS_PROVIDER)
++                ?: locationManager.getLastKnownLocation(LocationManager.NETWORK_PROVIDER)
++        }.getOrNull()
++
++    private fun formatLocationUrl(location: Location): String =
++        String.format(Locale.US, MAP_URL_FORMAT, location.latitude, location.longitude)
++
++    private suspend fun resolveHost(network: Network, host: String): List<InetAddress>? =
++        withTimeoutOrNull(DNS_TIMEOUT_MS) {
++            suspendCancellableCoroutine<List<InetAddress>?> { cont ->
++                DnsResolver.getInstance().query(
++                    network,
++                    host,
++                    DnsResolver.FLAG_EMPTY,
++                    { it.run() },
++                    null,
++                    object : DnsResolver.Callback<List<InetAddress>> {
++                        override fun onAnswer(answer: List<InetAddress>, rcode: Int) {
++                            if (cont.isActive) cont.resumeWith(Result.success(answer))
++                        }
++
++                        override fun onError(error: DnsResolver.DnsException) {
++                            Log.e(TAG, "DNS query failed for $host", error)
++                            if (cont.isActive) cont.resumeWith(Result.success(null))
++                        }
++                    },
++                )
++            }
++        }
++
++    private suspend fun awaitInternet(requireValidated: Boolean): Network? {
++        connectivityManager.activeNetwork?.let { current ->
++            val caps = connectivityManager.getNetworkCapabilities(current)
++            val hasInternet = caps?.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) == true
++            val validated = caps?.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED) == true
++            if (hasInternet && (!requireValidated || validated)) {
++                return current
++            }
++        }
++        val request = NetworkRequest.Builder()
++            .addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
++            .apply {
++                if (requireValidated) addCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
++            }
++            .build()
++        var registered: ConnectivityManager.NetworkCallback? = null
++        return try {
++            withTimeoutOrNull(NETWORK_WAIT_TIMEOUT_MS) {
++                suspendCancellableCoroutine { cont ->
++                    val callback = object : ConnectivityManager.NetworkCallback() {
++                        override fun onAvailable(network: Network) {
++                            if (cont.isActive) cont.resumeWith(Result.success(network))
++                        }
++                    }
++                    registered = callback
++                    connectivityManager.registerNetworkCallback(request, callback)
++                    cont.invokeOnCancellation {
++                        runCatching { connectivityManager.unregisterNetworkCallback(callback) }
++                        registered = null
++                    }
++                }
++            }
++        } finally {
++            registered?.let {
++                runCatching { connectivityManager.unregisterNetworkCallback(it) }
++            }
++        }
++    }
++
++    private suspend fun executeHttpRequest(action: Action.HttpRequest) =
++        withContext(bgDispatcher) {
++            val token = Binder.clearCallingIdentity()
++            try {
++                val timeout = action.timeoutMs.coerceIn(1000, Action.MAX_HTTP_TIMEOUT_MS)
++                val network = awaitInternet(action.requireValidatedInternet)
++                    ?: error("No internet within timeout")
++                val url = URL(action.url)
++                val host = url.host
++                val resolved = if (InetAddresses.isNumericAddress(host)) {
++                    listOf(InetAddresses.parseNumericAddress(host))
++                } else {
++                    resolveHost(network, host)?.takeIf { it.isNotEmpty() }
++                        ?: resolveViaDoh(network, host)
++                } ?: error("Unable to resolve $host")
++                val ip = resolved.first()
++                val responseCode = performRawHttpRequest(network, ip, url, action, timeout)
++                Log.d(TAG, "HTTP ${action.method} ${action.url} -> $responseCode " +
++                    "(via ${ip.hostAddress})")
++            } finally {
++                Binder.restoreCallingIdentity(token)
++            }
++        }
++
++    private suspend fun resolveViaDoh(network: Network, host: String): List<InetAddress>? =
++        withTimeoutOrNull(DNS_TIMEOUT_MS) {
++            runCatching {
++                val dohUrl = URL("https://1.1.1.1/dns-query?name=$host&type=A")
++                val conn = network.openConnection(dohUrl) as HttpURLConnection
++                conn.setRequestProperty("Accept", "application/dns-json")
++                conn.connectTimeout = 5000
++                conn.readTimeout = 5000
++                val json = conn.inputStream.bufferedReader().use { it.readText() }
++                conn.disconnect()
++                val answers = JSONObject(json).optJSONArray("Answer") ?: return@runCatching null
++                val results = mutableListOf<InetAddress>()
++                for (i in 0 until answers.length()) {
++                    val data = answers.getJSONObject(i).optString("data")
++                    if (data.isNotBlank()) {
++                        runCatching { InetAddress.getByName(data) }
++                            .getOrNull()?.let { results.add(it) }
++                    }
++                }
++                Log.d(TAG, "DoH $host -> ${results.map { it.hostAddress }}")
++                results.ifEmpty { null }
++            }.getOrNull()
++        }
++
++    private fun performRawHttpRequest(
++        network: Network,
++        ip: InetAddress,
++        url: URL,
++        action: Action.HttpRequest,
++        timeoutMs: Int,
++    ): Int {
++        val host = url.host
++        val isHttps = url.protocol.equals("https", ignoreCase = true)
++        val defaultPort = if (isHttps) 443 else 80
++        val port = if (url.port != -1) url.port else defaultPort
++        val hostHeader = if (port == defaultPort) host else "$host:$port"
++        val path = (url.path.ifEmpty { "/" }) +
++            (url.query?.let { "?$it" } ?: "")
++
++        val rawSocket: Socket = network.socketFactory.createSocket()
++        rawSocket.connect(InetSocketAddress(ip, port), timeoutMs)
++        rawSocket.soTimeout = timeoutMs
++
++        val socket: Socket = if (isHttps) {
++            val ctx = SSLContext.getInstance("TLS")
++            val trustManagers = if (action.ignoreSslErrors) arrayOf(TRUST_ALL_CERTS) else null
++            ctx.init(null, trustManagers, null)
++            val ssl = ctx.socketFactory.createSocket(rawSocket, host, port, true) as SSLSocket
++            ssl.sslParameters = ssl.sslParameters.apply {
++                if (!InetAddresses.isNumericAddress(host)) {
++                    serverNames = listOf(SNIHostName(host))
++                }
++                if (action.ignoreSslErrors) endpointIdentificationAlgorithm = null
++            }
++            ssl.startHandshake()
++            ssl
++        } else rawSocket
++
++        return socket.use { s ->
++            val req = buildString {
++                append("${action.method} $path HTTP/1.1\r\n")
++                append("Host: $hostHeader\r\n")
++                append("Connection: close\r\n")
++                action.headers.forEach { (k, v) -> append("$k: $v\r\n") }
++                val bodyBytes = action.body?.toByteArray(Charsets.UTF_8)
++                if (bodyBytes != null) {
++                    append("Content-Length: ${bodyBytes.size}\r\n")
++                }
++                append("\r\n")
++                if (action.body != null) append(action.body)
++            }
++            s.getOutputStream().apply {
++                write(req.toByteArray(Charsets.UTF_8))
++                flush()
++            }
++            val reader = BufferedReader(InputStreamReader(s.getInputStream()))
++            val statusLine = reader.readLine() ?: return@use -1
++            statusLine.split(" ", limit = 3).getOrNull(1)?.toIntOrNull() ?: -1
++        }
++    }
++
++    private fun ensureNotificationChannel() {
++        if (channelCreated) return
++        val channel = NotificationChannel(
++            NOTIFICATION_CHANNEL_ID,
++            context.getString(R.string.ax_routines_notification_channel_name),
++            NotificationManager.IMPORTANCE_DEFAULT,
++        )
++        notificationManager?.createNotificationChannel(channel)
++        channelCreated = true
++    }
++
++    companion object {
++        private const val TAG = "RoutinesActionExecutor"
++        private const val NOTIFICATION_CHANNEL_ID = "ax_routines"
++        private const val SOUND_MAX_DURATION_MS = 5000L
++        private const val NETWORK_WAIT_TIMEOUT_MS = 30_000L
++        private const val DNS_TIMEOUT_MS = 10_000L
++        private const val MAP_URL_FORMAT = "https://maps.google.com/?q=%.6f,%.6f"
++
++        private val TRUST_ALL_CERTS = object : X509TrustManager {
++            override fun checkClientTrusted(chain: Array<out X509Certificate>?, authType: String?) = Unit
++            override fun checkServerTrusted(chain: Array<out X509Certificate>?, authType: String?) = Unit
++            override fun getAcceptedIssuers(): Array<X509Certificate> = emptyArray()
++        }
++    }
++}
+diff --git a/packages/SystemUI/src/com/android/systemui/routines/domain/condition/ConditionEvaluator.kt b/packages/SystemUI/src/com/android/systemui/routines/domain/condition/ConditionEvaluator.kt
+new file mode 100644
+index 0000000..ca67b09
+--- /dev/null
++++ b/packages/SystemUI/src/com/android/systemui/routines/domain/condition/ConditionEvaluator.kt
+@@ -0,0 +1,224 @@
++/*
++ * Copyright (C) 2025-2026 AxionOS
++ *
++ * Licensed under the Apache License, Version 2.0 (the "License");
++ * you may not use this file except in compliance with the License.
++ * You may obtain a copy of the License at
++ *
++ *      http://www.apache.org/licenses/LICENSE-2.0
++ *
++ * Unless required by applicable law or agreed to in writing, software
++ * distributed under the License is distributed on an "AS IS" BASIS,
++ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
++ * See the License for the specific language governing permissions and
++ * limitations under the License.
++ */
++
++package com.android.systemui.routines.domain.condition
++
++import android.content.Context
++import android.location.Location
++import android.location.LocationManager
++import android.net.ConnectivityManager
++import android.net.wifi.WifiManager
++import android.os.BatteryManager
++import android.os.Binder
++import android.os.PowerManager
++import android.util.Log
++import java.net.InetAddress
++import com.android.systemui.routines.domain.RoutinesPlatformBridge
++import com.android.systemui.dagger.SysUISingleton
++import com.android.systemui.dagger.qualifiers.Application
++import com.android.systemui.routines.model.Condition
++import com.android.systemui.statusbar.policy.BatteryController
++import com.android.systemui.statusbar.policy.BluetoothController
++import com.android.systemui.statusbar.policy.IndividualSensorPrivacyController
++import java.util.Calendar
++import javax.inject.Inject
++
++@SysUISingleton
++class ConditionEvaluator @Inject constructor(
++    @Application private val context: Context,
++    private val batteryController: BatteryController,
++    private val bluetoothController: BluetoothController,
++    private val stateManager: RoutinesPlatformBridge,
++    private val sensorPrivacyController: IndividualSensorPrivacyController,
++    private val locationManager: LocationManager,
++    private val connectivityManager: ConnectivityManager,
++) {
++
++    fun evaluateAll(conditions: List<Condition>): Boolean =
++        conditions.all { evaluate(it) }
++
++    fun evaluate(condition: Condition): Boolean = when (condition) {
++        is Condition.TimeRange -> evaluateTimeRange(condition)
++        is Condition.DayOfWeek -> evaluateDayOfWeek(condition)
++        is Condition.BatteryRange -> evaluateBatteryRange(condition)
++        is Condition.ChargingState -> evaluateChargingState(condition)
++        is Condition.WifiConnected -> evaluateWifiConnected(condition)
++        is Condition.BluetoothConnected -> evaluateBluetoothConnected(condition)
++        is Condition.ScreenOn -> evaluateScreenOn(condition)
++        is Condition.FeatureActive -> evaluateFeatureActive(condition)
++        is Condition.SensorBlocked -> evaluateSensorBlocked(condition)
++        is Condition.LocationNear -> evaluateLocationNear(condition)
++        is Condition.IpAddress -> evaluateIpAddress(condition)
++    }
++
++    private fun evaluateTimeRange(condition: Condition.TimeRange): Boolean {
++        val cal = Calendar.getInstance()
++        val currentMinutes = cal.get(Calendar.HOUR_OF_DAY) * 60 + cal.get(Calendar.MINUTE)
++        val startMinutes = condition.startHour * 60 + condition.startMinute
++        val endMinutes = condition.endHour * 60 + condition.endMinute
++        return if (startMinutes <= endMinutes) {
++            currentMinutes in startMinutes..endMinutes
++        } else {
++            currentMinutes >= startMinutes || currentMinutes <= endMinutes
++        }
++    }
++
++    private fun evaluateDayOfWeek(condition: Condition.DayOfWeek): Boolean {
++        val today = Calendar.getInstance().get(Calendar.DAY_OF_WEEK)
++        return today in condition.days
++    }
++
++    private fun evaluateBatteryRange(condition: Condition.BatteryRange): Boolean {
++        var level = stateManager.getState(KEY_BATTERY).getInt("level", -1)
++        if (level < 0) {
++            val bm = context.getSystemService(BatteryManager::class.java)
++            level = bm?.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY) ?: -1
++        }
++        if (level < 0) return false
++        return level in condition.min..condition.max
++    }
++
++    private fun evaluateChargingState(condition: Condition.ChargingState): Boolean =
++        batteryController.isPluggedIn == condition.charging
++
++    private fun evaluateWifiConnected(condition: Condition.WifiConnected): Boolean {
++        val state = stateManager.getState(FEATURE_WIFI)
++        val isActive = state.getBoolean("active", false)
++        if (!isActive) return false
++        if (condition.ssid == null && condition.ssidPattern == null) return true
++        val wifiManager = context.getSystemService(WifiManager::class.java) ?: return false
++        val currentSsid = wifiManager.connectionInfo?.ssid?.removeSurrounding("\"") ?: return false
++        if (condition.ssidPattern != null) {
++            return runCatching { Regex(condition.ssidPattern).containsMatchIn(currentSsid) }
++                .getOrDefault(false)
++        }
++        return currentSsid == condition.ssid
++    }
++
++    private fun evaluateBluetoothConnected(condition: Condition.BluetoothConnected): Boolean {
++        if (!bluetoothController.isBluetoothConnected) return false
++        if (condition.deviceAddress == null) return true
++        return bluetoothController.connectedDevices.any { device ->
++            device.address == condition.deviceAddress
++        }
++    }
++
++    private fun evaluateScreenOn(condition: Condition.ScreenOn): Boolean {
++        val pm = context.getSystemService(PowerManager::class.java) ?: return false
++        return pm.isInteractive == condition.on
++    }
++
++    private fun evaluateFeatureActive(condition: Condition.FeatureActive): Boolean {
++        val state = stateManager.getState(condition.feature)
++        return state.getBoolean("active", false) == condition.active
++    }
++
++    private fun evaluateSensorBlocked(condition: Condition.SensorBlocked): Boolean =
++        sensorPrivacyController.isSensorBlocked(condition.sensor) == condition.blocked
++
++    private fun evaluateLocationNear(condition: Condition.LocationNear): Boolean {
++        val lastLocation = locationManager.getLastKnownLocation(LocationManager.FUSED_PROVIDER)
++            ?: locationManager.getLastKnownLocation(LocationManager.NETWORK_PROVIDER)
++            ?: return false
++        val target = Location("").apply {
++            latitude = condition.latitude
++            longitude = condition.longitude
++        }
++        return lastLocation.distanceTo(target) <= condition.radiusMeters
++    }
++
++    private fun evaluateIpAddress(condition: Condition.IpAddress): Boolean {
++        val token = Binder.clearCallingIdentity()
++        try {
++            return evaluateIpAddressInternal(condition)
++        } finally {
++            Binder.restoreCallingIdentity(token)
++        }
++    }
++
++    private fun evaluateIpAddressInternal(condition: Condition.IpAddress): Boolean {
++        val network = connectivityManager.activeNetwork
++        if (network == null) {
++            Log.d(TAG, "IP condition: no active network")
++            return false
++        }
++        val linkProperties = connectivityManager.getLinkProperties(network)
++        if (linkProperties == null) {
++            Log.d(TAG, "IP condition: no link properties")
++            return false
++        }
++        if (condition.isRegex) {
++            val regex = runCatching { Regex(condition.cidr) }.getOrNull()
++            if (regex == null) {
++                Log.d(TAG, "IP condition: invalid regex: ${condition.cidr}")
++                return false
++            }
++            val matched = linkProperties.linkAddresses.any { linkAddr ->
++                val host = linkAddr.address.hostAddress ?: return@any false
++                regex.containsMatchIn(host)
++            }
++            Log.d(TAG, "IP condition: regex=${condition.cidr} " +
++                "addrs=${linkProperties.linkAddresses.map { it.address.hostAddress }} " +
++                "matched=$matched")
++            return matched
++        }
++        val parts = condition.cidr.split("/")
++        if (parts.size != 2) {
++            Log.d(TAG, "IP condition: invalid CIDR format: ${condition.cidr}")
++            return false
++        }
++        val cidrAddress = runCatching { InetAddress.getByName(parts[0]) }.getOrNull()
++        if (cidrAddress == null) {
++            Log.d(TAG, "IP condition: cannot resolve CIDR address: ${parts[0]}")
++            return false
++        }
++        val prefixLength = parts[1].toIntOrNull()
++        if (prefixLength == null) {
++            Log.d(TAG, "IP condition: invalid prefix length: ${parts[1]}")
++            return false
++        }
++        val cidrBytes = cidrAddress.address
++        val matched = linkProperties.linkAddresses.any { linkAddr ->
++            val addrBytes = linkAddr.address.address
++            if (addrBytes.size != cidrBytes.size) return@any false
++            matchesCidr(addrBytes, cidrBytes, prefixLength)
++        }
++        Log.d(TAG, "IP condition: cidr=${condition.cidr} " +
++            "addrs=${linkProperties.linkAddresses.map { it.address.hostAddress }} " +
++            "matched=$matched")
++        return matched
++    }
++
++    private fun matchesCidr(address: ByteArray, network: ByteArray, prefixLength: Int): Boolean {
++        val fullBytes = prefixLength / 8
++        val remainingBits = prefixLength % 8
++        for (i in 0 until fullBytes) {
++            if (address[i] != network[i]) return false
++        }
++        if (remainingBits > 0 && fullBytes < address.size) {
++            val mask = (0xFF shl (8 - remainingBits)).toByte()
++            if ((address[fullBytes].toInt() and mask.toInt()) !=
++                (network[fullBytes].toInt() and mask.toInt())) return false
++        }
++        return true
++    }
++
++    companion object {
++        private const val TAG = "RoutinesCondition"
++        private const val KEY_BATTERY = "battery"
++        private const val FEATURE_WIFI = "wifi"
++    }
++}
+diff --git a/packages/SystemUI/src/com/android/systemui/routines/domain/trigger/EventTriggerMonitor.kt b/packages/SystemUI/src/com/android/systemui/routines/domain/trigger/EventTriggerMonitor.kt
+new file mode 100644
+index 0000000..efeb311
+--- /dev/null
++++ b/packages/SystemUI/src/com/android/systemui/routines/domain/trigger/EventTriggerMonitor.kt
+@@ -0,0 +1,484 @@
++/*
++ * Copyright (C) 2025-2026 AxionOS
++ *
++ * Licensed under the Apache License, Version 2.0 (the "License");
++ * you may not use this file except in compliance with the License.
++ * You may obtain a copy of the License at
++ *
++ *      http://www.apache.org/licenses/LICENSE-2.0
++ *
++ * Unless required by applicable law or agreed to in writing, software
++ * distributed under the License is distributed on an "AS IS" BASIS,
++ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
++ * See the License for the specific language governing permissions and
++ * limitations under the License.
++ */
++
++package com.android.systemui.routines.domain.trigger
++
++import android.Manifest
++import android.app.ActivityManager
++import android.bluetooth.BluetoothDevice
++import android.content.BroadcastReceiver
++import android.content.Context
++import android.content.Intent
++import android.content.IntentFilter
++import android.content.pm.PackageManager
++import android.media.AudioManager
++import android.net.ConnectivityManager
++import android.net.Network
++import android.net.NetworkCapabilities
++import android.net.NetworkInfo
++import android.net.wifi.WifiManager
++import android.provider.Telephony
++import android.telephony.PhoneStateListener
++import android.telephony.TelephonyManager
++import android.util.Log
++import com.android.systemui.routines.domain.RoutinesPlatformBridge
++import com.android.systemui.broadcast.BroadcastDispatcher
++import com.android.systemui.dagger.SysUISingleton
++import com.android.systemui.dagger.qualifiers.Application
++import com.android.systemui.dagger.qualifiers.Main
++import com.android.systemui.routines.model.Trigger
++import com.android.systemui.shared.system.TaskStackChangeListener
++import com.android.systemui.shared.system.TaskStackChangeListeners
++import com.android.systemui.statusbar.policy.BatteryController
++import com.android.systemui.statusbar.policy.IndividualSensorPrivacyController
++import java.util.concurrent.Executor
++import javax.inject.Inject
++
++@SysUISingleton
++class EventTriggerMonitor @Inject constructor(
++    @Application private val context: Context,
++    private val batteryController: BatteryController,
++    private val broadcastDispatcher: BroadcastDispatcher,
++    private val stateManager: RoutinesPlatformBridge,
++    private val sensorPrivacyController: IndividualSensorPrivacyController,
++    private val connectivityManager: ConnectivityManager,
++    private val telephonyManager: TelephonyManager,
++    @Main private val mainExecutor: Executor,
++) {
++
++    private var callback: ((trigger: Trigger) -> Unit)? = null
++    private var lastBatteryLevel = -1
++    private var lastChargingState = false
++    private var currentForegroundPkg: String? = null
++    private var launcherPackage: String? = null
++    private var lastCaptivePortalState = false
++
++    private val activeListeners = mutableSetOf<ListenerGroup>()
++
++    enum class ListenerGroup {
++        BATTERY,
++        SCREEN,
++        WIFI,
++        BLUETOOTH,
++        HEADPHONES,
++        RINGER,
++        PHONE,
++        SMS,
++        APP_LIFECYCLE,
++        FEATURE_STATE,
++        SENSOR_PRIVACY,
++        CAPTIVE_PORTAL,
++        NFC,
++    }
++
++    private val batteryCallback = object : BatteryController.BatteryStateChangeCallback {
++        override fun onBatteryLevelChanged(level: Int, pluggedIn: Boolean, charging: Boolean) {
++            if (lastChargingState != charging) {
++                lastChargingState = charging
++                callback?.invoke(Trigger.ChargingState(charging))
++            }
++            if (lastBatteryLevel != level) {
++                val previousLevel = lastBatteryLevel
++                lastBatteryLevel = level
++                if (previousLevel >= 0) {
++                    val direction = if (level < previousLevel) {
++                        Trigger.BatteryLevel.Direction.BELOW
++                    } else {
++                        Trigger.BatteryLevel.Direction.ABOVE
++                    }
++                    callback?.invoke(Trigger.BatteryLevel(level, direction))
++                }
++            }
++        }
++    }
++
++    private val broadcastReceiver = object : BroadcastReceiver() {
++        override fun onReceive(ctx: Context, intent: Intent) {
++            when (intent.action) {
++                Intent.ACTION_SCREEN_ON -> callback?.invoke(Trigger.ScreenState(on = true))
++                Intent.ACTION_SCREEN_OFF -> callback?.invoke(Trigger.ScreenState(on = false))
++
++                WifiManager.NETWORK_STATE_CHANGED_ACTION -> {
++                    val networkInfo = intent.getParcelableExtra<NetworkInfo>(
++                        WifiManager.EXTRA_NETWORK_INFO,
++                    )
++                    val connected = networkInfo?.isConnected ?: false
++                    val wifiManager = ctx.getSystemService(WifiManager::class.java)
++                    val ssid = wifiManager?.connectionInfo?.ssid?.removeSurrounding("\"")
++                    callback?.invoke(Trigger.WifiState(connected, ssid))
++                }
++
++                BluetoothDevice.ACTION_ACL_CONNECTED -> {
++                    val device = intent.getParcelableExtra<BluetoothDevice>(
++                        BluetoothDevice.EXTRA_DEVICE,
++                    )
++                    callback?.invoke(Trigger.BluetoothState(true, device?.address))
++                }
++                BluetoothDevice.ACTION_ACL_DISCONNECTED -> {
++                    val device = intent.getParcelableExtra<BluetoothDevice>(
++                        BluetoothDevice.EXTRA_DEVICE,
++                    )
++                    callback?.invoke(Trigger.BluetoothState(false, device?.address))
++                }
++
++                AudioManager.ACTION_HEADSET_PLUG -> {
++                    val plugged = intent.getIntExtra("state", 0) == 1
++                    callback?.invoke(Trigger.HeadphonesState(plugged))
++                }
++
++                AudioManager.RINGER_MODE_CHANGED_ACTION -> {
++                    val mode = intent.getIntExtra(
++                        AudioManager.EXTRA_RINGER_MODE,
++                        AudioManager.RINGER_MODE_NORMAL,
++                    )
++                    callback?.invoke(Trigger.RingerMode(mode))
++                }
++            }
++        }
++    }
++
++    private val taskStackListener = object : TaskStackChangeListener {
++        override fun onTaskMovedToFront(taskInfo: ActivityManager.RunningTaskInfo) {
++            val pkg = taskInfo.topActivity?.packageName ?: return
++            if (pkg == launcherPackage || pkg == context.packageName) return
++
++            val previousPkg = currentForegroundPkg
++            currentForegroundPkg = pkg
++
++            callback?.invoke(Trigger.AppLaunch(pkg))
++            previousPkg?.let { callback?.invoke(Trigger.AppClose(it)) }
++        }
++    }
++
++    private val platformCallback = RoutinesPlatformBridge.StateListener { feature, active ->
++        callback?.invoke(Trigger.FeatureState(feature, active))
++    }
++
++    private val networkCallback = object : ConnectivityManager.NetworkCallback() {
++        override fun onCapabilitiesChanged(
++            network: Network,
++            capabilities: NetworkCapabilities,
++        ) {
++            val isWifi = capabilities.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)
++            val isCaptive = isWifi &&
++                capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_CAPTIVE_PORTAL)
++            if (isCaptive != lastCaptivePortalState) {
++                lastCaptivePortalState = isCaptive
++                if (isCaptive) {
++                    val wifiManager = context.getSystemService(WifiManager::class.java)
++                    val ssid = wifiManager?.connectionInfo?.ssid?.removeSurrounding("\"")
++                    callback?.invoke(Trigger.CaptivePortal(ssid))
++                }
++            }
++        }
++
++        override fun onLost(network: Network) {
++            lastCaptivePortalState = false
++        }
++    }
++
++    private val sensorPrivacyCallback =
++        object : IndividualSensorPrivacyController.Callback {
++            override fun onSensorBlockedChanged(sensor: Int, blocked: Boolean) {
++                callback?.invoke(Trigger.SensorPrivacyState(sensor, blocked))
++            }
++        }
++
++    fun setCallback(cb: (trigger: Trigger) -> Unit) {
++        callback = cb
++    }
++
++    fun updateListeners(requiredGroups: Set<ListenerGroup>) {
++        val toRegister = requiredGroups - activeListeners
++        val toUnregister = activeListeners - requiredGroups
++
++        toUnregister.forEach { unregisterGroup(it) }
++        toRegister.forEach { registerGroup(it) }
++
++        Log.d(TAG, "Listeners updated: active=${activeListeners.size} " +
++            "(+${toRegister.size} -${toUnregister.size})")
++    }
++
++    fun stop() {
++        activeListeners.toSet().forEach { unregisterGroup(it) }
++        currentForegroundPkg = null
++        lastCaptivePortalState = false
++        Log.d(TAG, "Event trigger monitor stopped")
++    }
++
++    private fun registerGroup(group: ListenerGroup) {
++        if (group in activeListeners) return
++        activeListeners.add(group)
++
++        when (group) {
++            ListenerGroup.BATTERY -> {
++                lastChargingState = batteryController.isPluggedIn
++                batteryController.addCallback(batteryCallback)
++            }
++            ListenerGroup.SCREEN -> {
++                broadcastDispatcher.registerReceiver(
++                    receiver = screenReceiver,
++                    filter = IntentFilter().apply {
++                        addAction(Intent.ACTION_SCREEN_ON)
++                        addAction(Intent.ACTION_SCREEN_OFF)
++                    },
++                )
++            }
++            ListenerGroup.WIFI -> {
++                broadcastDispatcher.registerReceiver(
++                    receiver = wifiReceiver,
++                    filter = IntentFilter(WifiManager.NETWORK_STATE_CHANGED_ACTION),
++                )
++            }
++            ListenerGroup.BLUETOOTH -> {
++                broadcastDispatcher.registerReceiver(
++                    receiver = bluetoothReceiver,
++                    filter = IntentFilter().apply {
++                        addAction(BluetoothDevice.ACTION_ACL_CONNECTED)
++                        addAction(BluetoothDevice.ACTION_ACL_DISCONNECTED)
++                    },
++                )
++            }
++            ListenerGroup.HEADPHONES -> {
++                broadcastDispatcher.registerReceiver(
++                    receiver = headphonesReceiver,
++                    filter = IntentFilter(AudioManager.ACTION_HEADSET_PLUG),
++                )
++            }
++            ListenerGroup.RINGER -> {
++                broadcastDispatcher.registerReceiver(
++                    receiver = ringerReceiver,
++                    filter = IntentFilter(AudioManager.RINGER_MODE_CHANGED_ACTION),
++                )
++            }
++            ListenerGroup.PHONE -> {
++                registerPhoneListener()
++            }
++            ListenerGroup.SMS -> {
++                context.registerReceiver(
++                    smsReceiver,
++                    IntentFilter(Telephony.Sms.Intents.SMS_RECEIVED_ACTION),
++                    Manifest.permission.BROADCAST_SMS,
++                    null,
++                    Context.RECEIVER_EXPORTED,
++                )
++            }
++            ListenerGroup.APP_LIFECYCLE -> {
++                launcherPackage = resolveLauncherPackage()
++                TaskStackChangeListeners.getInstance()
++                    .registerTaskStackListener(taskStackListener)
++            }
++            ListenerGroup.FEATURE_STATE -> {
++                stateManager.addListener(mainExecutor, platformCallback)
++            }
++            ListenerGroup.SENSOR_PRIVACY -> {
++                sensorPrivacyController.addCallback(sensorPrivacyCallback)
++            }
++            ListenerGroup.CAPTIVE_PORTAL -> {
++                connectivityManager.registerDefaultNetworkCallback(networkCallback)
++            }
++            ListenerGroup.NFC -> {
++                context.registerReceiver(
++                    nfcReceiver,
++                    IntentFilter("com.android.systemui.routines.action.NFC_TAG_SCANNED"),
++                    null,
++                    null,
++                    Context.RECEIVER_EXPORTED,
++                )
++            }
++        }
++    }
++
++    private fun unregisterGroup(group: ListenerGroup) {
++        if (group !in activeListeners) return
++        activeListeners.remove(group)
++
++        when (group) {
++            ListenerGroup.BATTERY -> {
++                batteryController.removeCallback(batteryCallback)
++                lastBatteryLevel = -1
++            }
++            ListenerGroup.SCREEN -> {
++                broadcastDispatcher.unregisterReceiver(screenReceiver)
++            }
++            ListenerGroup.WIFI -> {
++                broadcastDispatcher.unregisterReceiver(wifiReceiver)
++            }
++            ListenerGroup.BLUETOOTH -> {
++                broadcastDispatcher.unregisterReceiver(bluetoothReceiver)
++            }
++            ListenerGroup.HEADPHONES -> {
++                broadcastDispatcher.unregisterReceiver(headphonesReceiver)
++            }
++            ListenerGroup.RINGER -> {
++                broadcastDispatcher.unregisterReceiver(ringerReceiver)
++            }
++            ListenerGroup.PHONE -> {
++                unregisterPhoneListener()
++            }
++            ListenerGroup.SMS -> {
++                runCatching { context.unregisterReceiver(smsReceiver) }
++            }
++            ListenerGroup.APP_LIFECYCLE -> {
++                TaskStackChangeListeners.getInstance()
++                    .unregisterTaskStackListener(taskStackListener)
++                currentForegroundPkg = null
++            }
++            ListenerGroup.FEATURE_STATE -> {
++                stateManager.removeListener(platformCallback)
++            }
++            ListenerGroup.SENSOR_PRIVACY -> {
++                sensorPrivacyController.removeCallback(sensorPrivacyCallback)
++            }
++            ListenerGroup.CAPTIVE_PORTAL -> {
++                runCatching { connectivityManager.unregisterNetworkCallback(networkCallback) }
++                lastCaptivePortalState = false
++            }
++            ListenerGroup.NFC -> {
++                runCatching { context.unregisterReceiver(nfcReceiver) }
++            }
++        }
++    }
++
++    private val screenReceiver = object : BroadcastReceiver() {
++        override fun onReceive(ctx: Context, intent: Intent) {
++            when (intent.action) {
++                Intent.ACTION_SCREEN_ON -> callback?.invoke(Trigger.ScreenState(on = true))
++                Intent.ACTION_SCREEN_OFF -> callback?.invoke(Trigger.ScreenState(on = false))
++            }
++        }
++    }
++
++    private val wifiReceiver = object : BroadcastReceiver() {
++        override fun onReceive(ctx: Context, intent: Intent) {
++            val networkInfo = intent.getParcelableExtra<NetworkInfo>(
++                WifiManager.EXTRA_NETWORK_INFO,
++            )
++            val connected = networkInfo?.isConnected ?: false
++            val wifiManager = ctx.getSystemService(WifiManager::class.java)
++            val ssid = wifiManager?.connectionInfo?.ssid?.removeSurrounding("\"")
++            callback?.invoke(Trigger.WifiState(connected, ssid))
++        }
++    }
++
++    private val bluetoothReceiver = object : BroadcastReceiver() {
++        override fun onReceive(ctx: Context, intent: Intent) {
++            val device = intent.getParcelableExtra<BluetoothDevice>(
++                BluetoothDevice.EXTRA_DEVICE,
++            )
++            when (intent.action) {
++                BluetoothDevice.ACTION_ACL_CONNECTED ->
++                    callback?.invoke(Trigger.BluetoothState(true, device?.address))
++                BluetoothDevice.ACTION_ACL_DISCONNECTED ->
++                    callback?.invoke(Trigger.BluetoothState(false, device?.address))
++            }
++        }
++    }
++
++    private val headphonesReceiver = object : BroadcastReceiver() {
++        override fun onReceive(ctx: Context, intent: Intent) {
++            val plugged = intent.getIntExtra("state", 0) == 1
++            callback?.invoke(Trigger.HeadphonesState(plugged))
++        }
++    }
++
++    private val ringerReceiver = object : BroadcastReceiver() {
++        override fun onReceive(ctx: Context, intent: Intent) {
++            val mode = intent.getIntExtra(
++                AudioManager.EXTRA_RINGER_MODE,
++                AudioManager.RINGER_MODE_NORMAL,
++            )
++            callback?.invoke(Trigger.RingerMode(mode))
++        }
++    }
++
++    @Suppress("DEPRECATION")
++    private val phoneStateListener = object : PhoneStateListener(mainExecutor) {
++        override fun onCallStateChanged(state: Int, phoneNumber: String?) {
++            if (state != TelephonyManager.CALL_STATE_RINGING) return
++            val number = phoneNumber?.takeIf { it.isNotBlank() }
++            this@EventTriggerMonitor.callback?.invoke(
++                Trigger.IncomingCall(
++                    phoneNumbers = number?.let { setOf(it) } ?: emptySet(),
++                )
++            )
++        }
++    }
++
++    @Suppress("DEPRECATION")
++    private fun registerPhoneListener() {
++        telephonyManager.listen(phoneStateListener, PhoneStateListener.LISTEN_CALL_STATE)
++    }
++
++    @Suppress("DEPRECATION")
++    private fun unregisterPhoneListener() {
++        telephonyManager.listen(phoneStateListener, PhoneStateListener.LISTEN_NONE)
++    }
++
++    private val smsReceiver = object : BroadcastReceiver() {
++        override fun onReceive(ctx: Context, intent: Intent) {
++            val messages = Telephony.Sms.Intents.getMessagesFromIntent(intent) ?: return
++            val text = messages.joinToString(separator = "") { it.messageBody ?: "" }
++            if (text.isBlank()) return
++            val sender = messages.firstNotNullOfOrNull {
++                it.originatingAddress?.takeIf { value -> value.isNotBlank() }
++            }
++            callback?.invoke(
++                Trigger.SmsMessage(
++                    text = text,
++                    senderNumbers = sender?.let { setOf(it) } ?: emptySet(),
++                )
++            )
++        }
++    }
++
++    private val nfcReceiver = object : BroadcastReceiver() {
++        override fun onReceive(ctx: Context, intent: Intent) {
++            if (intent.action == "com.android.systemui.routines.action.NFC_TAG_SCANNED") {
++                val tagId = intent.getStringExtra("tag_id") ?: return
++                callback?.invoke(Trigger.NfcTag(tagId))
++            }
++        }
++    }
++
++    private fun resolveLauncherPackage(): String? = runCatching {
++        val intent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
++        context.packageManager
++            .resolveActivity(intent, PackageManager.MATCH_DEFAULT_ONLY)
++            ?.activityInfo?.packageName
++    }.getOrNull()
++
++    companion object {
++        private const val TAG = "RoutinesEventTrigger"
++
++        fun triggerToGroup(trigger: Trigger): ListenerGroup? = when (trigger) {
++            is Trigger.ChargingState, is Trigger.BatteryLevel -> ListenerGroup.BATTERY
++            is Trigger.ScreenState -> ListenerGroup.SCREEN
++            is Trigger.WifiState -> ListenerGroup.WIFI
++            is Trigger.BluetoothState -> ListenerGroup.BLUETOOTH
++            is Trigger.HeadphonesState -> ListenerGroup.HEADPHONES
++            is Trigger.RingerMode -> ListenerGroup.RINGER
++            is Trigger.IncomingCall -> ListenerGroup.PHONE
++            is Trigger.SmsMessage -> ListenerGroup.SMS
++            is Trigger.AppLaunch, is Trigger.AppClose -> ListenerGroup.APP_LIFECYCLE
++            is Trigger.FeatureState -> ListenerGroup.FEATURE_STATE
++            is Trigger.SensorPrivacyState -> ListenerGroup.SENSOR_PRIVACY
++            is Trigger.CaptivePortal -> ListenerGroup.CAPTIVE_PORTAL
++            is Trigger.NfcTag -> ListenerGroup.NFC
++            is Trigger.TimeOfDay, is Trigger.Interval, is Trigger.Location -> null
++        }
++    }
++}
+diff --git a/packages/SystemUI/src/com/android/systemui/routines/domain/trigger/LocationTriggerMonitor.kt b/packages/SystemUI/src/com/android/systemui/routines/domain/trigger/LocationTriggerMonitor.kt
+new file mode 100644
+index 0000000..de79113
+--- /dev/null
++++ b/packages/SystemUI/src/com/android/systemui/routines/domain/trigger/LocationTriggerMonitor.kt
+@@ -0,0 +1,133 @@
++/*
++ * Copyright (C) 2025-2026 AxionOS
++ *
++ * Licensed under the Apache License, Version 2.0 (the "License");
++ * you may not use this file except in compliance with the License.
++ * You may obtain a copy of the License at
++ *
++ *      http://www.apache.org/licenses/LICENSE-2.0
++ *
++ * Unless required by applicable law or agreed to in writing, software
++ * distributed under the License is distributed on an "AS IS" BASIS,
++ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
++ * See the License for the specific language governing permissions and
++ * limitations under the License.
++ */
++
++package com.android.systemui.routines.domain.trigger
++
++import android.app.PendingIntent
++import android.content.BroadcastReceiver
++import android.content.Context
++import android.content.Intent
++import android.content.IntentFilter
++import android.location.LocationManager
++import android.util.Log
++import com.android.systemui.dagger.SysUISingleton
++import com.android.systemui.dagger.qualifiers.Application
++import com.android.systemui.routines.model.Trigger
++import javax.inject.Inject
++
++@SysUISingleton
++class LocationTriggerMonitor @Inject constructor(
++    @Application private val context: Context,
++    private val locationManager: LocationManager,
++) {
++
++    private var callback: ((trigger: Trigger) -> Unit)? = null
++    private var started = false
++    private val registeredGeofences = mutableMapOf<String, PendingIntent>()
++
++    private val geofenceReceiver = object : BroadcastReceiver() {
++        override fun onReceive(ctx: Context, intent: Intent) {
++            if (intent.action != ACTION_GEOFENCE_TRIGGER) return
++            val entering = intent.getBooleanExtra(LocationManager.KEY_PROXIMITY_ENTERING, false)
++            val lat = intent.getDoubleExtra(EXTRA_LATITUDE, 0.0)
++            val lng = intent.getDoubleExtra(EXTRA_LONGITUDE, 0.0)
++            val radius = intent.getFloatExtra(EXTRA_RADIUS, 0f)
++            Log.d(TAG, "Geofence triggered: entering=$entering, lat=$lat, lng=$lng")
++            callback?.invoke(Trigger.Location(lat, lng, radius, entering))
++        }
++    }
++
++    fun setCallback(cb: (trigger: Trigger) -> Unit) {
++        callback = cb
++    }
++
++    fun start() {
++        if (started) return
++        started = true
++        context.registerReceiver(
++            geofenceReceiver,
++            IntentFilter(ACTION_GEOFENCE_TRIGGER),
++            Context.RECEIVER_NOT_EXPORTED,
++        )
++        Log.d(TAG, "Location trigger monitor started")
++    }
++
++    fun stop() {
++        if (!started) return
++        started = false
++        removeAllGeofences()
++        context.unregisterReceiver(geofenceReceiver)
++        Log.d(TAG, "Location trigger monitor stopped")
++    }
++
++    fun registerGeofence(
++        routineId: String,
++        triggerIndex: Int,
++        trigger: Trigger.Location,
++    ) {
++        val key = "$routineId:$triggerIndex"
++        removeGeofence(key)
++
++        val intent = Intent(ACTION_GEOFENCE_TRIGGER).apply {
++            setPackage(context.packageName)
++            putExtra(EXTRA_LATITUDE, trigger.latitude)
++            putExtra(EXTRA_LONGITUDE, trigger.longitude)
++            putExtra(EXTRA_RADIUS, trigger.radiusMeters)
++        }
++        val pi = PendingIntent.getBroadcast(
++            context,
++            key.hashCode(),
++            intent,
++            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_MUTABLE,
++        )
++
++        locationManager.addProximityAlert(
++            trigger.latitude,
++            trigger.longitude,
++            trigger.radiusMeters,
++            GEOFENCE_EXPIRATION_NONE,
++            pi,
++        )
++        registeredGeofences[key] = pi
++        Log.d(TAG, "Registered geofence: key=$key, lat=${trigger.latitude}, lng=${trigger.longitude}, radius=${trigger.radiusMeters}m")
++    }
++
++    fun removeRoutineGeofences(routineId: String) {
++        val keysToRemove = registeredGeofences.keys.filter { it.startsWith("$routineId:") }
++        keysToRemove.forEach { removeGeofence(it) }
++    }
++
++    fun removeAllGeofences() {
++        registeredGeofences.keys.toList().forEach { removeGeofence(it) }
++    }
++
++    private fun removeGeofence(key: String) {
++        registeredGeofences.remove(key)?.let { pi ->
++            locationManager.removeProximityAlert(pi)
++            pi.cancel()
++        }
++    }
++
++    companion object {
++        private const val TAG = "RoutinesLocationTrigger"
++        private const val ACTION_GEOFENCE_TRIGGER =
++            "com.android.systemui.routines.ACTION_GEOFENCE_TRIGGER"
++        private const val EXTRA_LATITUDE = "latitude"
++        private const val EXTRA_LONGITUDE = "longitude"
++        private const val EXTRA_RADIUS = "radius"
++        private const val GEOFENCE_EXPIRATION_NONE = -1L
++    }
++}
+diff --git a/packages/SystemUI/src/com/android/systemui/routines/domain/trigger/TimeTriggerScheduler.kt b/packages/SystemUI/src/com/android/systemui/routines/domain/trigger/TimeTriggerScheduler.kt
+new file mode 100644
+index 0000000..e6fa477
+--- /dev/null
++++ b/packages/SystemUI/src/com/android/systemui/routines/domain/trigger/TimeTriggerScheduler.kt
+@@ -0,0 +1,181 @@
++/*
++ * Copyright (C) 2025-2026 AxionOS
++ *
++ * Licensed under the Apache License, Version 2.0 (the "License");
++ * you may not use this file except in compliance with the License.
++ * You may obtain a copy of the License at
++ *
++ *      http://www.apache.org/licenses/LICENSE-2.0
++ *
++ * Unless required by applicable law or agreed to in writing, software
++ * distributed under the License is distributed on an "AS IS" BASIS,
++ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
++ * See the License for the specific language governing permissions and
++ * limitations under the License.
++ */
++
++package com.android.systemui.routines.domain.trigger
++
++import android.app.AlarmManager
++import android.app.PendingIntent
++import android.content.BroadcastReceiver
++import android.content.Context
++import android.content.Intent
++import android.content.IntentFilter
++import android.util.Log
++import com.android.systemui.dagger.SysUISingleton
++import com.android.systemui.dagger.qualifiers.Application
++import com.android.systemui.routines.model.Trigger
++import java.util.Calendar
++import javax.inject.Inject
++
++@SysUISingleton
++class TimeTriggerScheduler @Inject constructor(
++    @Application private val context: Context,
++) {
++
++    private val alarmManager = context.getSystemService(AlarmManager::class.java)
++    private val scheduledAlarms = mutableMapOf<String, PendingIntent>()
++    private var callback: ((routineId: String, triggerIndex: Int) -> Unit)? = null
++    private var receiverRegistered = false
++
++    private val alarmReceiver = object : BroadcastReceiver() {
++        override fun onReceive(ctx: Context, intent: Intent) {
++            if (intent.action != ACTION_ROUTINE_TRIGGER) return
++            val routineId = intent.getStringExtra(EXTRA_ROUTINE_ID) ?: return
++            val triggerIndex = intent.getIntExtra(EXTRA_TRIGGER_INDEX, -1)
++            if (triggerIndex < 0) return
++            Log.d(TAG, "Time trigger fired: routine=$routineId, trigger=$triggerIndex")
++            callback?.invoke(routineId, triggerIndex)
++        }
++    }
++
++    fun setCallback(cb: (routineId: String, triggerIndex: Int) -> Unit) {
++        callback = cb
++    }
++
++    fun start() {
++        if (!receiverRegistered) {
++            context.registerReceiver(
++                alarmReceiver,
++                IntentFilter(ACTION_ROUTINE_TRIGGER),
++                Context.RECEIVER_NOT_EXPORTED,
++            )
++            receiverRegistered = true
++        }
++    }
++
++    fun stop() {
++        cancelAll()
++        if (receiverRegistered) {
++            context.unregisterReceiver(alarmReceiver)
++            receiverRegistered = false
++        }
++    }
++
++    fun scheduleTimeOfDay(routineId: String, triggerIndex: Int, trigger: Trigger.TimeOfDay) {
++        val key = buildKey(routineId, triggerIndex)
++        cancelAlarm(key)
++
++        val nextFireTime = computeNextFireTime(trigger)
++        if (nextFireTime < 0) return
++
++        val pi = createPendingIntent(routineId, triggerIndex, key)
++        alarmManager?.setExactAndAllowWhileIdle(
++            AlarmManager.RTC_WAKEUP,
++            nextFireTime,
++            pi,
++        )
++        scheduledAlarms[key] = pi
++        Log.d(TAG, "Scheduled time trigger: key=$key, fireAt=$nextFireTime")
++    }
++
++    fun scheduleInterval(routineId: String, triggerIndex: Int, trigger: Trigger.Interval) {
++        val key = buildKey(routineId, triggerIndex)
++        cancelAlarm(key)
++
++        val intervalMs = trigger.intervalMinutes * 60_000L
++        val nextFireTime = System.currentTimeMillis() + intervalMs
++
++        val pi = createPendingIntent(routineId, triggerIndex, key)
++        alarmManager?.setExactAndAllowWhileIdle(
++            AlarmManager.RTC_WAKEUP,
++            nextFireTime,
++            pi,
++        )
++        scheduledAlarms[key] = pi
++    }
++
++    fun rescheduleTimeOfDay(routineId: String, triggerIndex: Int, trigger: Trigger.TimeOfDay) {
++        scheduleTimeOfDay(routineId, triggerIndex, trigger)
++    }
++
++    fun rescheduleInterval(routineId: String, triggerIndex: Int, trigger: Trigger.Interval) {
++        scheduleInterval(routineId, triggerIndex, trigger)
++    }
++
++    fun cancelRoutine(routineId: String) {
++        val keysToRemove = scheduledAlarms.keys.filter { it.startsWith("$routineId:") }
++        keysToRemove.forEach { cancelAlarm(it) }
++    }
++
++    fun cancelAll() {
++        scheduledAlarms.keys.toList().forEach { cancelAlarm(it) }
++    }
++
++    private fun cancelAlarm(key: String) {
++        scheduledAlarms.remove(key)?.let { pi ->
++            alarmManager?.cancel(pi)
++            pi.cancel()
++        }
++    }
++
++    private fun computeNextFireTime(trigger: Trigger.TimeOfDay): Long {
++        val cal = Calendar.getInstance().apply {
++            set(Calendar.HOUR_OF_DAY, trigger.hour)
++            set(Calendar.MINUTE, trigger.minute)
++            set(Calendar.SECOND, 0)
++            set(Calendar.MILLISECOND, 0)
++        }
++
++        if (cal.timeInMillis <= System.currentTimeMillis()) {
++            cal.add(Calendar.DAY_OF_YEAR, 1)
++        }
++
++        if (trigger.daysOfWeek.size < 7) {
++            for (i in 0 until 7) {
++                if (cal.get(Calendar.DAY_OF_WEEK) in trigger.daysOfWeek) break
++                cal.add(Calendar.DAY_OF_YEAR, 1)
++            }
++        }
++
++        return cal.timeInMillis
++    }
++
++    private fun createPendingIntent(
++        routineId: String,
++        triggerIndex: Int,
++        key: String,
++    ): PendingIntent {
++        val intent = Intent(ACTION_ROUTINE_TRIGGER).apply {
++            setPackage(context.packageName)
++            putExtra(EXTRA_ROUTINE_ID, routineId)
++            putExtra(EXTRA_TRIGGER_INDEX, triggerIndex)
++        }
++        return PendingIntent.getBroadcast(
++            context,
++            key.hashCode(),
++            intent,
++            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
++        )
++    }
++
++    private fun buildKey(routineId: String, triggerIndex: Int) = "$routineId:$triggerIndex"
++
++    companion object {
++        private const val TAG = "RoutinesTimeTrigger"
++        const val ACTION_ROUTINE_TRIGGER = "com.android.systemui.routines.ACTION_TRIGGER"
++        const val EXTRA_ROUTINE_ID = "routine_id"
++        const val EXTRA_TRIGGER_INDEX = "trigger_index"
++    }
++}
+diff --git a/packages/SystemUI/src/com/android/systemui/routines/domain/trigger/TriggerEvaluator.kt b/packages/SystemUI/src/com/android/systemui/routines/domain/trigger/TriggerEvaluator.kt
+new file mode 100644
+index 0000000..b69d9b0
+--- /dev/null
++++ b/packages/SystemUI/src/com/android/systemui/routines/domain/trigger/TriggerEvaluator.kt
+@@ -0,0 +1,140 @@
++/*
++ * Copyright (C) 2025-2026 AxionOS
++ *
++ * Licensed under the Apache License, Version 2.0 (the "License");
++ * you may not use this file except in compliance with the License.
++ * You may obtain a copy of the License at
++ *
++ *      http://www.apache.org/licenses/LICENSE-2.0
++ *
++ * Unless required by applicable law or agreed to in writing, software
++ * distributed under the License is distributed on an "AS IS" BASIS,
++ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
++ * See the License for the specific language governing permissions and
++ * limitations under the License.
++ */
++
++package com.android.systemui.routines.domain.trigger
++
++import android.telephony.PhoneNumberUtils
++import com.android.systemui.dagger.SysUISingleton
++import com.android.systemui.routines.model.Routine
++import com.android.systemui.routines.model.Trigger
++import javax.inject.Inject
++
++@SysUISingleton
++class TriggerEvaluator @Inject constructor() {
++
++    fun matchesEvent(trigger: Trigger, event: Trigger): Boolean = when {
++        trigger is Trigger.ChargingState && event is Trigger.ChargingState ->
++            trigger.charging == event.charging
++
++        trigger is Trigger.BatteryLevel && event is Trigger.BatteryLevel ->
++            matchesBatteryLevel(trigger, event)
++
++        trigger is Trigger.WifiState && event is Trigger.WifiState ->
++            matchesWifiState(trigger, event)
++
++        trigger is Trigger.BluetoothState && event is Trigger.BluetoothState ->
++            matchesBluetoothState(trigger, event)
++
++        trigger is Trigger.ScreenState && event is Trigger.ScreenState ->
++            trigger.on == event.on
++
++        trigger is Trigger.FeatureState && event is Trigger.FeatureState ->
++            trigger.feature == event.feature && trigger.active == event.active
++
++        trigger is Trigger.HeadphonesState && event is Trigger.HeadphonesState ->
++            trigger.connected == event.connected
++
++        trigger is Trigger.RingerMode && event is Trigger.RingerMode ->
++            trigger.mode == event.mode
++
++        trigger is Trigger.IncomingCall && event is Trigger.IncomingCall ->
++            matchesPhoneNumbers(trigger.phoneNumbers, event.phoneNumbers)
++
++        trigger is Trigger.SmsMessage && event is Trigger.SmsMessage ->
++            matchesSmsMessage(trigger, event)
++
++        trigger is Trigger.AppLaunch && event is Trigger.AppLaunch ->
++            trigger.packageName == event.packageName
++
++        trigger is Trigger.AppClose && event is Trigger.AppClose ->
++            trigger.packageName == event.packageName
++
++        trigger is Trigger.SensorPrivacyState && event is Trigger.SensorPrivacyState ->
++            trigger.sensor == event.sensor && trigger.blocked == event.blocked
++
++        trigger is Trigger.Location && event is Trigger.Location ->
++            matchesLocation(trigger, event)
++
++        trigger is Trigger.CaptivePortal && event is Trigger.CaptivePortal ->
++            trigger.ssid == null || trigger.ssid == event.ssid
++
++        trigger is Trigger.NfcTag && event is Trigger.NfcTag ->
++            trigger.tagId == event.tagId
++
++        else -> false
++    }
++
++    fun findMatchingRoutines(
++        routines: List<Routine>,
++        event: Trigger,
++    ): List<Routine> = routines.filter { routine ->
++        routine.enabled && routine.triggers.any { matchesEvent(it, event) }
++    }
++
++    private fun matchesBatteryLevel(trigger: Trigger.BatteryLevel, event: Trigger.BatteryLevel): Boolean {
++        val eventLevel = event.threshold
++        return when (trigger.direction) {
++            Trigger.BatteryLevel.Direction.BELOW ->
++                event.direction == Trigger.BatteryLevel.Direction.BELOW &&
++                    eventLevel <= trigger.threshold
++            Trigger.BatteryLevel.Direction.ABOVE ->
++                event.direction == Trigger.BatteryLevel.Direction.ABOVE &&
++                    eventLevel >= trigger.threshold
++        }
++    }
++
++    private fun matchesWifiState(trigger: Trigger.WifiState, event: Trigger.WifiState): Boolean {
++        if (trigger.connected != event.connected) return false
++        if (trigger.ssidPattern != null) {
++            val eventSsid = event.ssid ?: return false
++            return runCatching { Regex(trigger.ssidPattern).containsMatchIn(eventSsid) }
++                .getOrDefault(false)
++        }
++        if (trigger.ssid != null && trigger.ssid != event.ssid) return false
++        return true
++    }
++
++    private fun matchesBluetoothState(
++        trigger: Trigger.BluetoothState,
++        event: Trigger.BluetoothState,
++    ): Boolean {
++        if (trigger.connected != event.connected) return false
++        if (trigger.deviceAddress != null && trigger.deviceAddress != event.deviceAddress) return false
++        return true
++    }
++
++    private fun matchesSmsMessage(trigger: Trigger.SmsMessage, event: Trigger.SmsMessage): Boolean {
++        val phrase = trigger.text.trim()
++        return phrase.isNotEmpty() &&
++            event.text.contains(phrase, ignoreCase = true) &&
++            matchesPhoneNumbers(trigger.senderNumbers, event.senderNumbers)
++    }
++
++    private fun matchesPhoneNumbers(expected: Set<String>, actual: Set<String>): Boolean =
++        expected.isEmpty() ||
++            actual.any { actualNumber ->
++                expected.any { expectedNumber ->
++                    PhoneNumberUtils.compare(expectedNumber, actualNumber)
++                }
++            }
++
++    private fun matchesLocation(trigger: Trigger.Location, event: Trigger.Location): Boolean {
++        if (trigger.entering != event.entering) return false
++        val latMatch = Math.abs(trigger.latitude - event.latitude) < 0.0001
++        val lngMatch = Math.abs(trigger.longitude - event.longitude) < 0.0001
++        return latMatch && lngMatch
++    }
++}
+diff --git a/packages/SystemUI/src/com/android/systemui/routines/model/Action.kt b/packages/SystemUI/src/com/android/systemui/routines/model/Action.kt
+new file mode 100644
+index 0000000..d0dd38d
+--- /dev/null
++++ b/packages/SystemUI/src/com/android/systemui/routines/model/Action.kt
+@@ -0,0 +1,124 @@
++/*
++ * Copyright (C) 2025-2026 AxionOS
++ *
++ * Licensed under the Apache License, Version 2.0 (the "License");
++ * you may not use this file except in compliance with the License.
++ * You may obtain a copy of the License at
++ *
++ *      http://www.apache.org/licenses/LICENSE-2.0
++ *
++ * Unless required by applicable law or agreed to in writing, software
++ * distributed under the License is distributed on an "AS IS" BASIS,
++ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
++ * See the License for the specific language governing permissions and
++ * limitations under the License.
++ */
++
++package com.android.systemui.routines.model
++
++sealed interface Action {
++
++    data class SetFeature(
++        val feature: String,
++        val enabled: Boolean,
++    ) : Action
++
++    data class ToggleFeature(
++        val feature: String,
++    ) : Action
++
++    data class SetVolume(
++        val streamType: Int,
++        val level: Int,
++    ) : Action
++
++    data class SetBrightness(
++        val level: Int,
++    ) : Action
++
++    data class SetRingerMode(
++        val mode: Int,
++    ) : Action
++
++    data class LaunchApp(
++        val packageName: String,
++        val launchMode: LaunchMode = LaunchMode.FULLSCREEN,
++    ) : Action {
++        enum class LaunchMode { FULLSCREEN, FREEFORM, BUBBLE }
++    }
++
++    data class SendBroadcast(
++        val action: String? = null,
++        val mode: Mode = Mode.BROADCAST,
++        val componentPackage: String? = null,
++        val componentClass: String? = null,
++        val extras: Map<String, IntentExtra> = emptyMap(),
++    ) : Action {
++        enum class Mode { BROADCAST, START_SERVICE, START_FOREGROUND_SERVICE }
++
++        data class IntentExtra(val type: ExtraType, val value: String) {
++            enum class ExtraType { STRING, INT, LONG, BOOLEAN, FLOAT, DOUBLE }
++        }
++    }
++
++    data class ShowNotification(
++        val title: String,
++        val text: String,
++    ) : Action
++
++    data class Delay(
++        val durationMs: Long,
++    ) : Action
++
++    data class SetSetting(
++        val table: SettingsTable,
++        val key: String,
++        val value: String,
++    ) : Action {
++        enum class SettingsTable { SECURE, GLOBAL, SYSTEM }
++    }
++
++    data class SetSensorPrivacy(
++        val sensor: Int,
++        val blocked: Boolean,
++    ) : Action
++
++    data class PlaySound(
++        val soundType: Int,
++        val uri: String? = null,
++    ) : Action
++
++    data class SendLocationSms(
++        val phoneNumber: String? = null,
++    ) : Action
++
++    data class HttpRequest(
++        val url: String,
++        val method: String = METHOD_GET,
++        val headers: Map<String, String> = emptyMap(),
++        val body: String? = null,
++        val timeoutMs: Int = DEFAULT_HTTP_TIMEOUT_MS,
++        val ignoreSslErrors: Boolean = false,
++        val requireValidatedInternet: Boolean = true,
++    ) : Action
++
++    companion object {
++        const val TYPE_SET_FEATURE = "set_feature"
++        const val TYPE_TOGGLE_FEATURE = "toggle_feature"
++        const val TYPE_SET_VOLUME = "set_volume"
++        const val TYPE_SET_BRIGHTNESS = "set_brightness"
++        const val TYPE_SET_RINGER_MODE = "set_ringer_mode"
++        const val TYPE_LAUNCH_APP = "launch_app"
++        const val TYPE_SEND_BROADCAST = "send_broadcast"
++        const val TYPE_SHOW_NOTIFICATION = "show_notification"
++        const val TYPE_DELAY = "delay"
++        const val TYPE_SET_SETTING = "set_setting"
++        const val TYPE_SET_SENSOR_PRIVACY = "set_sensor_privacy"
++        const val TYPE_PLAY_SOUND = "play_sound"
++        const val TYPE_SEND_LOCATION_SMS = "send_location_sms"
++        const val TYPE_HTTP_REQUEST = "http_request"
++        const val METHOD_GET = "GET"
++        const val DEFAULT_HTTP_TIMEOUT_MS = 15_000
++        const val MAX_HTTP_TIMEOUT_MS = 30_000
++    }
++}
+diff --git a/packages/SystemUI/src/com/android/systemui/routines/model/Condition.kt b/packages/SystemUI/src/com/android/systemui/routines/model/Condition.kt
+new file mode 100644
+index 0000000..1d9a757
+--- /dev/null
++++ b/packages/SystemUI/src/com/android/systemui/routines/model/Condition.kt
+@@ -0,0 +1,89 @@
++/*
++ * Copyright (C) 2025-2026 AxionOS
++ *
++ * Licensed under the Apache License, Version 2.0 (the "License");
++ * you may not use this file except in compliance with the License.
++ * You may obtain a copy of the License at
++ *
++ *      http://www.apache.org/licenses/LICENSE-2.0
++ *
++ * Unless required by applicable law or agreed to in writing, software
++ * distributed under the License is distributed on an "AS IS" BASIS,
++ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
++ * See the License for the specific language governing permissions and
++ * limitations under the License.
++ */
++
++package com.android.systemui.routines.model
++
++sealed interface Condition {
++
++    data class TimeRange(
++        val startHour: Int,
++        val startMinute: Int,
++        val endHour: Int,
++        val endMinute: Int,
++    ) : Condition
++
++    data class DayOfWeek(
++        val days: Set<Int>,
++    ) : Condition
++
++    data class BatteryRange(
++        val min: Int,
++        val max: Int,
++    ) : Condition
++
++    data class ChargingState(
++        val charging: Boolean,
++    ) : Condition
++
++    data class WifiConnected(
++        val ssid: String? = null,
++        val ssidPattern: String? = null,
++    ) : Condition
++
++    data class BluetoothConnected(
++        val deviceAddress: String? = null,
++    ) : Condition
++
++    data class ScreenOn(
++        val on: Boolean,
++    ) : Condition
++
++    data class FeatureActive(
++        val feature: String,
++        val active: Boolean,
++    ) : Condition
++
++    data class SensorBlocked(
++        val sensor: Int,
++        val blocked: Boolean,
++    ) : Condition
++
++    data class LocationNear(
++        val latitude: Double,
++        val longitude: Double,
++        val radiusMeters: Float,
++    ) : Condition
++
++    data class IpAddress(
++        val cidr: String,
++        val isRegex: Boolean = false,
++    ) : Condition
++
++    companion object {
++        const val TYPE_TIME_RANGE = "time_range"
++        const val TYPE_DAY_OF_WEEK = "day_of_week"
++        const val TYPE_BATTERY_RANGE = "battery_range"
++        const val TYPE_CHARGING_STATE = "charging_state"
++        const val TYPE_WIFI_CONNECTED = "wifi_connected"
++        const val TYPE_BLUETOOTH_CONNECTED = "bluetooth_connected"
++        const val TYPE_SCREEN_ON = "screen_on"
++        const val TYPE_FEATURE_ACTIVE = "feature_active"
++        const val TYPE_SENSOR_BLOCKED = "sensor_blocked"
++        const val TYPE_LOCATION_NEAR = "location_near"
++        const val TYPE_IP_ADDRESS = "ip_address"
++        const val TYPE_INTERNET_AVAILABLE = "internet_available"
++    }
++}
+diff --git a/packages/SystemUI/src/com/android/systemui/routines/model/Routine.kt b/packages/SystemUI/src/com/android/systemui/routines/model/Routine.kt
+new file mode 100644
+index 0000000..2ead39c
+--- /dev/null
++++ b/packages/SystemUI/src/com/android/systemui/routines/model/Routine.kt
+@@ -0,0 +1,30 @@
++/*
++ * Copyright (C) 2025-2026 AxionOS
++ *
++ * Licensed under the Apache License, Version 2.0 (the "License");
++ * you may not use this file except in compliance with the License.
++ * You may obtain a copy of the License at
++ *
++ *      http://www.apache.org/licenses/LICENSE-2.0
++ *
++ * Unless required by applicable law or agreed to in writing, software
++ * distributed under the License is distributed on an "AS IS" BASIS,
++ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
++ * See the License for the specific language governing permissions and
++ * limitations under the License.
++ */
++
++package com.android.systemui.routines.model
++
++import java.util.UUID
++
++data class Routine(
++    val id: String = UUID.randomUUID().toString(),
++    val name: String,
++    val enabled: Boolean = true,
++    val triggers: List<Trigger>,
++    val conditions: List<Condition> = emptyList(),
++    val actions: List<Action>,
++    val createdAt: Long = System.currentTimeMillis(),
++    val lastTriggeredAt: Long? = null,
++)
+diff --git a/packages/SystemUI/src/com/android/systemui/routines/model/Trigger.kt b/packages/SystemUI/src/com/android/systemui/routines/model/Trigger.kt
+new file mode 100644
+index 0000000..0c397a4
+--- /dev/null
++++ b/packages/SystemUI/src/com/android/systemui/routines/model/Trigger.kt
+@@ -0,0 +1,136 @@
++/*
++ * Copyright (C) 2025-2026 AxionOS
++ *
++ * Licensed under the Apache License, Version 2.0 (the "License");
++ * you may not use this file except in compliance with the License.
++ * You may obtain a copy of the License at
++ *
++ *      http://www.apache.org/licenses/LICENSE-2.0
++ *
++ * Unless required by applicable law or agreed to in writing, software
++ * distributed under the License is distributed on an "AS IS" BASIS,
++ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
++ * See the License for the specific language governing permissions and
++ * limitations under the License.
++ */
++
++package com.android.systemui.routines.model
++
++import java.util.Calendar
++
++sealed interface Trigger {
++
++    data class TimeOfDay(
++        val hour: Int,
++        val minute: Int,
++        val daysOfWeek: Set<Int> = ALL_DAYS,
++    ) : Trigger
++
++    data class Interval(
++        val intervalMinutes: Int,
++    ) : Trigger
++
++    data class ChargingState(
++        val charging: Boolean,
++    ) : Trigger
++
++    data class BatteryLevel(
++        val threshold: Int,
++        val direction: Direction,
++    ) : Trigger {
++        enum class Direction { ABOVE, BELOW }
++    }
++
++    data class WifiState(
++        val connected: Boolean,
++        val ssid: String? = null,
++        val ssidPattern: String? = null,
++    ) : Trigger
++
++    data class BluetoothState(
++        val connected: Boolean,
++        val deviceAddress: String? = null,
++    ) : Trigger
++
++    data class ScreenState(
++        val on: Boolean,
++    ) : Trigger
++
++    data class FeatureState(
++        val feature: String,
++        val active: Boolean,
++    ) : Trigger
++
++    data class HeadphonesState(
++        val connected: Boolean,
++    ) : Trigger
++
++    data class RingerMode(
++        val mode: Int,
++    ) : Trigger
++
++    data class IncomingCall(
++        val phoneNumbers: Set<String> = emptySet(),
++    ) : Trigger
++
++    data class SmsMessage(
++        val text: String,
++        val senderNumbers: Set<String> = emptySet(),
++    ) : Trigger
++
++    data class AppLaunch(
++        val packageName: String,
++    ) : Trigger
++
++    data class AppClose(
++        val packageName: String,
++    ) : Trigger
++
++    data class SensorPrivacyState(
++        val sensor: Int,
++        val blocked: Boolean,
++    ) : Trigger
++
++    data class Location(
++        val latitude: Double,
++        val longitude: Double,
++        val radiusMeters: Float,
++        val entering: Boolean,
++    ) : Trigger
++
++    data class CaptivePortal(
++        val ssid: String? = null,
++    ) : Trigger
++
++    data class NfcTag(
++        val tagId: String,
++        val tagName: String? = null,
++    ) : Trigger
++
++    companion object {
++        val ALL_DAYS = setOf(
++            Calendar.SUNDAY, Calendar.MONDAY, Calendar.TUESDAY,
++            Calendar.WEDNESDAY, Calendar.THURSDAY, Calendar.FRIDAY,
++            Calendar.SATURDAY,
++        )
++
++        const val TYPE_TIME_OF_DAY = "time_of_day"
++        const val TYPE_INTERVAL = "interval"
++        const val TYPE_CHARGING_STATE = "charging_state"
++        const val TYPE_BATTERY_LEVEL = "battery_level"
++        const val TYPE_WIFI_STATE = "wifi_state"
++        const val TYPE_BLUETOOTH_STATE = "bluetooth_state"
++        const val TYPE_SCREEN_STATE = "screen_state"
++        const val TYPE_FEATURE_STATE = "feature_state"
++        const val TYPE_HEADPHONES_STATE = "headphones_state"
++        const val TYPE_RINGER_MODE = "ringer_mode"
++        const val TYPE_INCOMING_CALL = "incoming_call"
++        const val TYPE_SMS_MESSAGE = "sms_message"
++        const val TYPE_APP_LAUNCH = "app_launch"
++        const val TYPE_APP_CLOSE = "app_close"
++        const val TYPE_SENSOR_PRIVACY_STATE = "sensor_privacy_state"
++        const val TYPE_LOCATION = "location"
++        const val TYPE_CAPTIVE_PORTAL = "captive_portal"
++        const val TYPE_NFC_TAG = "nfc_tag"
++    }
++}
+diff --git a/packages/SystemUI/src/com/android/systemui/routines/ui/RoutinesManager.kt b/packages/SystemUI/src/com/android/systemui/routines/ui/RoutinesManager.kt
+new file mode 100644
+index 0000000..14837db
+--- /dev/null
++++ b/packages/SystemUI/src/com/android/systemui/routines/ui/RoutinesManager.kt
+@@ -0,0 +1,65 @@
++/*
++ * Copyright (C) 2025-2026 AxionOS
++ *
++ * Licensed under the Apache License, Version 2.0 (the "License");
++ * you may not use this file except in compliance with the License.
++ * You may obtain a copy of the License at
++ *
++ *      http://www.apache.org/licenses/LICENSE-2.0
++ *
++ * Unless required by applicable law or agreed to in writing, software
++ * distributed under the License is distributed on an "AS IS" BASIS,
++ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
++ * See the License for the specific language governing permissions and
++ * limitations under the License.
++ */
++
++package com.android.systemui.routines.ui
++
++import android.content.Context
++import com.android.systemui.CoreStartable
++import com.android.systemui.dagger.SysUISingleton
++import com.android.systemui.dagger.qualifiers.Application
++import com.android.systemui.dagger.qualifiers.Main
++import com.android.systemui.res.R
++import com.android.systemui.routines.data.RoutinesRepository
++import com.android.systemui.routines.domain.RoutinesInteractor
++import com.android.systemui.routines.domain.RoutinesSettings
++import com.android.systemui.statusbar.phone.ui.StatusBarIconController
++import javax.inject.Inject
++import kotlinx.coroutines.CoroutineDispatcher
++import kotlinx.coroutines.CoroutineScope
++import kotlinx.coroutines.flow.combine
++import kotlinx.coroutines.flow.distinctUntilChanged
++import com.android.app.tracing.coroutines.launchTraced as launch
++
++@SysUISingleton
++class RoutinesManager @Inject constructor(
++    @Application private val context: Context,
++    @Application private val scope: CoroutineScope,
++    @Main private val mainDispatcher: CoroutineDispatcher,
++    private val interactor: RoutinesInteractor,
++    private val repository: RoutinesRepository,
++    private val settings: RoutinesSettings,
++    private val iconController: StatusBarIconController,
++) : CoreStartable {
++
++    private val slotRoutines = "routines"
++
++    override fun start() {
++        interactor.init()
++        scope.launch(context = mainDispatcher) {
++            iconController.setIcon(
++                slotRoutines,
++                R.drawable.qs_routines_icon,
++                context.getString(R.string.status_bar_routines),
++            )
++            iconController.setIconVisibility(slotRoutines, false)
++            combine(settings.isEnabled, repository.routines) { enabled, routines ->
++                enabled && routines.any { it.enabled }
++            }
++                .distinctUntilChanged()
++                .collect { iconController.setIconVisibility(slotRoutines, it) }
++        }
++    }
++}
+diff --git a/packages/SystemUI/src/com/android/systemui/routines/ui/qs/RoutinesTile.kt b/packages/SystemUI/src/com/android/systemui/routines/ui/qs/RoutinesTile.kt
+new file mode 100644
+index 0000000..1a9354f
+--- /dev/null
++++ b/packages/SystemUI/src/com/android/systemui/routines/ui/qs/RoutinesTile.kt
+@@ -0,0 +1,160 @@
++/*
++ * Copyright (C) 2025-2026 AxionOS
++ *
++ * Licensed under the Apache License, Version 2.0 (the "License");
++ * you may not use this file except in compliance with the License.
++ * You may obtain a copy of the License at
++ *
++ *      http://www.apache.org/licenses/LICENSE-2.0
++ *
++ * Unless required by applicable law or agreed to in writing, software
++ * distributed under the License is distributed on an "AS IS" BASIS,
++ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
++ * See the License for the specific language governing permissions and
++ * limitations under the License.
++ */
++
++package com.android.systemui.routines.ui.qs
++
++import android.content.ComponentName
++import android.content.Intent
++import android.os.Handler
++import android.os.Looper
++import android.service.quicksettings.Tile
++import com.android.internal.jank.InteractionJankMonitor
++import com.android.internal.logging.MetricsLogger
++import com.android.internal.logging.nano.MetricsProto.MetricsEvent
++import com.android.systemui.animation.DialogCuj
++import com.android.systemui.animation.DialogTransitionAnimator
++import com.android.systemui.animation.Expandable
++import com.android.systemui.dagger.qualifiers.Application
++import com.android.systemui.dagger.qualifiers.Background
++import com.android.systemui.dagger.qualifiers.Main
++import com.android.systemui.plugins.ActivityStarter
++import com.android.systemui.plugins.FalsingManager
++import com.android.systemui.plugins.qs.QSTile.BooleanState
++import com.android.systemui.plugins.statusbar.StatusBarStateController
++import com.android.systemui.qs.QSHost
++import com.android.systemui.qs.QsEventLogger
++import com.android.systemui.qs.logging.QSLogger
++import com.android.systemui.qs.tileimpl.QSTileImpl
++import com.android.systemui.res.R
++import com.android.systemui.routines.data.RoutinesRepository
++import com.android.systemui.routines.domain.RoutinesSettings
++import com.android.systemui.statusbar.phone.SystemUIDialog
++import com.android.systemui.statusbar.policy.KeyguardStateController
++import java.util.concurrent.Executor
++import javax.inject.Inject
++import javax.inject.Provider
++import kotlinx.coroutines.CoroutineScope
++import kotlinx.coroutines.Job
++import kotlinx.coroutines.flow.collect
++import kotlinx.coroutines.flow.combine
++import com.android.app.tracing.coroutines.launchTraced as launch
++
++class RoutinesTile @Inject constructor(
++    host: QSHost,
++    uiEventLogger: QsEventLogger,
++    @Background backgroundLooper: Looper,
++    @Main mainHandler: Handler,
++    falsingManager: FalsingManager,
++    metricsLogger: MetricsLogger,
++    statusBarStateController: StatusBarStateController,
++    activityStarter: ActivityStarter,
++    qsLogger: QSLogger,
++    private val repository: RoutinesRepository,
++    private val settings: RoutinesSettings,
++    private val keyguardStateController: KeyguardStateController,
++    private val dialogTransitionAnimator: DialogTransitionAnimator,
++    private val dialogDelegateProvider: Provider<RoutinesTileDialogDelegate>,
++    @Main private val mainExecutor: Executor,
++    @Application private val appScope: CoroutineScope,
++) : QSTileImpl<BooleanState>(
++    host, uiEventLogger, backgroundLooper, mainHandler, falsingManager,
++    metricsLogger, statusBarStateController, activityStarter, qsLogger,
++) {
++
++    companion object {
++        const val TILE_SPEC = "routines"
++        private const val INTERACTION_JANK_TAG = "routines"
++        private const val PARTS_PACKAGE = "org.lineageos.settings"
++        private const val PARTS_ROUTINES_ACTIVITY = "org.lineageos.settings.routines.RoutinesActivity"
++    }
++
++    private var observerJob: Job? = null
++
++    override fun newTileState(): BooleanState =
++        BooleanState().apply { handlesLongClick = true }
++
++    override fun handleSetListening(listening: Boolean) {
++        super.handleSetListening(listening)
++        if (listening) {
++            if (observerJob == null) {
++                observerJob = appScope.launch {
++                    combine(repository.routines, settings.isEnabled) { _, _ -> }
++                        .collect { refreshState() }
++                }
++            }
++        } else {
++            observerJob?.cancel()
++            observerJob = null
++        }
++    }
++
++    override fun handleClick(expandable: Expandable?) {
++        val animateFromExpandable = expandable != null && !keyguardStateController.isShowing
++        val runnable = Runnable {
++            val dialog: SystemUIDialog = dialogDelegateProvider.get().createDialog()
++            if (animateFromExpandable) {
++                val controller = expandable?.dialogTransitionController(
++                    DialogCuj(
++                        InteractionJankMonitor.CUJ_SHADE_DIALOG_OPEN,
++                        INTERACTION_JANK_TAG,
++                    )
++                )
++                controller?.let { dialogTransitionAnimator.show(dialog, it) } ?: dialog.show()
++            } else {
++                dialog.show()
++            }
++        }
++        mainExecutor.execute {
++            mActivityStarter.executeRunnableDismissingKeyguard(
++                runnable, null, true, true, false,
++            )
++        }
++    }
++
++    override fun getLongClickIntent(): Intent =
++        Intent().apply {
++            component = ComponentName(PARTS_PACKAGE, PARTS_ROUTINES_ACTIVITY)
++            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
++        }
++
++    override fun getTileLabel(): CharSequence =
++        mContext.getString(R.string.quick_settings_routines_label)
++
++    override fun handleUpdateState(state: BooleanState, arg: Any?) {
++        val routines = repository.routines.value
++        val routinesEnabled = settings.isEnabled.value
++        val enabledCount = routines.count { it.enabled }
++        val active = routinesEnabled && enabledCount > 0
++        state.label = mContext.getString(R.string.quick_settings_routines_label)
++        state.secondaryLabel = when {
++            !routinesEnabled -> mContext.getString(R.string.quick_settings_routines_off)
++            else -> repository.getLastTriggeredRoutine()?.name
++                ?: mContext.resources.getQuantityString(
++                    R.plurals.quick_settings_routines_count,
++                    enabledCount,
++                    enabledCount,
++                )
++        }
++        state.contentDescription = "${state.label}, ${state.secondaryLabel}"
++        state.icon = ResourceIcon.get(R.drawable.qs_routines_icon)
++        state.value = active
++        state.state = if (active) Tile.STATE_ACTIVE else Tile.STATE_INACTIVE
++    }
++
++    override fun isAvailable(): Boolean = true
++
++    override fun getMetricsCategory(): Int = MetricsEvent.QS_PANEL
++}
+diff --git a/packages/SystemUI/src/com/android/systemui/routines/ui/qs/RoutinesTileDialogDelegate.kt b/packages/SystemUI/src/com/android/systemui/routines/ui/qs/RoutinesTileDialogDelegate.kt
+new file mode 100644
+index 0000000..9ed0dd5
+--- /dev/null
++++ b/packages/SystemUI/src/com/android/systemui/routines/ui/qs/RoutinesTileDialogDelegate.kt
+@@ -0,0 +1,117 @@
++/*
++ * Copyright (C) 2025-2026 AxionOS
++ * Copyright (C) 2026 Polaris PixelOS
++ *
++ * Licensed under the Apache License, Version 2.0 (the "License");
++ * you may not use this file except in compliance with the License.
++ * You may obtain a copy of the License at
++ *
++ *      http://www.apache.org/licenses/LICENSE-2.0
++ *
++ * Unless required by applicable law or agreed to in writing, software
++ * distributed under the License is distributed on an "AS IS" BASIS,
++ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
++ * See the License for the specific language governing permissions and
++ * limitations under the License.
++ */
++
++package com.android.systemui.routines.ui.qs
++
++import android.content.DialogInterface
++import android.os.Bundle
++import android.util.TypedValue
++import android.view.ViewGroup
++import android.widget.LinearLayout
++import android.widget.ScrollView
++import android.widget.TextView
++import com.android.systemui.res.R
++import com.android.systemui.routines.data.RoutinesRepository
++import com.android.systemui.routines.domain.RoutinesInteractor
++import com.android.systemui.shade.domain.interactor.ShadeDialogContextInteractor
++import com.android.systemui.statusbar.phone.DialogDelegate
++import com.android.systemui.statusbar.phone.SystemUIDialog
++import com.android.systemui.statusbar.phone.SystemUIDialogFactory
++import javax.inject.Inject
++
++class RoutinesTileDialogDelegate @Inject constructor(
++    private val sysuiDialogFactory: SystemUIDialogFactory,
++    private val repository: RoutinesRepository,
++    private val interactor: RoutinesInteractor,
++    private val shadeDialogContextInteractor: ShadeDialogContextInteractor,
++) : DialogDelegate<SystemUIDialog> {
++
++    fun createDialog(): SystemUIDialog =
++        sysuiDialogFactory.create(
++            context = shadeDialogContextInteractor.context,
++            dialogDelegate = this,
++        )
++
++    override fun onCreate(dialog: SystemUIDialog, savedInstanceState: Bundle?) {
++        val ctx = dialog.context
++        dialog.setTitle(R.string.quick_settings_routines_dialog_title)
++        dialog.setPositiveButton(R.string.quick_settings_done) { d: DialogInterface, _: Int ->
++            d.dismiss()
++        }
++
++        val density = ctx.resources.displayMetrics.density
++        val padH = (24 * density).toInt()
++        val padV = (8 * density).toInt()
++        val itemPadV = (12 * density).toInt()
++
++        val container = LinearLayout(ctx).apply {
++            orientation = LinearLayout.VERTICAL
++            setPadding(padH, padV, padH, padV)
++        }
++
++        val enabled = repository.routines.value.filter { it.enabled }
++        if (enabled.isEmpty()) {
++            val emptyView = TextView(ctx).apply {
++                text = ctx.getString(R.string.quick_settings_routines_empty)
++                setTextAppearance(android.R.style.TextAppearance_Material_Body1)
++                setPadding(0, itemPadV, 0, itemPadV)
++            }
++            container.addView(emptyView)
++        } else {
++            val selectableAttr = TypedValue()
++            ctx.theme.resolveAttribute(android.R.attr.selectableItemBackground, selectableAttr, true)
++            for (routine in enabled) {
++                val row = LinearLayout(ctx).apply {
++                    orientation = LinearLayout.VERTICAL
++                    setPadding(0, itemPadV, 0, itemPadV)
++                    setBackgroundResource(selectableAttr.resourceId)
++                    isClickable = true
++                    isFocusable = true
++                    setOnClickListener {
++                        interactor.runRoutineNow(routine.id)
++                        dialog.dismiss()
++                    }
++                }
++                val titleView = TextView(ctx).apply {
++                    text = routine.name
++                    setTextAppearance(android.R.style.TextAppearance_Material_Subhead)
++                }
++                val subtitleView = TextView(ctx).apply {
++                    text = ctx.getString(
++                        R.string.quick_settings_routines_action_count,
++                        routine.actions.size,
++                    )
++                    setTextAppearance(android.R.style.TextAppearance_Material_Body2)
++                }
++                row.addView(titleView)
++                row.addView(subtitleView)
++                container.addView(
++                    row,
++                    LinearLayout.LayoutParams(
++                        ViewGroup.LayoutParams.MATCH_PARENT,
++                        ViewGroup.LayoutParams.WRAP_CONTENT,
++                    ),
++                )
++            }
++        }
++
++        val scrollView = ScrollView(ctx).apply {
++            addView(container)
++        }
++        dialog.setView(scrollView)
++    }
++}
+-- 
+2.56.1.windows.2
+

@@ -160,4 +160,70 @@
     <string name="dynamic_bar_event_sports">Sports scores</string>
     <string name="dynamic_bar_event_app_switch">Recent app switch</string>
     <string name="dynamic_bar_event_biometric">Biometric unlock</string>
+
+    <!-- Routines -->
+    <string name="routines_title">Routines</string>
+    <string name="routines_summary">Automate system toggles and actions based on triggers</string>
+    <string name="routines_enable_title">Enable Routines</string>
+    <string name="routines_enable_summary">Run enabled automation rules automatically in the background</string>
+    <string name="routines_actions_category_title">Create</string>
+    <string name="routines_add_title">New routine</string>
+    <string name="routines_add_summary">Pick a trigger and action to add a custom rule</string>
+    <string name="routines_templates_title">Quick templates</string>
+    <string name="routines_templates_summary">Add ready-to-use automation presets</string>
+    <string name="routines_list_category_title">My routines</string>
+    <string name="routines_empty_title">No routines yet</string>
+    <string name="routines_empty_summary">Tap New routine or Quick templates above to get started</string>
+    <string name="routines_untitled">Untitled routine</string>
+    <string name="routines_item_summary">%1$d trigger(s) · %2$d action(s) · Tap to delete</string>
+    <string name="routines_delete">Delete</string>
+    <string name="routines_delete_confirm">Delete this routine?</string>
+    <string name="routines_added_toast">Routine added</string>
+    <string name="routines_name_hint">Routine name (optional)</string>
+    <string name="routines_trigger_label">When (Trigger)</string>
+    <string name="routines_action_label">Then (Action)</string>
+    <string name="routines_param_time_hint">Time (HH:MM, e.g. 23:00)</string>
+    <string name="routines_param_percent_hint">Percent (0-100)</string>
+    <string name="routines_tpl_night_mode">Night sleep mode (23:00 -> DND + Dark mode)</string>
+    <string name="routines_tpl_low_battery">Low battery saver (Battery &lt; 20% -> Battery Saver)</string>
+    <string name="routines_tpl_charging_sync">Charging sync (Plugged in -> Auto-sync On)</string>
+    <string name="routines_tpl_bt_volume">Bluetooth media volume (BT connected -> 60%)</string>
+
+    <string-array name="routines_trigger_labels">
+        <item>Time of day (HH:MM)</item>
+        <item>Charging started</item>
+        <item>Charging disconnected</item>
+        <item>Battery below (%)</item>
+        <item>Battery above (%)</item>
+        <item>Wi-Fi connected</item>
+        <item>Wi-Fi disconnected</item>
+        <item>Bluetooth connected</item>
+        <item>Bluetooth disconnected</item>
+        <item>Headphones connected</item>
+        <item>Screen turned off</item>
+    </string-array>
+
+    <string-array name="routines_action_labels">
+        <item>Turn on Do Not Disturb</item>
+        <item>Turn off Do Not Disturb</item>
+        <item>Turn on Dark mode</item>
+        <item>Turn off Dark mode</item>
+        <item>Turn on Wi-Fi</item>
+        <item>Turn off Wi-Fi</item>
+        <item>Turn on Bluetooth</item>
+        <item>Turn off Bluetooth</item>
+        <item>Turn on Battery Saver</item>
+        <item>Turn off Battery Saver</item>
+        <item>Turn on Auto-rotate</item>
+        <item>Turn off Auto-rotate</item>
+        <item>Turn on Auto-sync</item>
+        <item>Turn off Auto-sync</item>
+        <item>Turn on NFC</item>
+        <item>Turn off NFC</item>
+        <item>Set ringer to Silent</item>
+        <item>Set ringer to Vibrate</item>
+        <item>Set ringer to Normal</item>
+        <item>Set media volume (%)</item>
+        <item>Set screen brightness (%)</item>
+    </string-array>
 </resources>
