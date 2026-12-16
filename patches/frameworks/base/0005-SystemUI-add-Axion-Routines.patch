@@ -1180,7 +1180,7 @@ new file mode 100644
 index 0000000..ccdada1
 --- /dev/null
 +++ b/packages/SystemUI/src/com/android/systemui/routines/domain/RoutinesPlatformBridge.kt
-@@ -0,0 +1,381 @@
+@@ -0,0 +1,382 @@
 +/*
 + * Copyright (C) 2025-2026 AxionOS
 + * Copyright (C) 2026 Polaris PixelOS
@@ -1291,6 +1291,7 @@ index 0000000..ccdada1
 +        }
 +        override fun onFlashlightError() {}
 +        override fun onFlashlightAvailabilityChanged(available: Boolean) {}
++        override fun onFlashlightStrengthChanged(level: Int) {}
 +    }
 +
 +    private val locationCallback = object : LocationController.LocationChangeCallback {

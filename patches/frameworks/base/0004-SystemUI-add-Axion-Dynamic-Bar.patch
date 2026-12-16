@@ -1347,7 +1347,7 @@ new file mode 100644
 index 0000000..ceb5186
 --- /dev/null
 +++ b/packages/SystemUI/src/com/android/systemui/axdynamicbar/data/source/NotificationIslandManager.kt
-@@ -0,0 +1,1011 @@
+@@ -0,0 +1,1023 @@
 +package com.android.systemui.axdynamicbar.data.source
 +
 +import android.app.Notification
@@ -1483,6 +1483,7 @@ index 0000000..ceb5186
 +    var onNotificationPosted: ((IslandEvent.Notification) -> Unit)? = null
 +
 +    @Volatile private var listening = false
++    @Volatile private var handlerRegistered = false
 +    @Volatile private var timerJob: Job? = null
 +
 +    private var timerNotificationKey: String? = null
@@ -1500,8 +1501,16 @@ index 0000000..ceb5186
 +            override fun onNotificationRemoved(
 +                sbn: StatusBarNotification,
 +                rankingMap: NotificationListenerService.RankingMap,
++            ) {
++                onNotificationRemoved(sbn, rankingMap, 0)
++            }
++
++            override fun onNotificationRemoved(
++                sbn: StatusBarNotification,
++                rankingMap: NotificationListenerService.RankingMap,
 +                reason: Int,
 +            ) {
++                if (!listening) return
 +                val pkg = sbn.packageName ?: return
 +                seenNotificationKeys.remove(sbn.key)
 +                seenMessagingTimestamps.remove(sbn.key)
@@ -1548,6 +1557,7 @@ index 0000000..ceb5186
 +                sbn: StatusBarNotification,
 +                rankingMap: NotificationListenerService.RankingMap,
 +            ) {
++                if (!listening) return
 +                if (isMediaNotification(sbn)) {
 +                    _promotedOngoingEvents.value =
 +                        _promotedOngoingEvents.value.filter { it.sbn.key != sbn.key }
@@ -1837,13 +1847,15 @@ index 0000000..ceb5186
 +    fun startListening() {
 +        if (listening) return
 +        listening = true
-+        notificationListener.addNotificationHandler(notificationHandler)
++        if (!handlerRegistered) {
++            notificationListener.addNotificationHandler(notificationHandler)
++            handlerRegistered = true
++        }
 +    }
 +
 +    fun stopListening() {
 +        if (!listening) return
 +        listening = false
-+        notificationListener.removeNotificationHandler(notificationHandler)
 +        seenNotificationKeys.clear()
 +        seenMessagingTimestamps.clear()
 +        timerJob?.cancel()
@@ -2883,7 +2895,7 @@ new file mode 100644
 index 0000000..f61e3fc
 --- /dev/null
 +++ b/packages/SystemUI/src/com/android/systemui/axdynamicbar/data/source/TorchIslandManager.kt
-@@ -0,0 +1,172 @@
+@@ -0,0 +1,174 @@
 +package com.android.systemui.axdynamicbar.data.source
 +
 +import com.android.systemui.axdynamicbar.model.IslandEvent
@@ -2944,6 +2956,8 @@ index 0000000..f61e3fc
 +                    clear()
 +                }
 +            }
++
++            override fun onFlashlightStrengthChanged(level: Int) {}
 +        }
 +
 +    private fun startLevelObserver() {
@@ -6031,7 +6045,7 @@ new file mode 100644
 index 0000000..2014a66
 --- /dev/null
 +++ b/packages/SystemUI/src/com/android/systemui/axdynamicbar/ui/compose/AxDynamicBarChip.kt
-@@ -0,0 +1,598 @@
+@@ -0,0 +1,599 @@
 +package com.android.systemui.axdynamicbar.ui.compose
 +
 +import android.graphics.Rect
@@ -6092,6 +6106,7 @@ index 0000000..2014a66
 +import androidx.lifecycle.compose.collectAsStateWithLifecycle
 +import com.android.compose.animation.Expandable
 +import com.android.compose.animation.rememberExpandableController
++import com.android.systemui.animation.Expandable as SystemUiExpandable
 +import com.android.compose.animation.scene.ContentKey
 +import com.android.compose.animation.scene.ElementKey
 +import com.android.compose.animation.scene.ElementMatcher
@@ -6196,7 +6211,7 @@ index 0000000..2014a66
 +                                change.consume()
 +                                val current = state?.event
 +                                if (current is IslandEvent.AospChip) {
-+                                    if (!viewModel.handleAospChipTap(current, expandableController.expandable)) {
++                                    if (!viewModel.handleAospChipTap(current, SystemUiExpandable(expandableController.transitionSource))) {
 +                                        viewModel.statusBarExpansion.toggle(boundsExpandable)
 +                                    }
 +                                } else {
@@ -6635,11 +6650,12 @@ new file mode 100644
 index 0000000..c85e262
 --- /dev/null
 +++ b/packages/SystemUI/src/com/android/systemui/axdynamicbar/ui/compose/AxDynamicBarKeyguardChip.kt
-@@ -0,0 +1,1147 @@
+@@ -0,0 +1,1162 @@
 +@file:OptIn(ExperimentalMaterial3ExpressiveApi::class)
 +
 +package com.android.systemui.axdynamicbar.ui.compose
 +
++import com.android.systemui.statusbar.chips.ui.model.Chronometer
 +import com.android.systemui.statusbar.chips.ui.model.OngoingActivityChipModel
 +import com.android.compose.animation.Expandable
 +import com.android.compose.animation.rememberExpandableController
@@ -7487,6 +7503,10 @@ index 0000000..c85e262
 +        is OngoingActivityChipModel.Content.Text -> {
 +            if (content.text.isNotBlank()) MarqueeText(content.text, color, modifier)
 +        }
++        is OngoingActivityChipModel.Content.TextVariants -> {
++            val first = content.textVariants.firstOrNull()
++            if (!first.isNullOrBlank()) MarqueeText(first, color, modifier)
++        }
 +        is OngoingActivityChipModel.Content.Timer -> AospKeyguardTimerText(content, color, modifier)
 +        is OngoingActivityChipModel.Content.ShortTimeDelta -> AospKeyguardDeltaText(content, color, modifier)
 +        is OngoingActivityChipModel.Content.Countdown ->
@@ -7501,24 +7521,34 @@ index 0000000..c85e262
 +    color: Color,
 +    modifier: Modifier,
 +) {
-+    var elapsedMs by remember(content.startTimeMs, content.isEventInFuture, content.timeSource) {
++    var elapsedMs by remember(content.value, content.timeSource) {
 +        mutableLongStateOf(aospTimerElapsedMs(content))
 +    }
-+    LaunchedEffect(content.startTimeMs, content.isEventInFuture, content.timeSource) {
-+        while (true) {
-+            elapsedMs = aospTimerElapsedMs(content)
-+            delay(1000L - abs(content.startTimeMs - content.timeSource.getCurrentTime()) % 1000L)
++    LaunchedEffect(content.value, content.timeSource) {
++        when (val v = content.value) {
++            is Chronometer.Paused -> elapsedMs = v.atDuration.toMillis().coerceAtLeast(0L)
++            is Chronometer.Running -> {
++                while (true) {
++                    elapsedMs = aospTimerElapsedMs(content)
++                    val targetMs = v.eventTime.asElapsedRealtime(content.timeSource)
++                    val now = content.timeSource.elapsedRealtime()
++                    delay(1000L - abs(targetMs - now) % 1000L)
++                }
++            }
 +        }
 +    }
 +    PillMonoLabel(formatCountdownLong(elapsedMs), color, modifier)
 +}
 +
 +private fun aospTimerElapsedMs(content: OngoingActivityChipModel.Content.Timer): Long {
-+    val now = content.timeSource.getCurrentTime()
-+    return if (content.isEventInFuture) {
-+        (content.startTimeMs - now).coerceAtLeast(0L)
-+    } else {
-+        (now - content.startTimeMs).coerceAtLeast(0L)
++    return when (val v = content.value) {
++        is Chronometer.Paused -> v.atDuration.toMillis().coerceAtLeast(0L)
++        is Chronometer.Running -> {
++            val targetMs = v.eventTime.asElapsedRealtime(content.timeSource)
++            val now = content.timeSource.elapsedRealtime()
++            if (v.isCountdown) (targetMs - now).coerceAtLeast(0L)
++            else (now - targetMs).coerceAtLeast(0L)
++        }
 +    }
 +}
 +
@@ -8217,7 +8247,7 @@ new file mode 100644
 index 0000000..85acc7e
 --- /dev/null
 +++ b/packages/SystemUI/src/com/android/systemui/axdynamicbar/ui/compose/AxDynamicBarTransitionAnchor.kt
-@@ -0,0 +1,120 @@
+@@ -0,0 +1,126 @@
 +package com.android.systemui.axdynamicbar.ui.compose
 +
 +import android.content.ComponentName
@@ -8237,6 +8267,7 @@ index 0000000..85acc7e
 +import com.android.systemui.animation.DialogTransitionAnimator
 +import com.android.systemui.animation.Expandable
 +import com.android.systemui.animation.TransitionAnimator
++import com.android.systemui.animation.TransitionSource
 +import kotlin.math.roundToInt
 +
 +@Composable
@@ -8245,10 +8276,12 @@ index 0000000..85acc7e
 +    val currentBounds = rememberUpdatedState(bounds)
 +    val identity = remember { Any() }
 +    return remember(view, identity) {
-+        BoundsExpandable(
-+            sourceView = view,
-+            sourceIdentity = identity,
-+            boundsProvider = { currentBounds.value },
++        Expandable(
++            BoundsTransitionSource(
++                sourceView = view,
++                dialogIdentity = identity,
++                boundsProvider = { currentBounds.value },
++            )
 +        )
 +    }
 +}
@@ -8265,11 +8298,14 @@ index 0000000..85acc7e
 +    )
 +}
 +
-+private class BoundsExpandable(
++private class BoundsTransitionSource(
 +    private val sourceView: View,
-+    private val sourceIdentity: Any,
++    private val dialogIdentity: Any,
 +    private val boundsProvider: () -> Rect?,
-+) : Expandable {
++) : TransitionSource {
++    override var isSourceVisible: Boolean = true
++    override var onSourceVisibilityChanged: (Boolean) -> Unit = {}
++
 +    override fun activityTransitionController(
 +        launchCujType: Int?,
 +        cookie: ActivityTransitionAnimator.TransitionCookie?,
@@ -8281,13 +8317,13 @@ index 0000000..85acc7e
 +    override fun dialogTransitionController(cuj: DialogCuj?): DialogTransitionAnimator.Controller? {
 +        val bounds = boundsProvider() ?: return null
 +        if (bounds.isEmpty) return null
-+        return BoundsDialogTransitionController(sourceView, sourceIdentity, boundsProvider, cuj)
++        return BoundsDialogTransitionController(sourceView, dialogIdentity, boundsProvider, cuj)
 +    }
 +}
 +
 +private class BoundsDialogTransitionController(
 +    private val sourceView: View,
-+    override val sourceIdentity: Any,
++    override val dialogIdentity: Any,
 +    private val boundsProvider: () -> Rect?,
 +    override val cuj: DialogCuj?,
 +) : DialogTransitionAnimator.Controller {
@@ -13021,7 +13057,7 @@ new file mode 100644
 index 0000000..ecc8942
 --- /dev/null
 +++ b/packages/SystemUI/src/com/android/systemui/axdynamicbar/ui/compose/PillIslandContent.kt
-@@ -0,0 +1,1589 @@
+@@ -0,0 +1,1594 @@
 +package com.android.systemui.axdynamicbar.ui.compose
 +
 +import android.graphics.drawable.Drawable
@@ -13035,6 +13071,7 @@ index 0000000..ecc8942
 +import com.android.internal.R as InternalR
 +import com.android.systemui.common.shared.model.Icon as SysUISharedIcon
 +import com.android.systemui.common.ui.compose.Icon as SysUIIcon
++import com.android.systemui.statusbar.chips.ui.model.Chronometer
 +import com.android.systemui.statusbar.chips.ui.model.OngoingActivityChipModel
 +import androidx.compose.animation.core.FastOutSlowInEasing
 +import androidx.compose.animation.core.LinearEasing
@@ -13223,16 +13260,6 @@ index 0000000..ecc8942
 +                    tint = color,
 +                    modifier = Modifier.size(SizeBadge),
 +                )
-+            }
-+            is OngoingActivityChipModel.ChipIcon.StatusBarView -> {
-+                val drawable = renderIcon.impl.drawable
-+                if (drawable != null) {
-+                    Image(
-+                        bitmap = drawable.toScaledBitmap(SizeBadge),
-+                        contentDescription = null,
-+                        modifier = Modifier.size(SizeBadge),
-+                    )
-+                }
 +            }
 +            is OngoingActivityChipModel.ChipIcon.StatusBarNotificationIcon -> {
 +                val drawable = remember(event.active.managingPackageName) {
@@ -14180,6 +14207,10 @@ index 0000000..ecc8942
 +    val color = overrideColor ?: aospChipAccent(event.active)
 +    when (val c = event.active.content) {
 +        is OngoingActivityChipModel.Content.Text -> MarqueeLabel(c.text, color, modifier)
++        is OngoingActivityChipModel.Content.TextVariants -> {
++            val first = c.textVariants.firstOrNull()
++            if (!first.isNullOrBlank()) MarqueeLabel(first, color, modifier)
++        }
 +        is OngoingActivityChipModel.Content.Timer -> AospChipTimerText(c, color, modifier)
 +        is OngoingActivityChipModel.Content.ShortTimeDelta -> AospChipDeltaText(c, color, modifier)
 +        is OngoingActivityChipModel.Content.Countdown ->
@@ -14190,24 +14221,34 @@ index 0000000..ecc8942
 +
 +@Composable
 +private fun AospChipTimerText(content: OngoingActivityChipModel.Content.Timer, color: Color, modifier: Modifier) {
-+    var elapsedMs by remember(content.startTimeMs, content.isEventInFuture, content.timeSource) {
++    var elapsedMs by remember(content.value, content.timeSource) {
 +        mutableLongStateOf(aospTimerElapsedMs(content))
 +    }
-+    LaunchedEffect(content.startTimeMs, content.isEventInFuture, content.timeSource) {
-+        while (true) {
-+            elapsedMs = aospTimerElapsedMs(content)
-+            delay(1000L - abs(content.startTimeMs - content.timeSource.getCurrentTime()) % 1000L)
++    LaunchedEffect(content.value, content.timeSource) {
++        when (val v = content.value) {
++            is Chronometer.Paused -> elapsedMs = v.atDuration.toMillis().coerceAtLeast(0L)
++            is Chronometer.Running -> {
++                while (true) {
++                    elapsedMs = aospTimerElapsedMs(content)
++                    val targetMs = v.eventTime.asElapsedRealtime(content.timeSource)
++                    val now = content.timeSource.elapsedRealtime()
++                    delay(1000L - abs(targetMs - now) % 1000L)
++                }
++            }
 +        }
 +    }
 +    PillMonoLabel(formatCountdownLong(elapsedMs), color, modifier)
 +}
 +
 +private fun aospTimerElapsedMs(content: OngoingActivityChipModel.Content.Timer): Long {
-+    val now = content.timeSource.getCurrentTime()
-+    return if (content.isEventInFuture) {
-+        (content.startTimeMs - now).coerceAtLeast(0L)
-+    } else {
-+        (now - content.startTimeMs).coerceAtLeast(0L)
++    return when (val v = content.value) {
++        is Chronometer.Paused -> v.atDuration.toMillis().coerceAtLeast(0L)
++        is Chronometer.Running -> {
++            val targetMs = v.eventTime.asElapsedRealtime(content.timeSource)
++            val now = content.timeSource.elapsedRealtime()
++            if (v.isCountdown) (targetMs - now).coerceAtLeast(0L)
++            else (now - targetMs).coerceAtLeast(0L)
++        }
 +    }
 +}
 +
