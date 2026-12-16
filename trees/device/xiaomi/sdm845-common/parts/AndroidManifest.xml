@@ -57,18 +57,7 @@
         <activity
             android:name=".dolby.DolbyActivity"
             android:exported="false"
-            android:label="@string/dolby_title">
-            <intent-filter>
-                <action android:name="com.android.settings.action.IA_SETTINGS" />
-                <category android:name="android.intent.category.DEFAULT" />
-            </intent-filter>
-            <meta-data
-                android:name="com.android.settings.category"
-                android:value="com.android.settings.category.ia.sound" />
-            <meta-data
-                android:name="com.android.settings.summary"
-                android:resource="@string/dolby_summary" />
-        </activity>
+            android:label="@string/dolby_title" />
 
         <service
             android:name=".dolby.DolbyService"

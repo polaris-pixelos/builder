@@ -36,6 +36,8 @@ import androidx.preference.Preference;
 import androidx.preference.PreferenceCategory;
 import androidx.preference.PreferenceScreen;
 
+import com.android.settingslib.widget.UntitledPreferenceCategory;
+
 import org.lineageos.settings.R;
 import org.lineageos.settings.widget.PartsBasePreferenceFragment;
 
@@ -264,8 +266,10 @@ public class ThermalSettingsFragment extends PartsBasePreferenceFragment {
                     allCat.addPreference(buildAppPreference(context, entry));
                 }
             } else {
+                UntitledPreferenceCategory allCat = new UntitledPreferenceCategory(context);
+                screen.addPreference(allCat);
                 for (AppEntry entry : normal) {
-                    screen.addPreference(buildAppPreference(context, entry));
+                    allCat.addPreference(buildAppPreference(context, entry));
                 }
             }
         }

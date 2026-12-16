@@ -1,8 +1,8 @@
 # Android 17 (`PixelOS seventeen`) + Linux 4.19 补丁说明
 
-本目录按 AOSP 相对路径组织（共 **15** 枚：12 枚基础兼容/汉化补丁 + 3 枚可选体验增强补丁），由 [`scripts/apply-patches.sh`](../scripts/apply-patches.sh) 自动幂等合入。
+本目录按 AOSP 相对路径组织（共 **16** 枚：13 枚基础兼容/汉化与原生 UI 补丁 + 3 枚可选体验增强补丁），由 [`scripts/apply-patches.sh`](../scripts/apply-patches.sh) 自动幂等合入。
 
-## 基础兼容与本地化补丁（12 枚）
+## 基础兼容与本地化补丁（13 枚）
 
 | 目标仓库 | 补丁文件 | 上游来源 | 原因与作用 |
 | :--- | :--- | :--- | :--- |
@@ -18,6 +18,7 @@
 | `packages/apps/Settings` | `0001-ChargingControl-add-bypass-charging-toggle.patch` | 本地 (`polaris-pixelos`) | 在原生「充电控制」页集成与 `HealthInterface` 互斥的旁路供电开关，去除与 `XiaomiParts` 的重复入口。 |
 | `packages/apps/Settings` | `0002-Settings-add-Simplified-Chinese-translations-for-cus.patch` | 本地 (`polaris-pixelos`) | 为 PixelOS 缺失简体中文的 `custom_strings.xml`（343 项）与 `custom_plurals.xml`（热点最大连接数摘要）补全 `values-zh-rCN` 翻译。 |
 | `packages/apps/Settings` | `0003-Settings-move-Spoofing-to-Security-and-Privacy.patch` | 本地 (`polaris-pixelos`) | 将「伪装 (`Spoofing`)」从开发者选项移至「设置 → 安全与隐私 → 更多安全与隐私设置」，关闭开发者选项也可访问与搜索。 |
+| `packages/apps/Settings` | `0004-Settings-polish-M3-card-grouping-for-sound-and-spoofing.patch` | 本地 (`polaris-pixelos`) | 为「声音与振动」底部新增「音效」分类独立承载杜比全景声，并将「伪装」页底部「恢复默认设置」收入无标题独立卡片组。 |
 
 ## 可选体验增强补丁（3 枚，源自 AxionOS）
 
