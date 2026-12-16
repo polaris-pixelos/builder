@@ -1,0 +1,5 @@
+runtime_resource_overlay {
+    name: "PolarisIconShapePebbleOverlay",
+    theme: "PolarisIconShapePebble",
+    product_specific: true,
+}

@@ -221,4 +221,23 @@
         <item>设置媒体音量 (%)</item>
         <item>设置屏幕亮度 (%)</item>
     </string-array>
+
+    <!-- Icon shape -->
+    <string name="icon_shape_title">图标形状</string>
+    <string name="icon_shape_summary">自定义系统自适应图标形状</string>
+    <string name="icon_shape_section_title">选择图标形状</string>
+    <string name="icon_shape_current_badge">当前：%1$s</string>
+    <string name="icon_shape_circle">圆形</string>
+    <string name="icon_shape_rounded_rect">圆角方形</string>
+    <string name="icon_shape_squircle">方圆形</string>
+    <string name="icon_shape_pebble">鹅卵石</string>
+    <string name="icon_shape_teardrop">水滴</string>
+    <string name="icon_shape_preview_phone">电话</string>
+    <string name="icon_shape_preview_messages">信息</string>
+    <string name="icon_shape_preview_camera">相机</string>
+    <string name="icon_shape_preview_browser">浏览器</string>
+    <string name="icon_shape_preview_photos">相册</string>
+    <string name="icon_shape_preview_settings">设置</string>
+    <string name="icon_shape_footer_summary">将全局应用于桌面、设置与通知中的自适应图标。部分桌面可能需要片刻刷新图标缓存。</string>
+    <string name="icon_shape_apply_failed">无法应用图标形状</string>
 </resources>

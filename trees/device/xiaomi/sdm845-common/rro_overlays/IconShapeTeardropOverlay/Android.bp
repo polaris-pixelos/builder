@@ -1,0 +1,5 @@
+runtime_resource_overlay {
+    name: "PolarisIconShapeTeardropOverlay",
+    theme: "PolarisIconShapeTeardrop",
+    product_specific: true,
+}
