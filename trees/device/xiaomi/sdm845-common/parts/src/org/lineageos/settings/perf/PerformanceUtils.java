@@ -52,6 +52,38 @@ public final class PerformanceUtils {
         SystemProperties.set(PROP_ZRAM_SIZE, size);
     }
 
+    public static int getZramSizeGb() {
+        String size = getZramSize();
+        if (ZRAM_OFF.equals(size)) {
+            return 0;
+        }
+        if ("1g".equals(size)) {
+            return 1;
+        }
+        if ("2g".equals(size)) {
+            return 2;
+        }
+        if ("4g".equals(size)) {
+            return 4;
+        }
+        return 3;
+    }
+
+    public static String zramGbToProp(int gb) {
+        switch (gb) {
+            case 0:
+                return ZRAM_OFF;
+            case 1:
+                return "1g";
+            case 2:
+                return "2g";
+            case 4:
+                return "4g";
+            default:
+                return "3g";
+        }
+    }
+
     public static String getZramCompression() {
         String value = SystemProperties.get(PROP_ZRAM_COMP, "");
         return TextUtils.isEmpty(value) ? ZRAM_DEFAULT_COMP : value;

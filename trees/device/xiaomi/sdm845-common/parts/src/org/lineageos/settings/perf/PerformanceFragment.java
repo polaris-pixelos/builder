@@ -11,6 +11,7 @@ import android.os.Bundle;
 
 import androidx.preference.ListPreference;
 import androidx.preference.Preference;
+import androidx.preference.SeekBarPreference;
 
 import org.lineageos.settings.R;
 import org.lineageos.settings.widget.PartsBasePreferenceFragment;
@@ -23,7 +24,7 @@ public class PerformanceFragment extends PartsBasePreferenceFragment
     private static final String KEY_THERMAL_PROFILES = "perf_thermal_profiles";
 
     private ListPreference mProfilePref;
-    private ListPreference mZramSizePref;
+    private SeekBarPreference mZramSizePref;
     private ListPreference mZramCompPref;
     private Preference mZramStatusPref;
     private Preference mThermalPref;
@@ -69,10 +70,11 @@ public class PerformanceFragment extends PartsBasePreferenceFragment
             return true;
         }
         if (PerformanceUtils.PREF_ZRAM_SIZE.equals(key)) {
-            String size = (String) newValue;
-            PerformanceUtils.setZramSize(size);
+            int gb = (Integer) newValue;
+            PerformanceUtils.setZramSize(PerformanceUtils.zramGbToProp(gb));
+            updateZramSizeSummary(gb);
             if (mZramCompPref != null) {
-                mZramCompPref.setEnabled(!PerformanceUtils.ZRAM_OFF.equals(size));
+                mZramCompPref.setEnabled(gb > 0);
             }
             return true;
         }
@@ -96,13 +98,14 @@ public class PerformanceFragment extends PartsBasePreferenceFragment
         if (mProfilePref != null) {
             mProfilePref.setValue(PerformanceUtils.getKernelProfile());
         }
-        String zramSize = PerformanceUtils.getZramSize();
+        int zramGb = PerformanceUtils.getZramSizeGb();
         if (mZramSizePref != null) {
-            mZramSizePref.setValue(zramSize);
+            mZramSizePref.setValue(zramGb);
+            updateZramSizeSummary(zramGb);
         }
         if (mZramCompPref != null) {
             mZramCompPref.setValue(PerformanceUtils.getZramCompression());
-            mZramCompPref.setEnabled(!PerformanceUtils.ZRAM_OFF.equals(zramSize));
+            mZramCompPref.setEnabled(zramGb > 0);
         }
         if (mZramStatusPref != null) {
             long activeMb = PerformanceUtils.getActiveSwapMb();
@@ -110,5 +113,30 @@ public class PerformanceFragment extends PartsBasePreferenceFragment
                     ? getString(R.string.zram_status_active, activeMb)
                     : getString(R.string.zram_status_inactive));
         }
+    }
+
+    private void updateZramSizeSummary(int gb) {
+        if (mZramSizePref == null) {
+            return;
+        }
+        int resId;
+        switch (gb) {
+            case 0:
+                resId = R.string.zram_size_off;
+                break;
+            case 1:
+                resId = R.string.zram_size_1g;
+                break;
+            case 2:
+                resId = R.string.zram_size_2g;
+                break;
+            case 4:
+                resId = R.string.zram_size_4g;
+                break;
+            default:
+                resId = R.string.zram_size_3g;
+                break;
+        }
+        mZramSizePref.setSummary(resId);
     }
 }

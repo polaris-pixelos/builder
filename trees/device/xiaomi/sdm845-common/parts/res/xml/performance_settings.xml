@@ -28,14 +28,15 @@
         android:key="perf_zram_category"
         android:title="@string/perf_zram_category">
 
-        <ListPreference
-            android:defaultValue="3g"
-            android:entries="@array/zram_size_entries"
-            android:entryValues="@array/zram_size_values"
+        <SeekBarPreference
+            android:defaultValue="3"
             android:key="zram_size"
+            android:max="4"
             android:persistent="false"
             android:title="@string/zram_size_title"
-            app:useSimpleSummaryProvider="true" />
+            app:min="0"
+            app:seekBarIncrement="1"
+            app:showSeekBarValue="false" />
 
         <ListPreference
             android:defaultValue="lz4"

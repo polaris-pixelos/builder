@@ -11,6 +11,12 @@ prebuilt_etc {
 }
 
 prebuilt_etc {
+    name: "fstab.zram_1g",
+    src: "fstab.zram_1g",
+    soc_specific: true,
+}
+
+prebuilt_etc {
     name: "fstab.zram_2g",
     src: "fstab.zram_2g",
     soc_specific: true,
