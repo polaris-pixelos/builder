@@ -223,6 +223,109 @@ index d025a3f..a18a845 100644
 +    <string name="ax_dynamic_bar_sports_halftime">Halftime</string>
 +    <string name="ax_dynamic_bar_sports_upcoming">Upcoming</string>
  </resources>
+diff --git a/packages/SystemUI/res/values-zh-rCN/ax_dynamic_bar_strings.xml b/packages/SystemUI/res/values-zh-rCN/ax_dynamic_bar_strings.xml
+new file mode 100644
+index 0000000..1111111
+--- /dev/null
++++ b/packages/SystemUI/res/values-zh-rCN/ax_dynamic_bar_strings.xml
+@@ -0,0 +1,97 @@
++<?xml version="1.0" encoding="utf-8"?>
++<resources xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
++    <!-- AxDynamicBar Simplified Chinese strings -->
++    <string name="ax_dynamic_bar_timer">计时器</string>
++    <string name="ax_dynamic_bar_stopwatch">秒表</string>
++    <string name="ax_dynamic_bar_alarm">闹钟</string>
++    <string name="ax_dynamic_bar_flashlight">手电筒</string>
++    <string name="ax_dynamic_bar_hotspot">热点</string>
++    <string name="ax_dynamic_bar_hotspot_active">热点已开启</string>
++    <string name="ax_dynamic_bar_vpn_active">VPN 已连接</string>
++    <string name="ax_dynamic_bar_screen_recording">屏幕录制</string>
++    <string name="ax_dynamic_bar_now_playing">正在播放</string>
++    <string name="ax_dynamic_bar_media_output">媒体输出</string>
++    <string name="ax_dynamic_bar_sound_mode">响铃模式</string>
++    <string name="ax_dynamic_bar_silent">静音</string>
++    <string name="ax_dynamic_bar_vibrate">振动</string>
++    <string name="ax_dynamic_bar_ring">响铃</string>
++    <string name="ax_dynamic_bar_charging">正在充电</string>
++    <string name="ax_dynamic_bar_wireless">无线充电</string>
++    <string name="ax_dynamic_bar_saver">省电模式</string>
++    <string name="ax_dynamic_bar_music">音乐</string>
++    <string name="ax_dynamic_bar_copied">已复制</string>
++    <string name="ax_dynamic_bar_copied_feedback">已复制</string>
++    <string name="ax_dynamic_bar_image_copied">已复制图片</string>
++    <string name="ax_dynamic_bar_copy_image">复制图片</string>
++    <string name="ax_dynamic_bar_clipboard_image_desc">剪贴板图片</string>
++    <string name="ax_dynamic_bar_image">图片</string>
++    <string name="ax_dynamic_bar_url">链接</string>
++    <string name="ax_dynamic_bar_dismiss">关闭</string>
++    <string name="ax_dynamic_bar_open">打开</string>
++    <string name="ax_dynamic_bar_stop">停止</string>
++    <string name="ax_dynamic_bar_stop_recording">停止录制</string>
++    <string name="ax_dynamic_bar_reset">重置</string>
++    <string name="ax_dynamic_bar_clear_all">全部清除</string>
++    <string name="ax_dynamic_bar_show_more">展开更多</string>
++    <string name="ax_dynamic_bar_show_less">收起</string>
++    <string name="ax_dynamic_bar_play">播放</string>
++    <string name="ax_dynamic_bar_pause">暂停</string>
++    <string name="ax_dynamic_bar_paused">已暂停</string>
++    <string name="ax_dynamic_bar_saved">已保存</string>
++    <string name="ax_dynamic_bar_recording">录制中</string>
++    <string name="ax_dynamic_bar_done">完成</string>
++    <string name="ax_dynamic_bar_ringing">响铃中</string>
++    <string name="ax_dynamic_bar_running">运行中</string>
++    <string name="ax_dynamic_bar_on">已开启</string>
++    <string name="ax_dynamic_bar_recents">近期应用</string>
++    <string name="ax_dynamic_bar_unlocked">已解锁</string>
++    <string name="ax_dynamic_bar_device_unlocked">设备已解锁</string>
++    <string name="ax_dynamic_bar_progress">进度</string>
++    <string name="ax_dynamic_bar_casting_to">投屏至</string>
++    <string name="ax_dynamic_bar_camera_mic">相机与麦克风</string>
++    <string name="ax_dynamic_bar_camera">相机</string>
++    <string name="ax_dynamic_bar_microphone">麦克风</string>
++    <string name="ax_dynamic_bar_camera_mic_short">相机与麦</string>
++    <string name="ax_dynamic_bar_hotspot_devices"><xliff:g id="count" example="3">%d</xliff:g> 台设备</string>
++    <string name="ax_dynamic_bar_wireless_charging">无线充电</string>
++    <string name="ax_dynamic_bar_until_full">后充满</string>
++    <string name="ax_dynamic_bar_battery_saver">省电模式</string>
++    <string name="ax_dynamic_bar_incoming_call">来电</string>
++    <string name="ax_dynamic_bar_connected">已连接</string>
++    <string name="ax_dynamic_bar_disconnect">断开连接</string>
++    <string name="ax_dynamic_bar_no_devices">无设备</string>
++    <string name="ax_dynamic_bar_one_device_connected">已连接 1 台设备</string>
++    <string name="ax_dynamic_bar_devices_connected">已连接 <xliff:g id="count" example="3">%d</xliff:g> 台设备</string>
++    <string name="ax_dynamic_bar_vpn_connected">VPN 已连接</string>
++    <string name="ax_dynamic_bar_secured">已加密</string>
++    <string name="ax_dynamic_bar_connecting">正在连接\u2026</string>
++    <string name="ax_dynamic_bar_one_device">1 台设备</string>
++    <string name="ax_dynamic_bar_bluetooth_device">蓝牙设备</string>
++    <string name="ax_dynamic_bar_apps_count"><xliff:g id="count" example="2">%d</xliff:g> 个应用</string>
++    <string name="ax_dynamic_bar_just_now">刚刚</string>
++    <string name="ax_dynamic_bar_mins_ago"><xliff:g id="count" example="5">%d</xliff:g> 分钟前</string>
++    <string name="ax_dynamic_bar_hours_ago"><xliff:g id="count" example="2">%d</xliff:g> 小时前</string>
++    <string name="ax_dynamic_bar_days_ago"><xliff:g id="count" example="3">%d</xliff:g> 天前</string>
++    <string name="ax_dynamic_bar_weeks_ago"><xliff:g id="count" example="1">%d</xliff:g> 周前</string>
++    <string name="ax_dynamic_bar_resume">继续</string>
++    <string name="ax_dynamic_bar_clipboard">剪贴板</string>
++    <string name="ax_dynamic_bar_previous">上一首</string>
++    <string name="ax_dynamic_bar_next">下一首</string>
++    <string name="ax_dynamic_bar_shuffle">随机播放</string>
++    <string name="ax_dynamic_bar_output">音频输出</string>
++    <string name="ax_dynamic_bar_rec_short">录制</string>
++    <string name="ax_dynamic_bar_cast_short">投屏</string>
++    <string name="ax_dynamic_bar_active">活动中</string>
++    <string name="ax_dynamic_bar_biometric">生物识别</string>
++    <string name="ax_dynamic_bar_trust">信任代理</string>
++    <string name="ax_dynamic_bar_alignment">对齐</string>
++    <string name="ax_dynamic_bar_cam_short">相机</string>
++    <string name="ax_dynamic_bar_mic_short">麦克风</string>
++    <string name="ax_dynamic_bar_recent_apps">近期应用</string>
++    <string name="ax_dynamic_bar_count_running"><xliff:g id="count" example="3">%d</xliff:g> 个运行中</string>
++    <string name="ax_dynamic_bar_sports_vs">vs</string>
++    <string name="ax_dynamic_bar_sports_live">直播中</string>
++    <string name="ax_dynamic_bar_sports_final">已结束</string>
++    <string name="ax_dynamic_bar_sports_halftime">中场休息</string>
++    <string name="ax_dynamic_bar_sports_upcoming">即将开始</string>
++</resources>
 diff --git a/packages/SystemUI/res/xml/fileprovider.xml b/packages/SystemUI/res/xml/fileprovider.xml
 index 78b7e95..d3ed53a 100644
 --- a/packages/SystemUI/res/xml/fileprovider.xml
@@ -4282,7 +4385,7 @@ index 0000000..d538cf0
 +internal val SubtleGray: Color
 +    @Composable get() = MaterialTheme.colorScheme.onSurfaceVariant
 +internal val CardBg: Color
-+    @Composable get() = MaterialTheme.colorScheme.surfaceBright
++    @Composable get() = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.80f)
 +internal val DarkCard: Color
 +    @Composable get() = MaterialTheme.colorScheme.surfaceContainerHigh
 +internal val OnCardText: Color
@@ -4304,8 +4407,8 @@ index 0000000..d538cf0
 +        Brush.verticalGradient(
 +            colors =
 +                listOf(
-+                    MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f),
-+                    MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.08f),
++                    MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.48f),
++                    MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.14f),
 +                )
 +        )
 +
@@ -5314,7 +5417,7 @@ new file mode 100644
 index 0000000..8738f36
 --- /dev/null
 +++ b/packages/SystemUI/src/com/android/systemui/axdynamicbar/ui/AxDynamicBarExpandedPanel.kt
-@@ -0,0 +1,488 @@
+@@ -0,0 +1,493 @@
 +package com.android.systemui.axdynamicbar.ui
 +
 +import android.content.Context
@@ -5330,6 +5433,7 @@ index 0000000..8738f36
 +import android.view.ViewGroup
 +import android.view.WindowManager
 +import androidx.compose.animation.core.Animatable
++import androidx.compose.animation.core.spring
 +import androidx.compose.foundation.gestures.awaitEachGesture
 +import androidx.compose.foundation.layout.Box
 +import androidx.compose.foundation.layout.WindowInsets
@@ -5494,8 +5598,10 @@ index 0000000..8738f36
 +        window.setBackgroundDrawable(GradientDrawable().apply { setColor(TRANSPARENT) })
 +        window.decorView.background = GradientDrawable().apply { setColor(TRANSPARENT) }
 +        window.clearFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
++        window.addFlags(WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
 +        val attributes = window.attributes
 +        attributes.dimAmount = 0f
++        attributes.blurBehindRadius = 28
 +        attributes.gravity = Gravity.TOP or Gravity.FILL_HORIZONTAL
 +        attributes.layoutInDisplayCutoutMode =
 +            WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
@@ -5550,15 +5656,16 @@ index 0000000..8738f36
 +    LaunchedEffect(isExpanded) {
 +        panelProgress.animateTo(
 +            if (isExpanded) 1f else 0f,
-+            if (isExpanded) motionScheme.defaultSpatialSpec<Float>()
-+            else motionScheme.fastSpatialSpec<Float>(),
++            if (isExpanded) spring(dampingRatio = 0.78f, stiffness = 360f)
++            else spring(dampingRatio = 1f, stiffness = 620f),
 +        )
 +    }
 +
 +    val originX = chipBounds?.centerXFraction ?: chipX
 +    val chipAlignment = BiasAlignment(horizontalBias = originX * 2f - 1f, verticalBias = -1f)
 +    val panelOriginX = panelTransformOriginX(chipBounds, panelBounds)
-+    val progress = panelProgress.value.coerceIn(0f, 1f)
++    val rawProgress = panelProgress.value
++    val progress = rawProgress.coerceIn(0f, 1f)
 +    val panelRadius = PanelCollapsedRadius + (PanelExpandedRadius - PanelCollapsedRadius) * progress
 +    val panelTapBounds =
 +        remember(panelBounds, panelHasScrollableOverflow, bottomScrollPaddingPx) {
@@ -5645,9 +5752,10 @@ index 0000000..8738f36
 +                    Modifier.widthIn(max = ExpandedMaxWidth)
 +                        .onGloballyPositioned { panelBounds = it.screenBounds(rootView) }
 +                        .graphicsLayer {
-+                            alpha = progress
-+                            scaleX = PanelCollapsedScaleX + (1f - PanelCollapsedScaleX) * progress
-+                            scaleY = PanelCollapsedScaleY + (1f - PanelCollapsedScaleY) * progress
++                            alpha = (progress * 1.35f).coerceIn(0f, 1f)
++                            scaleX = PanelCollapsedScaleX + (1f - PanelCollapsedScaleX) * rawProgress
++                            scaleY = PanelCollapsedScaleY + (1f - PanelCollapsedScaleY) * rawProgress
++                            translationY = with(density) { (-14.dp).toPx() } * (1f - rawProgress)
 +                            transformOrigin = TransformOrigin(panelOriginX, 0f)
 +                        }
 +                        .clip(RoundedCornerShape(panelRadius))
