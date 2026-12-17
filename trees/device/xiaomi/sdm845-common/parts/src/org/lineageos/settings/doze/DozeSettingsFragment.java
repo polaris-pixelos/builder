@@ -29,10 +29,10 @@ import androidx.appcompat.app.AlertDialog;
 import androidx.preference.ListPreference;
 import androidx.preference.Preference;
 import androidx.preference.PreferenceCategory;
-import androidx.preference.SeekBarPreference;
 import androidx.preference.SwitchPreferenceCompat;
 
 import com.android.settingslib.widget.MainSwitchPreference;
+import com.android.settingslib.widget.SliderPreference;
 
 import org.lineageos.settings.R;
 import org.lineageos.settings.widget.PartsBasePreferenceFragment;
@@ -57,8 +57,8 @@ public class DozeSettingsFragment extends PartsBasePreferenceFragment implements
     private SwitchPreferenceCompat mEdgeLightEnabledPreference;
     private ListPreference mEdgeLightColorModePreference;
     private ListPreference mEdgeLightCustomColorPreference;
-    private SeekBarPreference mEdgeLightSpreadPreference;
-    private SeekBarPreference mEdgeLightIntensityPreference;
+    private SliderPreference mEdgeLightSpreadPreference;
+    private SliderPreference mEdgeLightIntensityPreference;
 
     private Handler mHandler = new Handler();
 
@@ -150,12 +150,16 @@ public class DozeSettingsFragment extends PartsBasePreferenceFragment implements
         }
         mEdgeLightCustomColorPreference.setOnPreferenceChangeListener(this);
 
-        mEdgeLightSpreadPreference = (SeekBarPreference) findPreference(KEY_EDGE_LIGHT_SPREAD);
-        mEdgeLightSpreadPreference.setValue(Math.max(15, Math.min(100, spread)));
+        int clampedSpread = Math.max(15, Math.min(100, spread));
+        mEdgeLightSpreadPreference = (SliderPreference) findPreference(KEY_EDGE_LIGHT_SPREAD);
+        mEdgeLightSpreadPreference.setValue(clampedSpread);
+        mEdgeLightSpreadPreference.setSummary(clampedSpread + "%");
         mEdgeLightSpreadPreference.setOnPreferenceChangeListener(this);
 
-        mEdgeLightIntensityPreference = (SeekBarPreference) findPreference(KEY_EDGE_LIGHT_INTENSITY);
-        mEdgeLightIntensityPreference.setValue(Math.max(20, Math.min(100, intensity)));
+        int clampedIntensity = Math.max(20, Math.min(100, intensity));
+        mEdgeLightIntensityPreference = (SliderPreference) findPreference(KEY_EDGE_LIGHT_INTENSITY);
+        mEdgeLightIntensityPreference.setValue(clampedIntensity);
+        mEdgeLightIntensityPreference.setSummary(clampedIntensity + "%");
         mEdgeLightIntensityPreference.setOnPreferenceChangeListener(this);
 
         updateEdgeLightEnabledState(dozeEnabled, edgeEnabled, colorMode);
@@ -193,10 +197,14 @@ public class DozeSettingsFragment extends PartsBasePreferenceFragment implements
             Settings.Secure.putInt(context.getContentResolver(), KEY_EDGE_LIGHT_CUSTOM_COLOR, color);
             return true;
         } else if (KEY_EDGE_LIGHT_SPREAD.equals(key)) {
-            Settings.Secure.putInt(context.getContentResolver(), KEY_EDGE_LIGHT_SPREAD, (Integer) newValue);
+            int val = (Integer) newValue;
+            Settings.Secure.putInt(context.getContentResolver(), KEY_EDGE_LIGHT_SPREAD, val);
+            mEdgeLightSpreadPreference.setSummary(val + "%");
             return true;
         } else if (KEY_EDGE_LIGHT_INTENSITY.equals(key)) {
-            Settings.Secure.putInt(context.getContentResolver(), KEY_EDGE_LIGHT_INTENSITY, (Integer) newValue);
+            int val = (Integer) newValue;
+            Settings.Secure.putInt(context.getContentResolver(), KEY_EDGE_LIGHT_INTENSITY, val);
+            mEdgeLightIntensityPreference.setSummary(val + "%");
             return true;
         }
 

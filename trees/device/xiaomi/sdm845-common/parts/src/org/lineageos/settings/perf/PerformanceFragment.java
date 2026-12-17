@@ -11,7 +11,8 @@ import android.os.Bundle;
 
 import androidx.preference.ListPreference;
 import androidx.preference.Preference;
-import androidx.preference.SeekBarPreference;
+
+import com.android.settingslib.widget.SliderPreference;
 
 import org.lineageos.settings.R;
 import org.lineageos.settings.widget.PartsBasePreferenceFragment;
@@ -24,7 +25,7 @@ public class PerformanceFragment extends PartsBasePreferenceFragment
     private static final String KEY_THERMAL_PROFILES = "perf_thermal_profiles";
 
     private ListPreference mProfilePref;
-    private SeekBarPreference mZramSizePref;
+    private SliderPreference mZramSizePref;
     private ListPreference mZramCompPref;
     private Preference mZramStatusPref;
     private Preference mThermalPref;

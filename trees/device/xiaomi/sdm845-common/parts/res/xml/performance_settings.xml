@@ -28,15 +28,14 @@
         android:key="perf_zram_category"
         android:title="@string/perf_zram_category">
 
-        <SeekBarPreference
+        <com.android.settingslib.widget.SliderPreference
             android:defaultValue="3"
             android:key="zram_size"
             android:max="4"
             android:persistent="false"
             android:title="@string/zram_size_title"
             app:min="0"
-            app:seekBarIncrement="1"
-            app:showSeekBarValue="false" />
+            app:seekBarIncrement="1" />
 
         <ListPreference
             android:defaultValue="lz4"

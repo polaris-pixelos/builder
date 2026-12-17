@@ -1,0 +1,86 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+     Copyright (C) 2026 The LineageOS Project
+
+     SPDX-License-Identifier: Apache-2.0
+-->
+<PreferenceScreen
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    android:title="@string/diag_title">
+
+    <com.android.settingslib.widget.TopIntroPreference
+        android:key="diag_device_intro"
+        android:title="@string/diag_summary" />
+
+    <PreferenceCategory
+        android:key="diag_telemetry_category"
+        android:title="@string/diag_telemetry_section_title">
+
+        <Preference
+            android:key="diag_battery"
+            android:selectable="false"
+            android:title="@string/diag_label_battery" />
+
+        <Preference
+            android:key="diag_soc"
+            android:selectable="false"
+            android:title="@string/diag_label_soc" />
+
+        <Preference
+            android:key="diag_memory"
+            android:selectable="false"
+            android:title="@string/diag_label_memory" />
+
+        <Preference
+            android:key="diag_storage"
+            android:selectable="false"
+            android:title="@string/diag_label_storage" />
+
+    </PreferenceCategory>
+
+    <PreferenceCategory
+        android:key="diag_tests_category"
+        android:title="@string/diag_tests_section_title">
+
+        <Preference
+            android:icon="@drawable/ic_diag_display"
+            android:key="diag_test_display"
+            android:title="@string/diag_test_display_title" />
+
+        <Preference
+            android:icon="@drawable/ic_diag_touch"
+            android:key="diag_test_touch"
+            android:title="@string/diag_test_touch_title" />
+
+        <Preference
+            android:icon="@drawable/ic_diag_audio"
+            android:key="diag_test_audio"
+            android:title="@string/diag_test_audio_title" />
+
+        <Preference
+            android:icon="@drawable/ic_diag_vibrate"
+            android:key="diag_test_vibrate"
+            android:title="@string/diag_test_vibrate_title" />
+
+        <Preference
+            android:icon="@drawable/ic_diag_sensors"
+            android:key="diag_test_sensors"
+            android:title="@string/diag_test_sensors_title" />
+
+        <Preference
+            android:icon="@drawable/ic_diag_torch"
+            android:key="diag_test_torch"
+            android:title="@string/diag_test_torch_title" />
+
+    </PreferenceCategory>
+
+    <com.android.settingslib.widget.UntitledPreferenceCategory
+        android:key="diag_actions_category">
+
+        <Preference
+            android:key="diag_reset_results"
+            android:title="@string/diag_reset_results" />
+
+    </com.android.settingslib.widget.UntitledPreferenceCategory>
+
+</PreferenceScreen>

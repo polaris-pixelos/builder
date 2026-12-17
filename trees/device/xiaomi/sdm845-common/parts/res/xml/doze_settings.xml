@@ -97,20 +97,18 @@
             android:persistent="false"
             app:useSimpleSummaryProvider="true" />
 
-        <SeekBarPreference
+        <com.android.settingslib.widget.SliderPreference
             android:key="edge_light_spread"
             android:title="@string/edge_light_spread_title"
             android:max="100"
             app:min="15"
-            app:showSeekBarValue="true"
             android:persistent="false" />
 
-        <SeekBarPreference
+        <com.android.settingslib.widget.SliderPreference
             android:key="edge_light_intensity"
             android:title="@string/edge_light_intensity_title"
             android:max="100"
             app:min="20"
-            app:showSeekBarValue="true"
             android:persistent="false" />
 
     </PreferenceCategory>

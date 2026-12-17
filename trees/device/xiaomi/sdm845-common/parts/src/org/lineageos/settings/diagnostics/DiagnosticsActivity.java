@@ -7,7 +7,6 @@
 package org.lineageos.settings.diagnostics;
 
 import android.os.Bundle;
-import android.view.MenuItem;
 
 import com.android.settingslib.collapsingtoolbar.CollapsingToolbarBaseActivity;
 
@@ -21,14 +20,5 @@ public class DiagnosticsActivity extends CollapsingToolbarBaseActivity {
         getSupportFragmentManager().beginTransaction().replace(
                 com.android.settingslib.collapsingtoolbar.R.id.content_frame,
                 new DiagnosticsFragment(), TAG_DIAGNOSTICS).commit();
-    }
-
-    @Override
-    public boolean onOptionsItemSelected(MenuItem item) {
-        if (item.getItemId() == android.R.id.home) {
-            getOnBackPressedDispatcher().onBackPressed();
-            return true;
-        }
-        return super.onOptionsItemSelected(item);
     }
 }

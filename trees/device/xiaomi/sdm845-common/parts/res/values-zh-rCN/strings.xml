@@ -86,13 +86,13 @@
 
     <!-- Device performance -->
     <string name="perf_hub_title">性能</string>
-    <string name="perf_hub_summary">内核预设、RAM Plus 与温控配置</string>
+    <string name="perf_hub_summary">内核预设、内存扩展与温控配置</string>
     <string name="perf_kernel_category">内核</string>
     <string name="perf_profile_title">内核性能预设</string>
     <string name="perf_profile_powersave">省电模式</string>
     <string name="perf_profile_balanced">均衡模式（默认）</string>
     <string name="perf_profile_performance">性能模式</string>
-    <string name="perf_zram_category">RAM Plus（内存扩展）</string>
+    <string name="perf_zram_category">内存扩展</string>
     <string name="zram_size_title">扩展容量</string>
     <string name="zram_size_off">关闭（0 GB）</string>
     <string name="zram_size_1g">1 GB</string>
@@ -125,8 +125,8 @@
     <string name="edge_light_intensity_title">光效亮度</string>
 
     <!-- Dynamic Bar -->
-    <string name="dynamic_bar_title">灵动胶囊 (Dynamic Bar)</string>
-    <string name="dynamic_bar_summary">在状态栏与锁屏显示实时活动交互胶囊</string>
+    <string name="dynamic_bar_title">灵动胶囊</string>
+    <string name="dynamic_bar_summary">状态栏与锁屏实时胶囊</string>
     <string name="dynamic_bar_enable_title">启用灵动胶囊</string>
     <string name="dynamic_bar_enable_summary">将实时活动、媒体与系统状态聚合为顶部交互胶囊</string>
     <string name="dynamic_bar_lockscreen_category">锁屏显示</string>
@@ -156,104 +156,18 @@
     <string name="dynamic_bar_events_system_category">系统与通知</string>
     <string name="dynamic_bar_footer_summary">实时活动胶囊会在状态栏与锁屏以紧凑形式展示进行中的事件，点击胶囊可展开快捷控制卡片。</string>
 
-    <!-- Routines -->
-    <string name="routines_title">自动化规则 (Routines)</string>
-    <string name="routines_summary">按时间、电量、充电或网络条件自动执行系统操作</string>
-    <string name="routines_enable_title">启用自动化规则</string>
-    <string name="routines_enable_summary">在后台按已启用的规则自动执行系统操作</string>
-    <string name="routines_actions_category_title">创建规则</string>
-    <string name="routines_add_title">新建规则</string>
-    <string name="routines_add_summary">自定义触发条件与执行动作</string>
-    <string name="routines_templates_title">预设模板</string>
-    <string name="routines_templates_summary">一键添加常用自动化规则</string>
-    <string name="routines_list_category_title">我的规则</string>
-    <string name="routines_empty_title">暂无自动化规则</string>
-    <string name="routines_empty_summary">点击上方「新建规则」或「预设模板」开始使用</string>
-    <string name="routines_untitled">未命名规则</string>
-    <string name="routines_item_summary">%1$d 个触发条件 · %2$d 个动作 · 点击可删除</string>
-    <string name="routines_delete">删除</string>
-    <string name="routines_delete_confirm">确定删除这条自动化规则吗？</string>
-    <string name="routines_added_toast">已添加规则</string>
-    <string name="routines_name_hint">规则名称（留空自动命名）</string>
-    <string name="routines_trigger_label">当（触发条件）</string>
-    <string name="routines_action_label">则（执行动作）</string>
-    <string name="routines_param_time_hint">时间（HH:MM，如 23:00）</string>
-    <string name="routines_param_percent_hint">百分比（0-100）</string>
-    <string name="routines_tpl_night_mode">夜间睡眠（23:00 → 勿扰 + 深色模式）</string>
-    <string name="routines_tpl_low_battery">低电量省电（电量 &lt; 20% → 省电模式）</string>
-    <string name="routines_tpl_charging_sync">充电自动同步（开始充电 → 开启自动同步）</string>
-    <string name="routines_tpl_bt_volume">蓝牙连接调音（蓝牙连接 → 媒体音量 60%）</string>
-    <string name="routines_footer_summary">可在快捷设置中添加「自动化规则」磁贴：点击立即手动运行已启用的规则，长按直达本页面。</string>
-
-    <string-array name="routines_trigger_labels">
-        <item>定时触发 (HH:MM)</item>
-        <item>开始充电</item>
-        <item>断开充电</item>
-        <item>电量低于 (%)</item>
-        <item>电量高于 (%)</item>
-        <item>Wi-Fi 已连接</item>
-        <item>Wi-Fi 已断开</item>
-        <item>蓝牙已连接</item>
-        <item>蓝牙已断开</item>
-        <item>耳机已插入</item>
-        <item>屏幕熄灭</item>
-    </string-array>
-
-    <string-array name="routines_action_labels">
-        <item>开启勿扰模式</item>
-        <item>关闭勿扰模式</item>
-        <item>开启深色模式</item>
-        <item>关闭深色模式</item>
-        <item>开启 Wi-Fi</item>
-        <item>关闭 Wi-Fi</item>
-        <item>开启蓝牙</item>
-        <item>关闭蓝牙</item>
-        <item>开启省电模式</item>
-        <item>关闭省电模式</item>
-        <item>开启自动旋转</item>
-        <item>关闭自动旋转</item>
-        <item>开启自动同步</item>
-        <item>关闭自动同步</item>
-        <item>开启 NFC</item>
-        <item>关闭 NFC</item>
-        <item>响铃模式设为静音</item>
-        <item>响铃模式设为振动</item>
-        <item>响铃模式设为响铃</item>
-        <item>设置媒体音量 (%)</item>
-        <item>设置屏幕亮度 (%)</item>
-    </string-array>
-
-    <!-- Icon shape -->
-    <string name="icon_shape_title">图标形状</string>
-    <string name="icon_shape_summary">自定义系统自适应图标形状</string>
-    <string name="icon_shape_section_title">选择图标形状</string>
-    <string name="icon_shape_current_badge">当前：%1$s</string>
-    <string name="icon_shape_circle">圆形</string>
-    <string name="icon_shape_rounded_rect">圆角方形</string>
-    <string name="icon_shape_squircle">方圆形</string>
-    <string name="icon_shape_pebble">鹅卵石</string>
-    <string name="icon_shape_teardrop">水滴</string>
-    <string name="icon_shape_preview_phone">电话</string>
-    <string name="icon_shape_preview_messages">信息</string>
-    <string name="icon_shape_preview_camera">相机</string>
-    <string name="icon_shape_preview_browser">浏览器</string>
-    <string name="icon_shape_preview_photos">相册</string>
-    <string name="icon_shape_preview_settings">设置</string>
-    <string name="icon_shape_footer_summary">将全局应用于桌面、设置与通知中的自适应图标。部分桌面可能需要片刻刷新图标缓存。</string>
-    <string name="icon_shape_apply_failed">无法应用图标形状</string>
-
     <!-- Device diagnostics -->
     <string name="diag_title">设备诊断</string>
     <string name="diag_summary">硬件实时状态与交互式自检</string>
+    <string name="diag_telemetry_section_title">实时硬件状态</string>
     <string name="diag_label_battery">电池状态</string>
     <string name="diag_label_soc">处理器与 GPU</string>
     <string name="diag_label_memory">内存与 ZRAM</string>
     <string name="diag_label_storage">内部存储</string>
     <string name="diag_cpu_freq_format">小核 %1$d MHz · 大核 %2$d MHz</string>
-    <string name="diag_gpu_freq_format">Adreno 630 · %1$d MHz</string>
-    <string name="diag_soc_label">高通骁龙 845 · Adreno 630</string>
+    <string name="diag_cpu_gpu_freq_format">小核 %1$d MHz · 大核 %2$d MHz · GPU %3$d MHz</string>
     <string name="diag_mem_format">已用 %1$.2f / %2$.2f GB · ZRAM %3$d MB</string>
-    <string name="diag_storage_format">已用 %1$.1f / %2$.1f GB</string>
+    <string name="diag_storage_pct_format">已用 %1$.1f / %2$.1f GB (%3$d%%)</string>
     <string name="diag_batt_charging">充电中</string>
     <string name="diag_batt_full">已充满</string>
     <string name="diag_batt_discharging">放电中</string>
@@ -262,8 +176,9 @@
     <string name="diag_batt_health_overheat">过热</string>
     <string name="diag_batt_health_cold">过冷</string>
     <string name="diag_tests_section_title">硬件自检</string>
-    <string name="diag_passed_summary">已通过 %1$d / %2$d</string>
-    <string name="diag_reset_results">重置</string>
+    <string name="diag_tests_category_header">%1$s · 已通过 %2$d / %3$d</string>
+    <string name="diag_test_row_summary">%1$s · %2$s</string>
+    <string name="diag_reset_results">重置自检记录</string>
     <string name="diag_results_cleared">已清除自检记录</string>
     <string name="diag_status_untested">未测</string>
     <string name="diag_status_pass">正常</string>

@@ -14,7 +14,6 @@ import android.content.IntentFilter;
 import android.content.SharedPreferences;
 import android.content.res.Configuration;
 import android.graphics.Typeface;
-import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
 import android.hardware.Sensor;
 import android.hardware.SensorEvent;
@@ -36,44 +35,40 @@ import android.os.StatFs;
 import android.os.VibrationEffect;
 import android.os.Vibrator;
 import android.os.VibratorManager;
-import android.text.TextUtils;
 import android.util.Log;
 import android.util.TypedValue;
 import android.view.Gravity;
-import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
-import android.widget.GridLayout;
-import android.widget.ImageView;
 import android.widget.LinearLayout;
-import android.widget.ProgressBar;
 import android.widget.TextView;
 import android.widget.Toast;
 
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.annotation.ColorInt;
-import androidx.annotation.DrawableRes;
-import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.annotation.StringRes;
 import androidx.appcompat.app.AlertDialog;
-import androidx.fragment.app.Fragment;
+import androidx.preference.Preference;
+import androidx.preference.PreferenceCategory;
+
+import com.android.settingslib.widget.TopIntroPreference;
 
 import org.lineageos.settings.R;
 import org.lineageos.settings.perf.PerformanceUtils;
+import org.lineageos.settings.widget.PartsBasePreferenceFragment;
 
 import java.io.BufferedReader;
 import java.io.FileReader;
 import java.io.IOException;
-import java.util.HashMap;
 import java.util.Locale;
-import java.util.Map;
 
 /**
  * Material 3 Expressive hardware diagnostics dashboard and interactive self-test suite.
  */
-public class DiagnosticsFragment extends Fragment {
+public class DiagnosticsFragment extends PartsBasePreferenceFragment
+        implements Preference.OnPreferenceClickListener {
 
     private static final String TAG = "DiagnosticsFragment";
     private static final String PREFS_NAME = "device_diagnostics_results";
@@ -82,6 +77,14 @@ public class DiagnosticsFragment extends Fragment {
     private static final int STATUS_UNTESTED = 0;
     private static final int STATUS_PASS = 1;
     private static final int STATUS_FAIL = 2;
+
+    private static final String KEY_INTRO = "diag_device_intro";
+    private static final String KEY_BATTERY = "diag_battery";
+    private static final String KEY_SOC = "diag_soc";
+    private static final String KEY_MEMORY = "diag_memory";
+    private static final String KEY_STORAGE = "diag_storage";
+    private static final String KEY_TESTS_CATEGORY = "diag_tests_category";
+    private static final String KEY_RESET = "diag_reset_results";
 
     private static final String TEST_DISPLAY = "display";
     private static final String TEST_TOUCH = "touch";
@@ -92,48 +95,34 @@ public class DiagnosticsFragment extends Fragment {
 
     private static final class TestSpec {
         final String key;
-        @DrawableRes final int iconRes;
-        @StringRes final int titleRes;
+        final String prefKey;
         @StringRes final int subtitleRes;
 
-        TestSpec(String key, @DrawableRes int iconRes, @StringRes int titleRes,
-                @StringRes int subtitleRes) {
+        TestSpec(String key, String prefKey, @StringRes int subtitleRes) {
             this.key = key;
-            this.iconRes = iconRes;
-            this.titleRes = titleRes;
+            this.prefKey = prefKey;
             this.subtitleRes = subtitleRes;
         }
     }
 
     private static final TestSpec[] TEST_SPECS = {
-        new TestSpec(TEST_DISPLAY, R.drawable.ic_diag_display,
-                R.string.diag_test_display_title, R.string.diag_test_display_sub),
-        new TestSpec(TEST_TOUCH, R.drawable.ic_diag_touch,
-                R.string.diag_test_touch_title, R.string.diag_test_touch_sub),
-        new TestSpec(TEST_AUDIO, R.drawable.ic_diag_audio,
-                R.string.diag_test_audio_title, R.string.diag_test_audio_sub),
-        new TestSpec(TEST_VIBRATE, R.drawable.ic_diag_vibrate,
-                R.string.diag_test_vibrate_title, R.string.diag_test_vibrate_sub),
-        new TestSpec(TEST_SENSORS, R.drawable.ic_diag_sensors,
-                R.string.diag_test_sensors_title, R.string.diag_test_sensors_sub),
-        new TestSpec(TEST_TORCH, R.drawable.ic_diag_torch,
-                R.string.diag_test_torch_title, R.string.diag_test_torch_sub),
+        new TestSpec(TEST_DISPLAY, "diag_test_display", R.string.diag_test_display_sub),
+        new TestSpec(TEST_TOUCH, "diag_test_touch", R.string.diag_test_touch_sub),
+        new TestSpec(TEST_AUDIO, "diag_test_audio", R.string.diag_test_audio_sub),
+        new TestSpec(TEST_VIBRATE, "diag_test_vibrate", R.string.diag_test_vibrate_sub),
+        new TestSpec(TEST_SENSORS, "diag_test_sensors", R.string.diag_test_sensors_sub),
+        new TestSpec(TEST_TORCH, "diag_test_torch", R.string.diag_test_torch_sub),
     };
 
     private final Handler mHandler = new Handler(Looper.getMainLooper());
-    private final Map<String, TextView> mBadgeViews = new HashMap<>();
 
     private SharedPreferences mPrefs;
-    private TextView mDeviceHeader;
-    private TextView mBatteryPrimary;
-    private TextView mBatterySecondary;
-    private TextView mCpuPrimary;
-    private TextView mCpuSecondary;
-    private TextView mMemPrimary;
-    private ProgressBar mMemProgress;
-    private TextView mStoragePrimary;
-    private ProgressBar mStorageProgress;
-    private TextView mSummaryPill;
+    private Preference mBatteryPref;
+    private Preference mSocPref;
+    private Preference mMemoryPref;
+    private Preference mStoragePref;
+    private PreferenceCategory mTestsCategory;
+    private Preference mResetPref;
 
     private String mPendingActivityTestKey;
     private ActivityResultLauncher<Intent> mTestLauncher;
@@ -166,49 +155,36 @@ public class DiagnosticsFragment extends Fragment {
                 });
     }
 
-    @Nullable
     @Override
-    public View onCreateView(@NonNull LayoutInflater inflater, @Nullable ViewGroup container,
-            @Nullable Bundle savedInstanceState) {
-        return inflater.inflate(R.layout.diagnostics_fragment, container, false);
-    }
-
-    @Override
-    public void onViewCreated(@NonNull View view, @Nullable Bundle savedInstanceState) {
-        super.onViewCreated(view, savedInstanceState);
+    public void onCreatePreferences(Bundle savedInstanceState, String rootKey) {
+        setPreferencesFromResource(R.xml.diagnostics_settings, rootKey);
         Context context = requireContext();
         mPrefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
 
-        View overviewCard = view.findViewById(R.id.diag_overview_card);
-        applyRoundedBg(overviewCard, resolveSurfaceContainerColor(context), 28f, 0, 0f);
+        TopIntroPreference intro = findPreference(KEY_INTRO);
+        if (intro != null) {
+            intro.setTitle(String.format(Locale.US, "%s (%s) · Android %s",
+                    Build.MODEL, Build.DEVICE, Build.VERSION.RELEASE));
+        }
 
-        mDeviceHeader = view.findViewById(R.id.diag_device_header);
-        mDeviceHeader.setText(String.format(Locale.US, "%s (%s) · Android %s",
-                Build.MODEL, Build.DEVICE, Build.VERSION.RELEASE));
+        mBatteryPref = findPreference(KEY_BATTERY);
+        mSocPref = findPreference(KEY_SOC);
+        mMemoryPref = findPreference(KEY_MEMORY);
+        mStoragePref = findPreference(KEY_STORAGE);
+        mTestsCategory = findPreference(KEY_TESTS_CATEGORY);
+        mResetPref = findPreference(KEY_RESET);
 
-        mBatteryPrimary = view.findViewById(R.id.diag_battery_primary);
-        mBatterySecondary = view.findViewById(R.id.diag_battery_secondary);
-        mCpuPrimary = view.findViewById(R.id.diag_cpu_primary);
-        mCpuSecondary = view.findViewById(R.id.diag_cpu_secondary);
-        mMemPrimary = view.findViewById(R.id.diag_mem_primary);
-        mMemProgress = view.findViewById(R.id.diag_mem_progress);
-        mStoragePrimary = view.findViewById(R.id.diag_storage_primary);
-        mStorageProgress = view.findViewById(R.id.diag_storage_progress);
+        for (TestSpec spec : TEST_SPECS) {
+            Preference pref = findPreference(spec.prefKey);
+            if (pref != null) {
+                pref.setOnPreferenceClickListener(this);
+            }
+        }
+        if (mResetPref != null) {
+            mResetPref.setOnPreferenceClickListener(this);
+        }
 
-        mSummaryPill = view.findViewById(R.id.diag_summary_pill);
-        applyRoundedBg(mSummaryPill, resolvePrimaryContainerColor(context), 14f, 0, 0f);
-        mSummaryPill.setTextColor(resolveOnPrimaryContainerColor(context));
-
-        TextView resetBtn = view.findViewById(R.id.diag_reset_results);
-        resetBtn.setOnClickListener(v -> {
-            mPrefs.edit().clear().apply();
-            refreshTestBadges();
-            Toast.makeText(context, R.string.diag_results_cleared, Toast.LENGTH_SHORT).show();
-        });
-
-        GridLayout grid = view.findViewById(R.id.diag_tests_grid);
-        buildTestsGrid(context, grid);
-        refreshTestBadges();
+        refreshTestSummaries();
         refreshLiveTelemetry();
     }
 
@@ -225,100 +201,25 @@ public class DiagnosticsFragment extends Fragment {
         mHandler.removeCallbacks(mRefreshRunnable);
     }
 
-    private void buildTestsGrid(Context context, GridLayout grid) {
-        grid.removeAllViews();
-        mBadgeViews.clear();
-        int margin = dp(context, 6);
-        int pad = dp(context, 14);
-        int iconSize = dp(context, 24);
-        int iconBgSize = dp(context, 40);
-        int surfaceColor = resolveSurfaceContainerColor(context);
-        int outlineColor = resolveOutlineColor(context);
-        int iconCircleColor = resolvePrimaryContainerColor(context);
-        int iconTintColor = resolveOnPrimaryContainerColor(context);
-        int textPrimary = resolveAttrColor(context, android.R.attr.textColorPrimary);
-        int textSecondary = resolveAttrColor(context, android.R.attr.textColorSecondary);
-
-        for (int i = 0; i < TEST_SPECS.length; i++) {
-            TestSpec spec = TEST_SPECS[i];
-
-            LinearLayout card = new LinearLayout(context);
-            card.setOrientation(LinearLayout.VERTICAL);
-            card.setPadding(pad, pad, pad, pad);
-            card.setClickable(true);
-            card.setFocusable(true);
-            applyRoundedBg(card, surfaceColor, 22f, outlineColor, 1f);
-
-            GridLayout.LayoutParams lp = new GridLayout.LayoutParams();
-            lp.width = 0;
-            lp.height = ViewGroup.LayoutParams.WRAP_CONTENT;
-            lp.rowSpec = GridLayout.spec(i / 2);
-            lp.columnSpec = GridLayout.spec(i % 2, 1f);
-            lp.setMargins(margin, margin, margin, margin);
-            card.setLayoutParams(lp);
-
-            LinearLayout topRow = new LinearLayout(context);
-            topRow.setOrientation(LinearLayout.HORIZONTAL);
-            topRow.setGravity(Gravity.CENTER_VERTICAL);
-
-            LinearLayout iconWrap = new LinearLayout(context);
-            iconWrap.setGravity(Gravity.CENTER);
-            iconWrap.setLayoutParams(new LinearLayout.LayoutParams(iconBgSize, iconBgSize));
-            applyRoundedBg(iconWrap, iconCircleColor, 20f, 0, 0f);
-
-            ImageView icon = new ImageView(context);
-            icon.setLayoutParams(new LinearLayout.LayoutParams(iconSize, iconSize));
-            Drawable d = context.getDrawable(spec.iconRes);
-            if (d != null) {
-                d = d.mutate();
-                d.setTint(iconTintColor);
-                icon.setImageDrawable(d);
+    @Override
+    public boolean onPreferenceClick(Preference preference) {
+        String key = preference.getKey();
+        if (KEY_RESET.equals(key)) {
+            if (mPrefs != null) {
+                mPrefs.edit().clear().apply();
             }
-            iconWrap.addView(icon);
-
-            View spacer = new View(context);
-            spacer.setLayoutParams(new LinearLayout.LayoutParams(0, 1, 1f));
-
-            TextView badge = new TextView(context);
-            badge.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11);
-            badge.setTypeface(null, Typeface.BOLD);
-            badge.setPadding(dp(context, 8), dp(context, 3), dp(context, 8), dp(context, 3));
-            mBadgeViews.put(spec.key, badge);
-
-            topRow.addView(iconWrap);
-            topRow.addView(spacer);
-            topRow.addView(badge);
-
-            TextView title = new TextView(context);
-            LinearLayout.LayoutParams titleLp = new LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-            titleLp.topMargin = dp(context, 12);
-            title.setLayoutParams(titleLp);
-            title.setText(spec.titleRes);
-            title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
-            title.setTypeface(null, Typeface.BOLD);
-            title.setTextColor(textPrimary);
-            title.setMaxLines(1);
-            title.setEllipsize(TextUtils.TruncateAt.END);
-
-            TextView sub = new TextView(context);
-            LinearLayout.LayoutParams subLp = new LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-            subLp.topMargin = dp(context, 2);
-            sub.setLayoutParams(subLp);
-            sub.setText(spec.subtitleRes);
-            sub.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
-            sub.setTextColor(textSecondary);
-            sub.setMaxLines(2);
-            sub.setEllipsize(TextUtils.TruncateAt.END);
-
-            card.addView(topRow);
-            card.addView(title);
-            card.addView(sub);
-            card.setOnClickListener(v -> launchTest(spec.key));
-
-            grid.addView(card);
+            refreshTestSummaries();
+            Toast.makeText(requireContext(), R.string.diag_results_cleared,
+                    Toast.LENGTH_SHORT).show();
+            return true;
         }
+        for (TestSpec spec : TEST_SPECS) {
+            if (spec.prefKey.equals(key)) {
+                launchTest(spec.key);
+                return true;
+            }
+        }
+        return false;
     }
 
     private void launchTest(String key) {
@@ -669,7 +570,7 @@ public class DiagnosticsFragment extends Fragment {
         tv.setTypeface(null, Typeface.BOLD);
         tv.setTextColor(resolveOnPrimaryContainerColor(context));
         tv.setPadding(dp(context, 12), dp(context, 10), dp(context, 12), dp(context, 10));
-        applyRoundedBg(tv, resolvePrimaryContainerColor(context), 16f, 0, 0f);
+        applyRoundedBg(tv, resolvePrimaryContainerColor(context), 16f);
         tv.setClickable(true);
         tv.setFocusable(true);
         return tv;
@@ -679,102 +580,100 @@ public class DiagnosticsFragment extends Fragment {
         if (mPrefs != null) {
             mPrefs.edit().putInt(key, status).apply();
         }
-        refreshTestBadges();
+        refreshTestSummaries();
     }
 
-    private void refreshTestBadges() {
+    private void refreshTestSummaries() {
         Context context = requireContext();
-        boolean night = isNightMode(context);
         int passedCount = 0;
 
         for (TestSpec spec : TEST_SPECS) {
-            TextView badge = mBadgeViews.get(spec.key);
-            if (badge == null) {
+            Preference pref = findPreference(spec.prefKey);
+            if (pref == null) {
                 continue;
             }
             int status = mPrefs != null ? mPrefs.getInt(spec.key, STATUS_UNTESTED) : STATUS_UNTESTED;
+            int statusRes;
             if (status == STATUS_PASS) {
                 passedCount++;
-                badge.setText(R.string.diag_status_pass);
-                badge.setTextColor(night ? 0xFF6DD58C : 0xFF146C2E);
-                applyRoundedBg(badge, night ? 0xFF0F5223 : 0xFFC4EED0, 12f, 0, 0f);
+                statusRes = R.string.diag_status_pass;
             } else if (status == STATUS_FAIL) {
-                badge.setText(R.string.diag_status_fail);
-                badge.setTextColor(night ? 0xFFF2B8B5 : 0xFFB3261E);
-                applyRoundedBg(badge, night ? 0xFF8C1D18 : 0xFFF9DEDC, 12f, 0, 0f);
+                statusRes = R.string.diag_status_fail;
             } else {
-                badge.setText(R.string.diag_status_untested);
-                badge.setTextColor(resolveAttrColor(context, android.R.attr.textColorSecondary));
-                applyRoundedBg(badge, resolveOutlineColor(context), 12f, 0, 0f);
+                statusRes = R.string.diag_status_untested;
             }
+            pref.setSummary(getString(R.string.diag_test_row_summary,
+                    getString(statusRes), getString(spec.subtitleRes)));
         }
-        mSummaryPill.setText(getString(R.string.diag_passed_summary,
-                passedCount, TEST_SPECS.length));
+
+        if (mTestsCategory != null) {
+            mTestsCategory.setTitle(getString(R.string.diag_tests_category_header,
+                    getString(R.string.diag_tests_section_title),
+                    passedCount, TEST_SPECS.length));
+        }
     }
 
     private void refreshLiveTelemetry() {
         Context context = requireContext();
 
         // 1. Battery
-        Intent batt = context.registerReceiver(null, new IntentFilter(Intent.ACTION_BATTERY_CHANGED));
-        BatteryManager bm = context.getSystemService(BatteryManager.class);
-        int level = batt != null ? batt.getIntExtra(BatteryManager.EXTRA_LEVEL, -1) : -1;
-        int scale = batt != null ? batt.getIntExtra(BatteryManager.EXTRA_SCALE, 100) : 100;
-        int pct = (level >= 0 && scale > 0) ? (level * 100 / scale) : 0;
-        int tempTenths = batt != null ? batt.getIntExtra(BatteryManager.EXTRA_TEMPERATURE, 0) : 0;
-        int voltageMv = batt != null ? batt.getIntExtra(BatteryManager.EXTRA_VOLTAGE, 0) : 0;
-        int status = batt != null ? batt.getIntExtra(BatteryManager.EXTRA_STATUS, -1) : -1;
-        int health = batt != null ? batt.getIntExtra(BatteryManager.EXTRA_HEALTH, -1) : -1;
-        int currentMa = 0;
-        if (bm != null) {
-            int rawUa = bm.getIntProperty(BatteryManager.BATTERY_PROPERTY_CURRENT_NOW);
-            if (rawUa != Integer.MIN_VALUE) {
-                currentMa = Math.abs(rawUa) > 10000 ? (rawUa / 1000) : rawUa;
-            }
+        if (mBatteryPref != null) {
+            Intent batt = context.registerReceiver(null,
+                    new IntentFilter(Intent.ACTION_BATTERY_CHANGED));
+            int level = batt != null ? batt.getIntExtra(BatteryManager.EXTRA_LEVEL, -1) : -1;
+            int scale = batt != null ? batt.getIntExtra(BatteryManager.EXTRA_SCALE, 100) : 100;
+            int pct = (level >= 0 && scale > 0) ? (level * 100 / scale) : 0;
+            int tempTenths = batt != null ? batt.getIntExtra(BatteryManager.EXTRA_TEMPERATURE, 0) : 0;
+            int voltageMv = batt != null ? batt.getIntExtra(BatteryManager.EXTRA_VOLTAGE, 0) : 0;
+            int status = batt != null ? batt.getIntExtra(BatteryManager.EXTRA_STATUS, -1) : -1;
+            int health = batt != null ? batt.getIntExtra(BatteryManager.EXTRA_HEALTH, -1) : -1;
+            mBatteryPref.setSummary(String.format(Locale.US, "%d%% · %.1f°C · %s · %d mV · %s",
+                    pct, tempTenths / 10f, batteryStatusLabel(context, status),
+                    voltageMv, batteryHealthLabel(context, health)));
         }
-        mBatteryPrimary.setText(String.format(Locale.US, "%d%% · %.1f°C · %s",
-                pct, tempTenths / 10f, batteryStatusLabel(context, status)));
-        mBatterySecondary.setText(String.format(Locale.US, "%d mV · %d mA · %s",
-                voltageMv, currentMa, batteryHealthLabel(context, health)));
 
         // 2. CPU / GPU
-        int littleMhz = readKhzAsMhz("/sys/devices/system/cpu/cpu0/cpufreq/scaling_cur_freq");
-        int bigMhz = readKhzAsMhz("/sys/devices/system/cpu/cpu4/cpufreq/scaling_cur_freq");
-        int gpuMhz = readHzAsMhz("/sys/class/kgsl/kgsl-3d0/gpuclk");
-        mCpuPrimary.setText(getString(R.string.diag_cpu_freq_format, littleMhz, bigMhz));
-        if (gpuMhz > 0) {
-            mCpuSecondary.setText(getString(R.string.diag_gpu_freq_format, gpuMhz));
-        } else {
-            mCpuSecondary.setText(getString(R.string.diag_soc_label));
+        if (mSocPref != null) {
+            int littleMhz = readKhzAsMhz("/sys/devices/system/cpu/cpu0/cpufreq/scaling_cur_freq");
+            int bigMhz = readKhzAsMhz("/sys/devices/system/cpu/cpu4/cpufreq/scaling_cur_freq");
+            int gpuMhz = readHzAsMhz("/sys/class/kgsl/kgsl-3d0/gpuclk");
+            if (gpuMhz > 0) {
+                mSocPref.setSummary(getString(R.string.diag_cpu_gpu_freq_format,
+                        littleMhz, bigMhz, gpuMhz));
+            } else {
+                mSocPref.setSummary(getString(R.string.diag_cpu_freq_format, littleMhz, bigMhz));
+            }
         }
 
         // 3. RAM & ZRAM
-        ActivityManager am = context.getSystemService(ActivityManager.class);
-        if (am != null) {
-            ActivityManager.MemoryInfo mi = new ActivityManager.MemoryInfo();
-            am.getMemoryInfo(mi);
-            double totalGb = mi.totalMem / (1024.0 * 1024.0 * 1024.0);
-            double usedGb = (mi.totalMem - mi.availMem) / (1024.0 * 1024.0 * 1024.0);
-            long swapMb = PerformanceUtils.getActiveSwapMb();
-            int memPct = mi.totalMem > 0
-                    ? (int) Math.round(((mi.totalMem - mi.availMem) * 100.0) / mi.totalMem) : 0;
-            mMemPrimary.setText(getString(R.string.diag_mem_format, usedGb, totalGb, swapMb));
-            mMemProgress.setProgress(Math.max(0, Math.min(100, memPct)));
+        if (mMemoryPref != null) {
+            ActivityManager am = context.getSystemService(ActivityManager.class);
+            if (am != null) {
+                ActivityManager.MemoryInfo mi = new ActivityManager.MemoryInfo();
+                am.getMemoryInfo(mi);
+                double totalGb = mi.totalMem / (1024.0 * 1024.0 * 1024.0);
+                double usedGb = (mi.totalMem - mi.availMem) / (1024.0 * 1024.0 * 1024.0);
+                long swapMb = PerformanceUtils.getActiveSwapMb();
+                mMemoryPref.setSummary(getString(R.string.diag_mem_format,
+                        usedGb, totalGb, swapMb));
+            }
         }
 
         // 4. Storage
-        try {
-            StatFs stat = new StatFs(Environment.getDataDirectory().getPath());
-            long totalBytes = stat.getTotalBytes();
-            long freeBytes = stat.getAvailableBytes();
-            long usedBytes = totalBytes - freeBytes;
-            double totalGb = totalBytes / (1024.0 * 1024.0 * 1024.0);
-            double usedGb = usedBytes / (1024.0 * 1024.0 * 1024.0);
-            int stPct = totalBytes > 0 ? (int) Math.round((usedBytes * 100.0) / totalBytes) : 0;
-            mStoragePrimary.setText(getString(R.string.diag_storage_format, usedGb, totalGb));
-            mStorageProgress.setProgress(Math.max(0, Math.min(100, stPct)));
-        } catch (Exception e) {
-            Log.w(TAG, "Failed to query storage stats", e);
+        if (mStoragePref != null) {
+            try {
+                StatFs stat = new StatFs(Environment.getDataDirectory().getPath());
+                long totalBytes = stat.getTotalBytes();
+                long freeBytes = stat.getAvailableBytes();
+                long usedBytes = totalBytes - freeBytes;
+                double totalGb = totalBytes / (1024.0 * 1024.0 * 1024.0);
+                double usedGb = usedBytes / (1024.0 * 1024.0 * 1024.0);
+                int pct = totalBytes > 0 ? (int) Math.round((usedBytes * 100.0) / totalBytes) : 0;
+                mStoragePref.setSummary(getString(R.string.diag_storage_pct_format,
+                        usedGb, totalGb, pct));
+            } catch (Exception e) {
+                Log.w(TAG, "Failed to query storage stats", e);
+            }
         }
     }
 
@@ -826,16 +725,12 @@ public class DiagnosticsFragment extends Fragment {
         }
     }
 
-    private static void applyRoundedBg(View view, @ColorInt int fillColor, float cornerRadiusDp,
-            @ColorInt int strokeColor, float strokeWidthDp) {
+    private static void applyRoundedBg(View view, @ColorInt int fillColor, float cornerRadiusDp) {
         Context context = view.getContext();
         GradientDrawable bg = new GradientDrawable();
         bg.setShape(GradientDrawable.RECTANGLE);
         bg.setCornerRadius(dp(context, cornerRadiusDp));
         bg.setColor(fillColor);
-        if (strokeWidthDp > 0f) {
-            bg.setStroke(dp(context, strokeWidthDp), strokeColor);
-        }
         view.setBackground(bg);
     }
 
@@ -843,13 +738,6 @@ public class DiagnosticsFragment extends Fragment {
         int mask = context.getResources().getConfiguration().uiMode
                 & Configuration.UI_MODE_NIGHT_MASK;
         return mask == Configuration.UI_MODE_NIGHT_YES;
-    }
-
-    @ColorInt
-    private static int resolveSurfaceContainerColor(Context context) {
-        return context.getColor(isNightMode(context)
-                ? android.R.color.system_neutral1_800
-                : android.R.color.system_neutral1_50);
     }
 
     @ColorInt
@@ -864,23 +752,6 @@ public class DiagnosticsFragment extends Fragment {
         return context.getColor(isNightMode(context)
                 ? android.R.color.system_accent1_100
                 : android.R.color.system_accent1_900);
-    }
-
-    @ColorInt
-    private static int resolveOutlineColor(Context context) {
-        return context.getColor(isNightMode(context)
-                ? android.R.color.system_neutral2_700
-                : android.R.color.system_neutral2_200);
-    }
-
-    @ColorInt
-    private static int resolveAttrColor(Context context, int attr) {
-        TypedValue tv = new TypedValue();
-        context.getTheme().resolveAttribute(attr, tv, true);
-        if (tv.resourceId != 0) {
-            return context.getColor(tv.resourceId);
-        }
-        return tv.data;
     }
 
     private static int dp(Context context, float value) {

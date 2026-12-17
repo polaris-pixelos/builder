@@ -20,13 +20,12 @@
 | `packages/apps/Settings` | `0003-Settings-move-Spoofing-to-Security-and-Privacy.patch` | 本地 (`polaris-pixelos`) | 将「伪装 (`Spoofing`)」从开发者选项移至「设置 → 安全与隐私 → 更多安全与隐私设置」，关闭开发者选项也可访问与搜索。 |
 | `packages/apps/Settings` | `0004-Settings-polish-M3-card-grouping-for-sound-and-spoofing.patch` | 本地 (`polaris-pixelos`) | 为「声音与振动」底部新增「音效」分类独立承载杜比全景声，并将「伪装」页底部「恢复默认设置」收入无标题独立卡片组。 |
 
-## 可选体验增强补丁（3 枚，源自 AxionOS）
+## 可选体验增强补丁（2 枚，源自 AxionOS）
 
 | 目标仓库 | 补丁文件 | 上游来源 | 原因与作用 |
 | :--- | :--- | :--- | :--- |
 | `frameworks/base` | `0003-SystemUI-add-EdgeLight-notification-edge-glow.patch` | `AxionAOSP` 移植适配 | 新增息屏通知边缘流光（EdgeLight），支持颜色模式、自定义色、扩散与亮度调节。 |
 | `frameworks/base` | `0004-SystemUI-add-Axion-Dynamic-Bar.patch` | `AxionAOSP` 移植适配 | 新增状态栏/锁屏动态胶囊（Dynamic Bar），支持媒体、计时、充电、蓝牙、热点等实时事件。 |
-| `frameworks/base` | `0005-SystemUI-add-Axion-Routines.patch` | `AxionAOSP` 移植适配 | 新增免 Root 自动化规则引擎（Routines）与 QS 快捷磁贴，支持 11 类触发器与 21 类动作。 |
 
 ## 为什么没有沿用 `<4.14` 时代的 `system/bpf` / `system/core` 补丁？
 

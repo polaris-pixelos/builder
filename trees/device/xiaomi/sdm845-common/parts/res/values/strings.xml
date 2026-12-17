@@ -136,7 +136,7 @@
 
     <!-- Dynamic Bar -->
     <string name="dynamic_bar_title">Dynamic Bar</string>
-    <string name="dynamic_bar_summary">Live activity pill in status bar and lock screen</string>
+    <string name="dynamic_bar_summary">Live status bar &amp; lock screen pill</string>
     <string name="dynamic_bar_enable_title">Enable Dynamic Bar</string>
     <string name="dynamic_bar_enable_summary">Show live ongoing activities as an interactive pill</string>
     <string name="dynamic_bar_lockscreen_category">Lock screen</string>
@@ -166,104 +166,18 @@
     <string name="dynamic_bar_events_system_category">System &amp; notifications</string>
     <string name="dynamic_bar_footer_summary">Dynamic Bar displays live activities as a compact status bar and lockscreen pill. Tap the pill to expand quick controls.</string>
 
-    <!-- Routines -->
-    <string name="routines_title">Routines</string>
-    <string name="routines_summary">Automate system toggles and actions based on triggers</string>
-    <string name="routines_enable_title">Enable Routines</string>
-    <string name="routines_enable_summary">Run enabled automation rules automatically in the background</string>
-    <string name="routines_actions_category_title">Create</string>
-    <string name="routines_add_title">New routine</string>
-    <string name="routines_add_summary">Pick a trigger and action to add a custom rule</string>
-    <string name="routines_templates_title">Quick templates</string>
-    <string name="routines_templates_summary">Add ready-to-use automation presets</string>
-    <string name="routines_list_category_title">My routines</string>
-    <string name="routines_empty_title">No routines yet</string>
-    <string name="routines_empty_summary">Tap New routine or Quick templates above to get started</string>
-    <string name="routines_untitled">Untitled routine</string>
-    <string name="routines_item_summary">%1$d trigger(s) · %2$d action(s) · Tap to delete</string>
-    <string name="routines_delete">Delete</string>
-    <string name="routines_delete_confirm">Delete this routine?</string>
-    <string name="routines_added_toast">Routine added</string>
-    <string name="routines_name_hint">Routine name (optional)</string>
-    <string name="routines_trigger_label">When (Trigger)</string>
-    <string name="routines_action_label">Then (Action)</string>
-    <string name="routines_param_time_hint">Time (HH:MM, e.g. 23:00)</string>
-    <string name="routines_param_percent_hint">Percent (0-100)</string>
-    <string name="routines_tpl_night_mode">Night sleep mode (23:00 -> DND + Dark mode)</string>
-    <string name="routines_tpl_low_battery">Low battery saver (Battery &lt; 20% -> Battery Saver)</string>
-    <string name="routines_tpl_charging_sync">Charging sync (Plugged in -> Auto-sync On)</string>
-    <string name="routines_tpl_bt_volume">Bluetooth media volume (BT connected -> 60%)</string>
-    <string name="routines_footer_summary">Add the Routines tile in Quick Settings to run enabled rules with one tap, or long-press the tile to open this page.</string>
-
-    <string-array name="routines_trigger_labels">
-        <item>Time of day (HH:MM)</item>
-        <item>Charging started</item>
-        <item>Charging disconnected</item>
-        <item>Battery below (%)</item>
-        <item>Battery above (%)</item>
-        <item>Wi-Fi connected</item>
-        <item>Wi-Fi disconnected</item>
-        <item>Bluetooth connected</item>
-        <item>Bluetooth disconnected</item>
-        <item>Headphones connected</item>
-        <item>Screen turned off</item>
-    </string-array>
-
-    <string-array name="routines_action_labels">
-        <item>Turn on Do Not Disturb</item>
-        <item>Turn off Do Not Disturb</item>
-        <item>Turn on Dark mode</item>
-        <item>Turn off Dark mode</item>
-        <item>Turn on Wi-Fi</item>
-        <item>Turn off Wi-Fi</item>
-        <item>Turn on Bluetooth</item>
-        <item>Turn off Bluetooth</item>
-        <item>Turn on Battery Saver</item>
-        <item>Turn off Battery Saver</item>
-        <item>Turn on Auto-rotate</item>
-        <item>Turn off Auto-rotate</item>
-        <item>Turn on Auto-sync</item>
-        <item>Turn off Auto-sync</item>
-        <item>Turn on NFC</item>
-        <item>Turn off NFC</item>
-        <item>Set ringer to Silent</item>
-        <item>Set ringer to Vibrate</item>
-        <item>Set ringer to Normal</item>
-        <item>Set media volume (%)</item>
-        <item>Set screen brightness (%)</item>
-    </string-array>
-
-    <!-- Icon shape -->
-    <string name="icon_shape_title">Icon shape</string>
-    <string name="icon_shape_summary">Customize system adaptive icon shape</string>
-    <string name="icon_shape_section_title">Choose icon shape</string>
-    <string name="icon_shape_current_badge">Current: %1$s</string>
-    <string name="icon_shape_circle">Circle</string>
-    <string name="icon_shape_rounded_rect">Rounded rectangle</string>
-    <string name="icon_shape_squircle">Squircle</string>
-    <string name="icon_shape_pebble">Pebble</string>
-    <string name="icon_shape_teardrop">Teardrop</string>
-    <string name="icon_shape_preview_phone">Phone</string>
-    <string name="icon_shape_preview_messages">Messages</string>
-    <string name="icon_shape_preview_camera">Camera</string>
-    <string name="icon_shape_preview_browser">Browser</string>
-    <string name="icon_shape_preview_photos">Photos</string>
-    <string name="icon_shape_preview_settings">Settings</string>
-    <string name="icon_shape_footer_summary">Applies system-wide to adaptive icons across the home screen, Settings, and notifications. Some launchers may take a moment to refresh cached icons.</string>
-    <string name="icon_shape_apply_failed">Unable to apply icon shape</string>
-
     <!-- Device diagnostics -->
     <string name="diag_title">Device diagnostics</string>
     <string name="diag_summary">Live hardware telemetry and self-tests</string>
+    <string name="diag_telemetry_section_title">Live hardware status</string>
     <string name="diag_label_battery">Battery</string>
     <string name="diag_label_soc">Processor &amp; GPU</string>
     <string name="diag_label_memory">Memory &amp; ZRAM</string>
     <string name="diag_label_storage">Internal storage</string>
     <string name="diag_cpu_freq_format">Little %1$d MHz · Big %2$d MHz</string>
-    <string name="diag_gpu_freq_format">Adreno 630 · %1$d MHz</string>
-    <string name="diag_soc_label">Qualcomm Snapdragon 845 · Adreno 630</string>
+    <string name="diag_cpu_gpu_freq_format">Little %1$d MHz · Big %2$d MHz · GPU %3$d MHz</string>
     <string name="diag_mem_format">%1$.2f / %2$.2f GB · ZRAM %3$d MB</string>
-    <string name="diag_storage_format">%1$.1f / %2$.1f GB used</string>
+    <string name="diag_storage_pct_format">%1$.1f / %2$.1f GB used (%3$d%%)</string>
     <string name="diag_batt_charging">Charging</string>
     <string name="diag_batt_full">Full</string>
     <string name="diag_batt_discharging">Discharging</string>
@@ -272,8 +186,9 @@
     <string name="diag_batt_health_overheat">Overheat</string>
     <string name="diag_batt_health_cold">Cold</string>
     <string name="diag_tests_section_title">Hardware self-tests</string>
-    <string name="diag_passed_summary">%1$d / %2$d passed</string>
-    <string name="diag_reset_results">Reset</string>
+    <string name="diag_tests_category_header">%1$s · %2$d / %3$d passed</string>
+    <string name="diag_test_row_summary">%1$s · %2$s</string>
+    <string name="diag_reset_results">Reset test results</string>
     <string name="diag_results_cleared">Test results cleared</string>
     <string name="diag_status_untested">Untested</string>
     <string name="diag_status_pass">Pass</string>

@@ -307,10 +307,6 @@ PRODUCT_PACKAGES += \
     libwifi-hal-qcom \
     NetworkStackCaptivePortalOverlay \
     WifiOverlay \
-    PolarisIconShapeRoundedRectOverlay \
-    PolarisIconShapeSquircleOverlay \
-    PolarisIconShapePebbleOverlay \
-    PolarisIconShapeTeardropOverlay \
     wpa_supplicant \
     wpa_supplicant.conf
 
