@@ -28,6 +28,11 @@ on:
           - 'sukisu'
           - 'ksu_next'
           - 'none'
+      enable_susfs:
+        description: 'Enable SuSFS v2.4.0 Kernel-Level Root Hiding (bakasu / sukisu only; ignored for ksu_next / none)'
+        required: false
+        type: boolean
+        default: true
       enable_docker:
         description: 'Enable Docker / LXC Container Kernel Configs (~250KB)'
         required: false
@@ -64,16 +69,23 @@ jobs:
             echo "[+] Nightly schedule triggered"
             RELEASE_MODE="nightly"
             SU_TYPE="bakasu"
+            ENABLE_SUSFS="true"
             ENABLE_DOCKER="false"
           elif [ "$EVENT_NAME" = "push" ]; then
             echo "[+] Kernel profile/workflow push triggered (Actions artifact only)"
             RELEASE_MODE="artifact"
             SU_TYPE="bakasu"
+            ENABLE_SUSFS="true"
             ENABLE_DOCKER="false"
           else
             RELEASE_MODE="${{ github.event.inputs.release_mode }}"
             SU_TYPE="${{ github.event.inputs.su_type }}"
+            ENABLE_SUSFS="${{ github.event.inputs.enable_susfs }}"
             ENABLE_DOCKER="${{ github.event.inputs.enable_docker }}"
+          fi
+
+          if [ "$SU_TYPE" = "none" ] || [ "$SU_TYPE" = "ksu_next" ]; then
+            ENABLE_SUSFS="false"
           fi
 
           case "$SU_TYPE" in
@@ -87,8 +99,9 @@ jobs:
           echo "RELEASE_MODE=$RELEASE_MODE" >> $GITHUB_ENV
           echo "SU_TYPE=$SU_TYPE" >> $GITHUB_ENV
           echo "SU_LABEL=$SU_LABEL" >> $GITHUB_ENV
+          echo "ENABLE_SUSFS=$ENABLE_SUSFS" >> $GITHUB_ENV
           echo "ENABLE_DOCKER=$ENABLE_DOCKER" >> $GITHUB_ENV
-          echo "Superuser provider: $SU_LABEL ($SU_TYPE)"
+          echo "Superuser provider: $SU_LABEL ($SU_TYPE), SuSFS: $ENABLE_SUSFS"
 
           CONFIG_FILE="kernel/polaris.env"
           if [ ! -f "$CONFIG_FILE" ]; then
@@ -208,11 +221,16 @@ jobs:
             echo "[+] Installing BakaSU driver..."
             curl -LSs "https://raw.githubusercontent.com/Baka-SU/BakaSU/main/kernel/setup.sh" | bash -
           elif [ "${{ env.SU_TYPE }}" = "sukisu" ]; then
-            echo "[+] Installing SukiSU-Ultra driver (sukisu.org)..."
-            curl -LSs "https://raw.githubusercontent.com/SukiSU-Ultra/SukiSU-Ultra/main/kernel/setup.sh" | bash -
+            if [ "${{ env.ENABLE_SUSFS }}" = "true" ]; then
+              echo "[+] Installing SukiSU-Ultra driver (builtin branch for SuSFS)..."
+              curl -LSs "https://raw.githubusercontent.com/SukiSU-Ultra/SukiSU-Ultra/builtin/kernel/setup.sh" | bash -s builtin
+            else
+              echo "[+] Installing SukiSU-Ultra driver (main branch)..."
+              curl -LSs "https://raw.githubusercontent.com/SukiSU-Ultra/SukiSU-Ultra/main/kernel/setup.sh" | bash -
+            fi
           elif [ "${{ env.SU_TYPE }}" = "ksu_next" ]; then
-            echo "[+] Installing KernelSU-Next driver..."
-            curl -LSs "https://raw.githubusercontent.com/rifsxd/KernelSU-Next/next/kernel/setup.sh" | bash - next
+            echo "[+] Installing KernelSU-Next driver (legacy branch for 4.19)..."
+            curl -LSs "https://raw.githubusercontent.com/KernelSU-Next/KernelSU-Next/legacy/kernel/setup.sh" | bash -s legacy
           fi
 
           if [ "${{ env.KSU_HOOK_METHOD }}" = "manual" ]; then
@@ -277,21 +295,38 @@ jobs:
           if [ "${{ env.SU_TYPE }}" != "none" ]; then
             echo "[+] Enabling ${{ env.SU_LABEL }} in config..."
             scripts/config --file out/.config -e KSU
-            if [ "${{ env.KSU_HOOK_METHOD }}" = "manual" ]; then
+            if [ "${{ env.ENABLE_SUSFS }}" = "true" ]; then
+              echo "[+] Enabling SuSFS v2.4.0 inline hooks and stealth configs..."
+              scripts/config --file out/.config \
+                -e KSU_SUSFS \
+                -e KSU_SUSFS_SUS_PATH \
+                -e KSU_SUSFS_SUS_MOUNT \
+                -e KSU_SUSFS_SUS_KSTAT \
+                -e KSU_SUSFS_SPOOF_UNAME \
+                -e KSU_SUSFS_HIDE_KSU_SUSFS_SYMBOLS \
+                -e KSU_SUSFS_SPOOF_CMDLINE_OR_BOOTCONFIG \
+                -e KSU_SUSFS_OPEN_REDIRECT \
+                -e KSU_SUSFS_SUS_MAP \
+                -d KSU_SUSFS_ENABLE_LOG \
+                -d KSU_MANUAL_HOOK \
+                -d KSU_TRACEPOINT_HOOK
+            elif [ "${{ env.KSU_HOOK_METHOD }}" = "manual" ]; then
               scripts/config --file out/.config \
                 -e KSU_MANUAL_HOOK \
                 -e KSU_MANUAL_HOOK_AUTO_SETUID_HOOK \
                 -e KSU_MANUAL_HOOK_AUTO_INITRC_HOOK \
                 -e KSU_MANUAL_HOOK_AUTO_INPUT_HOOK \
+                -d KSU_SUSFS \
                 -d KSU_TRACEPOINT_HOOK
             else
               scripts/config --file out/.config \
                 -e KSU_TRACEPOINT_HOOK \
+                -d KSU_SUSFS \
                 -d KSU_MANUAL_HOOK
             fi
           else
             echo "[+] Superuser disabled (clean non-root build)."
-            scripts/config --file out/.config -d KSU
+            scripts/config --file out/.config -d KSU -d KSU_SUSFS
           fi
 
           if [ "${{ env.ENABLE_DOCKER }}" = "true" ]; then
@@ -334,9 +369,16 @@ jobs:
               echo "[-] FATAL: CONFIG_KSU=y was dropped by olddefconfig (check drivers/kernelsu setup)!"
               exit 1
             fi
-            if [ "${{ env.KSU_HOOK_METHOD }}" = "manual" ] && ! grep -q "^CONFIG_KSU_MANUAL_HOOK=y" out/.config; then
-              echo "[-] FATAL: CONFIG_KSU_MANUAL_HOOK=y was dropped by olddefconfig!"
-              exit 1
+            if [ "${{ env.ENABLE_SUSFS }}" = "true" ]; then
+              if ! grep -q "^CONFIG_KSU_SUSFS=y" out/.config; then
+                echo "[-] FATAL: CONFIG_KSU_SUSFS=y was dropped by olddefconfig!"
+                exit 1
+              fi
+            elif [ "${{ env.KSU_HOOK_METHOD }}" = "manual" ]; then
+              if ! grep -q "^CONFIG_KSU_MANUAL_HOOK=y" out/.config; then
+                echo "[-] FATAL: CONFIG_KSU_MANUAL_HOOK=y was dropped by olddefconfig!"
+                exit 1
+              fi
             fi
             echo "  [✓] Superuser driver enabled in .config"
           fi
