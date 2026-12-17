@@ -19,7 +19,7 @@ on:
           - 'release'
           - 'artifact'
       su_type:
-        description: 'Superuser / Root Solution (bakasu: BakaSU / sukisu: SukiSU-Ultra / ksu_next: KernelSU-Next / ksu: KernelSU / none: Clean Kernel)'
+        description: 'Superuser / Root Solution (bakasu: BakaSU / sukisu: SukiSU-Ultra / ksu_next: KernelSU-Next / none: Clean Kernel)'
         required: true
         type: choice
         default: 'bakasu'
@@ -27,7 +27,6 @@ on:
           - 'bakasu'
           - 'sukisu'
           - 'ksu_next'
-          - 'ksu'
           - 'none'
       enable_docker:
         description: 'Enable Docker / LXC Container Kernel Configs (~250KB)'
@@ -78,12 +77,11 @@ jobs:
           fi
 
           case "$SU_TYPE" in
-            bakasu) SU_LABEL="BakaSU" ;;
-            sukisu) SU_LABEL="SukiSU-Ultra" ;;
-            ksu_next) SU_LABEL="KernelSU-Next" ;;
-            ksu) SU_LABEL="KernelSU" ;;
-            none) SU_LABEL="Vanilla" ;;
-            *) SU_LABEL="BakaSU" ;;
+            bakasu) SU_LABEL="BakaSU"; DEFAULT_LOCALVERSION="-baka" ;;
+            sukisu) SU_LABEL="SukiSU-Ultra"; DEFAULT_LOCALVERSION="-suki" ;;
+            ksu_next) SU_LABEL="KernelSU-Next"; DEFAULT_LOCALVERSION="-ksun" ;;
+            none) SU_LABEL="Vanilla"; DEFAULT_LOCALVERSION="-perf" ;;
+            *) SU_LABEL="BakaSU"; DEFAULT_LOCALVERSION="-baka" ;;
           esac
 
           echo "RELEASE_MODE=$RELEASE_MODE" >> $GITHUB_ENV
@@ -116,11 +114,7 @@ jobs:
           echo "KSU_HOOK_METHOD=${KSU_HOOK_METHOD:-manual}" >> $GITHUB_ENV
           echo "CHECK_CONFIGS=${CHECK_CONFIGS:-}" >> $GITHUB_ENV
 
-          if [ "$RELEASE_MODE" = "nightly" ]; then
-            FINAL_LOCALVERSION="-${SU_LABEL}-${DEVICE_NAME}-nightly"
-          else
-            FINAL_LOCALVERSION="${KERNEL_LOCALVERSION:--${SU_LABEL}-${DEVICE_NAME}}"
-          fi
+          FINAL_LOCALVERSION="${KERNEL_LOCALVERSION:-${DEFAULT_LOCALVERSION}}"
           echo "FINAL_LOCALVERSION=$FINAL_LOCALVERSION" >> $GITHUB_ENV
           echo "BASE_BOOT_URL=${BASE_BOOT_URL:-}" >> $GITHUB_ENV
           echo "[+] Final kernel version suffix: $FINAL_LOCALVERSION"
@@ -219,9 +213,6 @@ jobs:
           elif [ "${{ env.SU_TYPE }}" = "ksu_next" ]; then
             echo "[+] Installing KernelSU-Next driver..."
             curl -LSs "https://raw.githubusercontent.com/rifsxd/KernelSU-Next/next/kernel/setup.sh" | bash - next
-          elif [ "${{ env.SU_TYPE }}" = "ksu" ]; then
-            echo "[+] Installing official KernelSU driver..."
-            curl -LSs "https://raw.githubusercontent.com/tiann/KernelSU/main/kernel/setup.sh" | bash -
           fi
 
           if [ "${{ env.KSU_HOOK_METHOD }}" = "manual" ]; then

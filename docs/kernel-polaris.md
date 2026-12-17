@@ -165,7 +165,7 @@ Android 16/17 将 eBPF 运行时要求提升到 5.10+ 对齐水平，原生 4.19
 | **闪存 I/O** | `CONFIG_DEFAULT_DEADLINE=y`<br>`# CONFIG_IOSCHED_CFQ is not set` | 移除机械硬盘时代的 CFQ 调度器，避免 vendor init 回切，保持 UFS 低延迟 `deadline`。 |
 | **内存页回收** | `CONFIG_LRU_GEN=y`<br>`CONFIG_LRU_GEN_ENABLED=y` | 移植 Google MGLRU 多代页回收，减少高内存压力下后台被杀与 UI 掉帧。 |
 | **内存压缩与 EROFS** | `CONFIG_CRYPTO_LZ4=y`<br>`CONFIG_CRYPTO_ZSTD=y`<br>`CONFIG_EROFS_FS_PCPU_KTHREAD=y` | 配合 `zram` 与 Android 17 EROFS 系统只读镜像提升解压效率。 |
-| **Root 方案（CI 独立内核可选）** | `CONFIG_KSU=y`<br>`CONFIG_KSU_MANUAL_HOOK=y` | CI 默认支持 `bakasu` / `sukisu` / `ksu_next` / `ksu` / `none` 五种模式按需注入。 |
+| **Root 方案（CI 独立内核可选）** | `CONFIG_KSU=y`<br>`CONFIG_KSU_MANUAL_HOOK=y` | CI 支持 `bakasu`（`-baka`）/ `sukisu`（`-suki`）/ `ksu_next`（`-ksun`）/ `none`（`-perf`）四种主流模式按需注入。 |
 
 ---
 
@@ -173,7 +173,7 @@ Android 16/17 将 eBPF 运行时要求提升到 5.10+ 对齐水平，原生 4.19
 
 仓库内置 [`.github/workflows/build-kernel.yml`](../.github/workflows/build-kernel.yml) 与 [`kernel/polaris.env`](../kernel/polaris.env)：
 - **ThinLTO 与 ccache 加速**：封装 `ld.lld` 注入 `--thinlto-cache-dir` 并缓存 AOSP Clang 编译对象。
-- **纯净版本号**：构建期自动创建空 `.scmversion` 并传参 `LOCALVERSION=""`，避免内核版本号末尾出现 `+`。
+- **纯净版本号**：构建期自动创建空 `.scmversion` 并传参 `LOCALVERSION=""`，避免内核版本号末尾出现 `+`；内核 `uname -r` 统一采用全小写后缀（纯净版 `4.19.325-perf`，SU 版 `4.19.325-baka` / `4.19.325-suki` / `4.19.325-ksun`）。
 - **双产物输出**：
   - Recovery 卡刷包：基于 AnyKernel3（`*-polaris-*.zip`）。
   - Fastboot 独立 `boot.img`：自动拉取 `BASE_BOOT_URL` 并通过 `kernel/tools/magiskboot-x86_64` 重新打包为可直接 `fastboot flash boot` 的完整镜像。
