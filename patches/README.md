@@ -1,13 +1,14 @@
 # Android 17 (`PixelOS seventeen`) + Linux 4.19 补丁说明
 
-本目录按 AOSP 相对路径组织（共 **16** 枚：13 枚基础兼容/汉化与原生 UI 补丁 + 3 枚可选体验增强补丁），由 [`scripts/apply-patches.sh`](../scripts/apply-patches.sh) 自动幂等合入。
+本目录按 AOSP 相对路径组织（共 **16** 枚：14 枚基础兼容/汉化与原生 UI 补丁 + 2 枚可选体验增强补丁），由 [`scripts/apply-patches.sh`](../scripts/apply-patches.sh) 自动幂等合入。
 
-## 基础兼容与本地化补丁（13 枚）
+## 基础兼容与本地化补丁（14 枚）
 
 | 目标仓库 | 补丁文件 | 上游来源 | 原因与作用 |
 | :--- | :--- | :--- | :--- |
 | `system/sepolicy` | `0001-revert-remove-ion-sepolicy.patch` | `xiaomi-msm8998-devs@3e45d3ac33` | 恢复 Android 17 上游移除的 `/dev/ion` 与 `ion_device` SELinux 策略，匹配 `TARGET_USES_ION := true`。 |
 | `system/sepolicy` | `0002-exempt-data-between-core-and-vendor-violators.patch` | `xiaomi-msm8998-devs@7677fc7bad` | 为旧高通/小米 TZ 指纹等组件豁免 `vold` `neverallow` 校验。 |
+| `hardware/xiaomi` | `0001-RemoteButtons-drop-Android.bp-referencing-missing-line.patch` | 本地 (`polaris-pixelos`) | 移除上游新增 ATV 遥控器模块 `packages/RemoteButtons/Android.bp`，避免在无 `device/lineage/atv` 的 PixelOS 17 源码树触发 Soong 命名空间报错。 |
 | `build/soong` | `0001-ui-forward-SOONG_GOGC-and-SOONG_GOMEMLIMIT-to-soong_.patch` | 本地 (`polaris-pixelos`) | 透传 `SOONG_GOGC` / `SOONG_GOMEMLIMIT` 给 `soong_build`，配合 `scripts/build.sh` 控制内存峰值防 OOM。 |
 | `system/vold` | `0001-vold-guard-missing-metadata-fstab-entry.patch` | 本地 (`polaris-pixelos`) | 为无 `/metadata` 分区的 Oreo 出厂机型在 `is_metadata_wrapped_key_supported()` 补充空指针保护，防 `SIGSEGV`。 |
 | `external/libbpf` | `0001-libbpf-probe-BPF_PROG_LOAD-func_info-support-separat.patch` | 本地 (`polaris-pixelos`) | 分离探测 `BPF_PROG_LOAD` 的 `FEAT_PROG_BTF_INFO`，避免 `4.19.325` 内核在带新 BTF 字段时触发 `-E2BIG`。 |

@@ -1,0 +1,52 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: arisvia <160387885+arisvia@users.noreply.github.com>
+Date: Thu, 17 Dec 2026 14:48:00 +0900
+Subject: [PATCH] RemoteButtons: drop Android.bp referencing missing
+ device/lineage/atv
+
+Upstream LineageOS/android_hardware_xiaomi@74114986 moved shared ATV
+remote code into device/lineage/atv and added a soong_namespace import
+for it in packages/RemoteButtons/Android.bp. PixelOS seventeen does not
+ship device/lineage/atv, causing Soong to fail during Ninja generation.
+
+Remove packages/RemoteButtons/Android.bp since polaris is a phone and
+never builds XiaomiRemoteButtons.
+
+Signed-off-by: arisvia <160387885+arisvia@users.noreply.github.com>
+---
+ packages/RemoteButtons/Android.bp | 24 ------------------------
+ 1 file changed, 24 deletions(-)
+ delete mode 100644 packages/RemoteButtons/Android.bp
+
+diff --git a/packages/RemoteButtons/Android.bp b/packages/RemoteButtons/Android.bp
+deleted file mode 100644
+index 1111111..0000000
+--- a/packages/RemoteButtons/Android.bp
++++ /dev/null
+@@ -1,24 +0,0 @@
+-//
+-// SPDX-FileCopyrightText: The LineageOS Project
+-// SPDX-License-Identifier: Apache-2.0
+-//
+-
+-soong_namespace {
+-    imports: [
+-        "device/lineage/atv",
+-    ],
+-}
+-
+-android_app {
+-    name: "XiaomiRemoteButtons",
+-    srcs: ["src/**/*.kt"],
+-    manifest: "AndroidManifest.xml",
+-    sdk_version: "system_current",
+-    product_specific: true,
+-    privileged: true,
+-    privapp_allowlist: ":RemoteButtons_privapp_allowlist",
+-    asset_dirs: ["assets"],
+-    required: ["default-permissions_org.lineageos.remotebuttons.xml"],
+-    static_libs: ["RemoteButtons-core"],
+-    overrides: ["AmlogicRemoteButtons"],
+-}
+-- 
+2.47.0
