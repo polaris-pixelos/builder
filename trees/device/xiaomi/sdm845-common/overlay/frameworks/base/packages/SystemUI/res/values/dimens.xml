@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+     Copyright (C) 2026 The LineageOS Project
+
+     SPDX-License-Identifier: Apache-2.0
+-->
+<resources>
+    <!-- Lightweight frosted glass blur radius tuned for SDM845 / Adreno 630
+         (AOSP default is 34dp / ~94px; 20dp / ~55px keeps 60 FPS smooth). -->
+    <dimen name="max_shade_window_blur_radius">20dp</dimen>
+</resources>

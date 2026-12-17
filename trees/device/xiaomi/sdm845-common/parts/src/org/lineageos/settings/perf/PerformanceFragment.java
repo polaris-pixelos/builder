@@ -23,12 +23,14 @@ public class PerformanceFragment extends PartsBasePreferenceFragment
 
     private static final String KEY_ZRAM_STATUS = "zram_status";
     private static final String KEY_THERMAL_PROFILES = "perf_thermal_profiles";
+    private static final String KEY_OPTIONAL_SERVICES = "perf_optional_services";
 
     private ListPreference mProfilePref;
     private SliderPreference mZramSizePref;
     private ListPreference mZramCompPref;
     private Preference mZramStatusPref;
     private Preference mThermalPref;
+    private Preference mOptionalServicesPref;
 
     @Override
     public void onCreatePreferences(Bundle savedInstanceState, String rootKey) {
@@ -39,11 +41,13 @@ public class PerformanceFragment extends PartsBasePreferenceFragment
         mZramCompPref = findPreference(PerformanceUtils.PREF_ZRAM_COMP);
         mZramStatusPref = findPreference(KEY_ZRAM_STATUS);
         mThermalPref = findPreference(KEY_THERMAL_PROFILES);
+        mOptionalServicesPref = findPreference(KEY_OPTIONAL_SERVICES);
 
         if (mProfilePref != null) {
             mProfilePref.setOnPreferenceChangeListener(this);
         }
         if (mZramSizePref != null) {
+            mZramSizePref.setSliderIncrement(1);
             mZramSizePref.setOnPreferenceChangeListener(this);
         }
         if (mZramCompPref != null) {
@@ -51,6 +55,9 @@ public class PerformanceFragment extends PartsBasePreferenceFragment
         }
         if (mThermalPref != null) {
             mThermalPref.setOnPreferenceClickListener(this);
+        }
+        if (mOptionalServicesPref != null) {
+            mOptionalServicesPref.setOnPreferenceClickListener(this);
         }
 
         refreshUi();
@@ -90,6 +97,10 @@ public class PerformanceFragment extends PartsBasePreferenceFragment
     public boolean onPreferenceClick(Preference preference) {
         if (KEY_THERMAL_PROFILES.equals(preference.getKey())) {
             startActivity(new Intent(requireContext(), ThermalActivity.class));
+            return true;
+        }
+        if (KEY_OPTIONAL_SERVICES.equals(preference.getKey())) {
+            startActivity(new Intent(requireContext(), OptionalServicesActivity.class));
             return true;
         }
         return false;

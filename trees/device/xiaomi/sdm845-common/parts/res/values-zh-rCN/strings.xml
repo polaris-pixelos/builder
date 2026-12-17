@@ -106,6 +106,24 @@
     <string name="zram_status_active">已启用：%1$d MB；修改后重启生效。</string>
     <string name="zram_status_inactive">未启用（0 MB）；修改后重启生效。</string>
 
+    <!-- Optional background services -->
+    <string name="opt_svc_title">后台服务管理</string>
+    <string name="opt_svc_summary">按需启停可选系统服务以释放内存</string>
+    <string name="opt_svc_intro">关闭不常用的可选系统服务可立即释放后台内存；仅保留在系统分区中，随时可重新开启。</string>
+    <string name="opt_svc_smart_category">智能与安全</string>
+    <string name="opt_svc_intelligence_title">系统智能服务</string>
+    <string name="opt_svc_intelligence_summary">实时字幕、听歌识曲与智能回复</string>
+    <string name="opt_svc_wellbeing_title">数字健康</string>
+    <string name="opt_svc_wellbeing_summary">屏幕使用时间统计与就寝模式</string>
+    <string name="opt_svc_safety_title">个人安全</string>
+    <string name="opt_svc_safety_summary">紧急求救、车祸检测与安全检查</string>
+    <string name="opt_svc_media_category">壁纸与语音</string>
+    <string name="opt_svc_wallpapers_title">动态与创意壁纸</string>
+    <string name="opt_svc_wallpapers_summary">动态壁纸、表情工坊与电影壁纸效果</string>
+    <string name="opt_svc_tts_title">语音合成引擎</string>
+    <string name="opt_svc_tts_summary">朗读屏幕内容与离线语音播报</string>
+    <string name="opt_svc_footer">核心服务、应用商店、相册与通知推送不受影响；开关立即生效，无需重启。</string>
+
     <!-- EdgeLight notification glow -->
     <string name="edge_light_category_title">边缘光效</string>
     <string name="edge_light_enable_title">通知边缘流光</string>
@@ -155,6 +173,22 @@
     <string name="dynamic_bar_events_device_category">连接与硬件状态</string>
     <string name="dynamic_bar_events_system_category">系统与通知</string>
     <string name="dynamic_bar_footer_summary">实时活动胶囊会在状态栏与锁屏以紧凑形式展示进行中的事件，点击胶囊可展开快捷控制卡片。</string>
+
+    <!-- Frosted glass blur -->
+    <string name="glass_blur_title">毛玻璃质感</string>
+    <string name="glass_blur_summary">控制中心与系统弹窗轻量磨砂</string>
+    <string name="glass_blur_intro">在保持 PixelOS 原生布局不变的前提下，为系统控制面板与弹窗开启硬件级轻量磨砂质感。</string>
+    <string name="glass_blur_enable_title">启用毛玻璃质感</string>
+    <string name="glass_blur_scope_category">覆盖界面</string>
+    <string name="glass_blur_scope_shade_title">控制中心与通知中心</string>
+    <string name="glass_blur_scope_shade_summary">下拉快捷设置与通知面板背景磨砂</string>
+    <string name="glass_blur_scope_island_title">灵动胶囊展开卡片</string>
+    <string name="glass_blur_scope_island_summary">实时活动悬浮控制卡片轻柔毛玻璃底</string>
+    <string name="glass_blur_scope_dialogs_title">音量、音频与电源菜单</string>
+    <string name="glass_blur_scope_dialogs_summary">系统弹出窗口与快捷控制浮层</string>
+    <string name="glass_blur_scope_lockscreen_title">锁屏与最近任务</string>
+    <string name="glass_blur_scope_lockscreen_summary">锁屏密码界面与多任务切换背景</string>
+    <string name="glass_blur_footer_summary">已针对骁龙 845 优化为轻量 20dp 模糊半径以保障 60 FPS 流畅度；省电模式下自动关闭，且不影响常规滚动列表与第三方应用。</string>
 
     <!-- Device diagnostics -->
     <string name="diag_title">设备诊断</string>

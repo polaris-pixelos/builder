@@ -5417,7 +5417,7 @@ new file mode 100644
 index 0000000..8738f36
 --- /dev/null
 +++ b/packages/SystemUI/src/com/android/systemui/axdynamicbar/ui/AxDynamicBarExpandedPanel.kt
-@@ -0,0 +1,493 @@
+@@ -0,0 +1,503 @@
 +package com.android.systemui.axdynamicbar.ui
 +
 +import android.content.Context
@@ -5426,6 +5426,7 @@ index 0000000..8738f36
 +import android.graphics.drawable.GradientDrawable
 +import android.os.Bundle
 +import android.os.Looper
++import android.provider.Settings
 +import android.view.Gravity
 +import android.view.MotionEvent
 +import android.view.View
@@ -5597,11 +5598,21 @@ index 0000000..8738f36
 +        window.setGravity(Gravity.TOP or Gravity.FILL_HORIZONTAL)
 +        window.setBackgroundDrawable(GradientDrawable().apply { setColor(TRANSPARENT) })
 +        window.decorView.background = GradientDrawable().apply { setColor(TRANSPARENT) }
++        val blurEnabled =
++            Settings.Global.getInt(
++                context.contentResolver,
++                Settings.Global.DISABLE_WINDOW_BLURS,
++                0,
++            ) == 0
 +        window.clearFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
-+        window.addFlags(WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
++        if (blurEnabled) {
++            window.addFlags(WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
++        } else {
++            window.clearFlags(WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
++        }
 +        val attributes = window.attributes
 +        attributes.dimAmount = 0f
-+        attributes.blurBehindRadius = 28
++        attributes.blurBehindRadius = if (blurEnabled) 28 else 0
 +        attributes.gravity = Gravity.TOP or Gravity.FILL_HORIZONTAL
 +        attributes.layoutInDisplayCutoutMode =
 +            WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
@@ -5642,7 +5653,6 @@ index 0000000..8738f36
 +    var rootBounds by remember { mutableStateOf<Rect?>(null) }
 +    var panelBounds by remember { mutableStateOf<Rect?>(null) }
 +    var panelHasScrollableOverflow by remember { mutableStateOf(false) }
-+    val motionScheme = MaterialTheme.motionScheme
 +    val panelProgress = remember { Animatable(0f) }
 +    val bottomScrollPaddingPx = with(density) { ExpandedContentBottomScrollPadding.toPx() }
 +
@@ -5656,8 +5666,8 @@ index 0000000..8738f36
 +    LaunchedEffect(isExpanded) {
 +        panelProgress.animateTo(
 +            if (isExpanded) 1f else 0f,
-+            if (isExpanded) spring(dampingRatio = 0.78f, stiffness = 360f)
-+            else spring(dampingRatio = 1f, stiffness = 620f),
++            if (isExpanded) spring<Float>(dampingRatio = 0.78f, stiffness = 360f)
++            else spring<Float>(dampingRatio = 1f, stiffness = 620f),
 +        )
 +    }
 +

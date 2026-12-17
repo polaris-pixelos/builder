@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+     Copyright (C) 2026 The LineageOS Project
+
+     SPDX-License-Identifier: Apache-2.0
+-->
+<PreferenceScreen
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    android:title="@string/opt_svc_title">
+
+    <com.android.settingslib.widget.TopIntroPreference
+        android:key="opt_svc_intro"
+        android:title="@string/opt_svc_intro" />
+
+    <PreferenceCategory
+        android:key="opt_svc_smart_category"
+        android:title="@string/opt_svc_smart_category">
+
+        <SwitchPreferenceCompat
+            android:defaultValue="true"
+            android:key="opt_svc_intelligence"
+            android:persistent="false"
+            android:summary="@string/opt_svc_intelligence_summary"
+            android:title="@string/opt_svc_intelligence_title" />
+
+        <SwitchPreferenceCompat
+            android:defaultValue="true"
+            android:key="opt_svc_wellbeing"
+            android:persistent="false"
+            android:summary="@string/opt_svc_wellbeing_summary"
+            android:title="@string/opt_svc_wellbeing_title" />
+
+        <SwitchPreferenceCompat
+            android:defaultValue="true"
+            android:key="opt_svc_safety"
+            android:persistent="false"
+            android:summary="@string/opt_svc_safety_summary"
+            android:title="@string/opt_svc_safety_title" />
+
+    </PreferenceCategory>
+
+    <PreferenceCategory
+        android:key="opt_svc_media_category"
+        android:title="@string/opt_svc_media_category">
+
+        <SwitchPreferenceCompat
+            android:defaultValue="true"
+            android:key="opt_svc_wallpapers"
+            android:persistent="false"
+            android:summary="@string/opt_svc_wallpapers_summary"
+            android:title="@string/opt_svc_wallpapers_title" />
+
+        <SwitchPreferenceCompat
+            android:defaultValue="true"
+            android:key="opt_svc_tts"
+            android:persistent="false"
+            android:summary="@string/opt_svc_tts_summary"
+            android:title="@string/opt_svc_tts_title" />
+
+    </PreferenceCategory>
+
+    <com.android.settingslib.widget.FooterPreference
+        android:key="opt_svc_footer"
+        android:selectable="false"
+        android:title="@string/opt_svc_footer" />
+
+</PreferenceScreen>

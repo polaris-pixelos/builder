@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+     Copyright (C) 2026 The LineageOS Project
+
+     SPDX-License-Identifier: Apache-2.0
+-->
+<PreferenceScreen
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    android:title="@string/glass_blur_title">
+
+    <com.android.settingslib.widget.TopIntroPreference
+        android:key="glass_blur_top_intro"
+        android:title="@string/glass_blur_intro" />
+
+    <com.android.settingslib.widget.MainSwitchPreference
+        android:defaultValue="true"
+        android:key="glass_blur_enabled"
+        android:title="@string/glass_blur_enable_title" />
+
+    <PreferenceCategory
+        android:key="glass_blur_scope_category"
+        android:title="@string/glass_blur_scope_category">
+
+        <Preference
+            android:key="glass_blur_scope_shade"
+            android:selectable="false"
+            android:summary="@string/glass_blur_scope_shade_summary"
+            android:title="@string/glass_blur_scope_shade_title" />
+
+        <Preference
+            android:key="glass_blur_scope_island"
+            android:selectable="false"
+            android:summary="@string/glass_blur_scope_island_summary"
+            android:title="@string/glass_blur_scope_island_title" />
+
+        <Preference
+            android:key="glass_blur_scope_dialogs"
+            android:selectable="false"
+            android:summary="@string/glass_blur_scope_dialogs_summary"
+            android:title="@string/glass_blur_scope_dialogs_title" />
+
+        <Preference
+            android:key="glass_blur_scope_lockscreen"
+            android:selectable="false"
+            android:summary="@string/glass_blur_scope_lockscreen_summary"
+            android:title="@string/glass_blur_scope_lockscreen_title" />
+
+    </PreferenceCategory>
+
+    <com.android.settingslib.widget.FooterPreference
+        android:key="glass_blur_footer"
+        android:selectable="false"
+        android:title="@string/glass_blur_footer_summary" />
+
+</PreferenceScreen>

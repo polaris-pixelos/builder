@@ -34,8 +34,7 @@
             android:max="4"
             android:persistent="false"
             android:title="@string/zram_size_title"
-            app:min="0"
-            app:seekBarIncrement="1" />
+            app:min="0" />
 
         <ListPreference
             android:defaultValue="lz4"
@@ -60,6 +59,11 @@
             android:key="perf_thermal_profiles"
             android:summary="@string/thermal_summary"
             android:title="@string/thermal_title" />
+
+        <Preference
+            android:key="perf_optional_services"
+            android:summary="@string/opt_svc_summary"
+            android:title="@string/opt_svc_title" />
 
     </com.android.settingslib.widget.UntitledPreferenceCategory>
 
