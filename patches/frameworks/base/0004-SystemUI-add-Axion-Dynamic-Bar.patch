@@ -5417,7 +5417,7 @@ new file mode 100644
 index 0000000..8738f36
 --- /dev/null
 +++ b/packages/SystemUI/src/com/android/systemui/axdynamicbar/ui/AxDynamicBarExpandedPanel.kt
-@@ -0,0 +1,491 @@
+@@ -0,0 +1,486 @@
 +package com.android.systemui.axdynamicbar.ui
 +
 +import android.content.Context
@@ -5553,14 +5553,8 @@ index 0000000..8738f36
 +        }
 +        currentDialog = dialog
 +
-+        expandable?.dialogTransitionController()?.let { controller ->
-+            dialogTransitionAnimator.show(dialog, controller, animateBackgroundBoundsChange = true)
-+            installDialogOutsideTouchHandler(dialog)
-+        }
-+            ?: run {
-+                dialog.show()
-+                installDialogOutsideTouchHandler(dialog)
-+            }
++        dialog.show()
++        installDialogOutsideTouchHandler(dialog)
 +    }
 +
 +    private fun dismissDialog() = ensureMainThread { currentDialog?.dismiss() }
@@ -5654,8 +5648,8 @@ index 0000000..8738f36
 +    LaunchedEffect(isExpanded) {
 +        panelProgress.animateTo(
 +            if (isExpanded) 1f else 0f,
-+            if (isExpanded) spring<Float>(dampingRatio = 0.78f, stiffness = 360f)
-+            else spring<Float>(dampingRatio = 1f, stiffness = 620f),
++            if (isExpanded) spring<Float>(dampingRatio = 0.56f, stiffness = 300f)
++            else spring<Float>(dampingRatio = 0.82f, stiffness = 520f),
 +        )
 +    }
 +
@@ -5751,9 +5745,10 @@ index 0000000..8738f36
 +                        .onGloballyPositioned { panelBounds = it.screenBounds(rootView) }
 +                        .graphicsLayer {
 +                            alpha = (progress * 1.35f).coerceIn(0f, 1f)
-+                            scaleX = PanelCollapsedScaleX + (1f - PanelCollapsedScaleX) * rawProgress
-+                            scaleY = PanelCollapsedScaleY + (1f - PanelCollapsedScaleY) * rawProgress
-+                            translationY = with(density) { (-14.dp).toPx() } * (1f - rawProgress)
++                            val overshoot = (rawProgress - 1f).coerceAtLeast(0f)
++                            scaleX = PanelCollapsedScaleX + (1f - PanelCollapsedScaleX) * rawProgress + overshoot * 0.14f
++                            scaleY = PanelCollapsedScaleY + (1f - PanelCollapsedScaleY) * rawProgress - overshoot * 0.06f
++                            translationY = with(density) { (-18.dp).toPx() } * (1f - rawProgress)
 +                            transformOrigin = TransformOrigin(panelOriginX, 0f)
 +                        }
 +                        .clip(RoundedCornerShape(panelRadius))

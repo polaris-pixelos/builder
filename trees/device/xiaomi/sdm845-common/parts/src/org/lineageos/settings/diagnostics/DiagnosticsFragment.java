@@ -462,6 +462,7 @@ public class DiagnosticsFragment extends PartsBasePreferenceFragment
         final String lMag = context.getString(R.string.diag_sensor_mag);
         final String lLight = context.getString(R.string.diag_sensor_light);
         final String lProx = context.getString(R.string.diag_sensor_prox);
+        final String lProxIdle = context.getString(R.string.diag_sensor_prox_idle);
 
         Runnable updateText = () -> readout.setText(String.format(Locale.US,
                 "%s: %6.2f, %6.2f, %6.2f m/s²\n"
@@ -473,7 +474,7 @@ public class DiagnosticsFragment extends PartsBasePreferenceFragment
                 lGyro, gyro[0], gyro[1], gyro[2],
                 lMag, mag[0], mag[1], mag[2],
                 lLight, light[0] >= 0 ? String.format(Locale.US, "%.1f lx", light[0]) : "--",
-                lProx, prox[0] >= 0 ? String.format(Locale.US, "%.1f cm", prox[0]) : "--"));
+                lProx, prox[0] >= 0 ? String.format(Locale.US, "%.1f cm", prox[0]) : lProxIdle));
         updateText.run();
 
         SensorEventListener listener = new SensorEventListener() {

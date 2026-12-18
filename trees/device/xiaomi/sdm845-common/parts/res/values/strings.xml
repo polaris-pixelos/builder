@@ -255,6 +255,7 @@
     <string name="diag_sensor_mag">Magnetometer</string>
     <string name="diag_sensor_light">Ambient light</string>
     <string name="diag_sensor_prox">Proximity</string>
+    <string name="diag_sensor_prox_idle">Cover earpiece to test</string>
     <string name="diag_test_torch_title">Flashlight</string>
     <string name="diag_test_torch_sub">Rear camera LED check</string>
     <string name="diag_torch_prompt">Tap below to toggle the rear LED flash and confirm it lights up.</string>

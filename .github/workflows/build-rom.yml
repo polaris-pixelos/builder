@@ -832,7 +832,7 @@ jobs:
           fi
 
       - name: Save Build Cache to GCS
-        if: ${{ !cancelled() && steps.sync_workspace.outcome == 'success' && inputs.runner_target != 'local-self-hosted' && vars.GCS_CACHE_BUCKET != '' }}
+        if: ${{ !cancelled() && inputs.build_target == 'full' && steps.sync_workspace.outcome == 'success' && inputs.runner_target != 'local-self-hosted' && vars.GCS_CACHE_BUCKET != '' }}
         env:
           GCS_CACHE_BUCKET: ${{ vars.GCS_CACHE_BUCKET }}
         run: |

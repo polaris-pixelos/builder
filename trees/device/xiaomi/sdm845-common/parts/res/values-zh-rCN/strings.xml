@@ -245,6 +245,7 @@
     <string name="diag_sensor_mag">磁力计</string>
     <string name="diag_sensor_light">光线</string>
     <string name="diag_sensor_prox">距离</string>
+    <string name="diag_sensor_prox_idle">靠近听筒触发</string>
     <string name="diag_test_torch_title">手电筒</string>
     <string name="diag_test_torch_sub">后置闪光灯点亮检测</string>
     <string name="diag_torch_prompt">点击下方按钮开关后置闪光灯，确认是否正常点亮。</string>
