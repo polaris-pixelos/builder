@@ -10,6 +10,7 @@ VARIANT="userdebug"
 INSTALLCLEAN=0
 PREFLIGHT=0
 KEYS_DIR="${KEYS_DIR:-}"
+MODULES="${MODULES:-}"
 UPDATE_OTA=0
 RELEASE_TAG="${RELEASE_TAG:-}"
 GITHUB_REPO="${GITHUB_REPO:-polaris-pixelos/builder}"
@@ -33,6 +34,7 @@ Options:
   --installclean         Run 'm installclean' before building
   --preflight            Build selinux_policy + XiaomiParts + USB HAL first to fail fast
   --keys-dir <path>      Optional signing keys directory (default: ../keys if releasekey.pk8 exists)
+  --modules "<m1 m2>"    Build only specific Soong/Make module(s) instead of full 'm pixelos'
   --update-ota           Update ota/polaris.json with output artifact metadata
   --release-tag <tag>    GitHub release tag used in OTA download URL
   --github-repo <o/r>    GitHub owner/repo for OTA URL (default: polaris-pixelos/builder)
@@ -49,6 +51,7 @@ while [[ $# -gt 0 ]]; do
     --installclean) INSTALLCLEAN=1; shift ;;
     --preflight) PREFLIGHT=1; shift ;;
     --keys-dir) KEYS_DIR="$2"; shift 2 ;;
+    --modules) MODULES="$2"; shift 2 ;;
     --update-ota) UPDATE_OTA=1; shift ;;
     --release-tag) RELEASE_TAG="$2"; shift 2 ;;
     --github-repo) GITHUB_REPO="$2"; shift 2 ;;
@@ -180,6 +183,24 @@ if [[ ${INSTALLCLEAN} -eq 1 ]]; then
   m installclean
 fi
 
+OUT_DIR_TARGET="${AOSP_DIR}/out/target/product/polaris"
+
+if [[ -n "${MODULES}" ]]; then
+  echo "[*] Building single/selected module(s) for polaris (${VARIANT}): ${MODULES}"
+  # shellcheck disable=SC2086
+  m ${MODULES}
+  echo "[+] Module build succeeded!"
+  for mod in ${MODULES}; do
+    apk_path="$(find "${OUT_DIR_TARGET}" -maxdepth 5 -type f -name "${mod}.apk" 2>/dev/null | head -n 1 || true)"
+    if [[ -n "${apk_path}" ]]; then
+      echo "    APK    : ${apk_path}"
+      echo "    Size   : $(stat -c %s "${apk_path}") bytes"
+      echo "    SHA256 : $(sha256sum "${apk_path}" | awk '{print $1}')"
+    fi
+  done
+  exit 0
+fi
+
 if [[ ${PREFLIGHT} -eq 1 ]]; then
   echo "[*] Running fast preflight check (selinux_policy, XiaomiParts, android.hardware.usb-service.qti)..."
   m selinux_policy XiaomiParts android.hardware.usb-service.qti
@@ -188,7 +209,6 @@ fi
 echo "[*] Starting PixelOS seventeen build for polaris (${VARIANT})..."
 m pixelos
 
-OUT_DIR_TARGET="${AOSP_DIR}/out/target/product/polaris"
 ZIP_FILE="$(ls -1t "${OUT_DIR_TARGET}"/PixelOS_*.zip 2>/dev/null | head -n 1 || true)"
 if [[ -z "${ZIP_FILE}" || ! -f "${ZIP_FILE}" ]]; then
   echo "Error: Build finished but no PixelOS_*.zip found in ${OUT_DIR_TARGET}" >&2

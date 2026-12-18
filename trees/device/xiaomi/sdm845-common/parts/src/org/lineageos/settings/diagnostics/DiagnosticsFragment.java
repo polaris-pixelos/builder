@@ -12,9 +12,12 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
 import android.content.SharedPreferences;
+import android.content.res.ColorStateList;
 import android.content.res.Configuration;
+import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
+import android.graphics.drawable.RippleDrawable;
 import android.hardware.Sensor;
 import android.hardware.SensorEvent;
 import android.hardware.SensorEventListener;
@@ -32,6 +35,7 @@ import android.os.Environment;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.StatFs;
+import android.os.VibrationAttributes;
 import android.os.VibrationEffect;
 import android.os.Vibrator;
 import android.os.VibratorManager;
@@ -63,6 +67,7 @@ import java.io.BufferedReader;
 import java.io.FileReader;
 import java.io.IOException;
 import java.util.Locale;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
  * Material 3 Expressive hardware diagnostics dashboard and interactive self-test suite.
@@ -115,6 +120,7 @@ public class DiagnosticsFragment extends PartsBasePreferenceFragment
     };
 
     private final Handler mHandler = new Handler(Looper.getMainLooper());
+    private final AtomicBoolean mAudioPlaying = new AtomicBoolean(false);
 
     private SharedPreferences mPrefs;
     private Preference mBatteryPref;
@@ -250,32 +256,43 @@ public class DiagnosticsFragment extends PartsBasePreferenceFragment
         }
     }
 
-    private void showAudioTestDialog() {
-        Context context = requireContext();
+    private LinearLayout createDialogContainer(Context context) {
         LinearLayout layout = new LinearLayout(context);
         layout.setOrientation(LinearLayout.VERTICAL);
-        int pad = dp(context, 20);
-        layout.setPadding(pad, dp(context, 12), pad, dp(context, 4));
+        layout.setPadding(dp(context, 24), dp(context, 16), dp(context, 24), dp(context, 8));
+        return layout;
+    }
 
-        TextView desc = new TextView(context);
-        desc.setText(R.string.diag_audio_prompt);
-        desc.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
-        layout.addView(desc);
+    private TextView createDialogMessage(Context context, @StringRes int textRes) {
+        TextView tv = new TextView(context);
+        tv.setText(textRes);
+        tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
+        tv.setLineSpacing(dp(context, 3), 1f);
+        return tv;
+    }
+
+    private void showAudioTestDialog() {
+        Context context = requireContext();
+        LinearLayout layout = createDialogContainer(context);
+        layout.addView(createDialogMessage(context, R.string.diag_audio_prompt));
 
         LinearLayout row = new LinearLayout(context);
         row.setOrientation(LinearLayout.HORIZONTAL);
         LinearLayout.LayoutParams rowLp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        rowLp.topMargin = dp(context, 14);
+        rowLp.topMargin = dp(context, 18);
         row.setLayoutParams(rowLp);
 
-        TextView speakerBtn = createActionChip(context, R.string.diag_audio_play_speaker);
+        TextView speakerBtn = createActionPill(context, R.string.diag_audio_play_speaker, false);
+        LinearLayout.LayoutParams spkLp = new LinearLayout.LayoutParams(
+                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+        speakerBtn.setLayoutParams(spkLp);
         speakerBtn.setOnClickListener(v -> playTestTone(false));
 
-        TextView earpieceBtn = createActionChip(context, R.string.diag_audio_play_earpiece);
+        TextView earpieceBtn = createActionPill(context, R.string.diag_audio_play_earpiece, false);
         LinearLayout.LayoutParams earLp = new LinearLayout.LayoutParams(
                 0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
-        earLp.setMarginStart(dp(context, 8));
+        earLp.setMarginStart(dp(context, 10));
         earpieceBtn.setLayoutParams(earLp);
         earpieceBtn.setOnClickListener(v -> playTestTone(true));
 
@@ -295,6 +312,9 @@ public class DiagnosticsFragment extends PartsBasePreferenceFragment
     }
 
     private void playTestTone(boolean earpiece) {
+        if (!mAudioPlaying.compareAndSet(false, true)) {
+            return;
+        }
         Context context = requireContext().getApplicationContext();
         new Thread(() -> {
             AudioManager am = context.getSystemService(AudioManager.class);
@@ -312,7 +332,7 @@ public class DiagnosticsFragment extends PartsBasePreferenceFragment
                 double freq = earpiece ? 659.25 : 523.25;
                 for (int i = 0; i < numSamples; i++) {
                     double env = Math.min(1.0, Math.min(i / 600.0, (numSamples - i) / 1200.0));
-                    pcm[i] = (short) (Math.sin(2.0 * Math.PI * i * freq / sampleRate) * 14000 * env);
+                    pcm[i] = (short) (Math.sin(2.0 * Math.PI * i * freq / sampleRate) * 16000 * env);
                 }
                 AudioAttributes attrs = new AudioAttributes.Builder()
                         .setUsage(earpiece
@@ -348,29 +368,26 @@ public class DiagnosticsFragment extends PartsBasePreferenceFragment
                     am.setSpeakerphoneOn(prevSpeaker);
                     am.setMode(prevMode);
                 }
+                mAudioPlaying.set(false);
             }
         }).start();
     }
 
     private void showVibrateTestDialog() {
         Context context = requireContext();
-        triggerVibrationPattern(context);
+        boolean triggered = triggerVibrationPattern(context);
 
-        LinearLayout layout = new LinearLayout(context);
-        layout.setOrientation(LinearLayout.VERTICAL);
-        int pad = dp(context, 20);
-        layout.setPadding(pad, dp(context, 12), pad, dp(context, 4));
+        LinearLayout layout = createDialogContainer(context);
+        layout.addView(createDialogMessage(context,
+                triggered ? R.string.diag_vibrate_prompt : R.string.diag_vibrate_unavailable));
 
-        TextView desc = new TextView(context);
-        desc.setText(R.string.diag_vibrate_prompt);
-        desc.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
-        layout.addView(desc);
-
-        TextView replay = createActionChip(context, R.string.diag_vibrate_replay);
+        TextView replay = createActionPill(context, R.string.diag_vibrate_replay, false);
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        lp.topMargin = dp(context, 14);
+        lp.topMargin = dp(context, 18);
         replay.setLayoutParams(lp);
+        replay.setEnabled(triggered);
+        replay.setAlpha(triggered ? 1f : 0.45f);
         replay.setOnClickListener(v -> triggerVibrationPattern(context));
         layout.addView(replay);
 
@@ -385,25 +402,54 @@ public class DiagnosticsFragment extends PartsBasePreferenceFragment
                 .show();
     }
 
-    private static void triggerVibrationPattern(Context context) {
+    private static boolean triggerVibrationPattern(Context context) {
+        Vibrator vibrator = null;
         VibratorManager vm = context.getSystemService(VibratorManager.class);
-        Vibrator vibrator = vm != null ? vm.getDefaultVibrator() : null;
-        if (vibrator != null && vibrator.hasVibrator()) {
-            long[] timings = { 0, 80, 90, 140, 90, 220 };
-            int[] amplitudes = { 0, 140, 0, 200, 0, 255 };
-            vibrator.vibrate(VibrationEffect.createWaveform(timings, amplitudes, -1));
+        if (vm != null) {
+            vibrator = vm.getDefaultVibrator();
+        }
+        if (vibrator == null) {
+            vibrator = context.getSystemService(Vibrator.class);
+        }
+        if (vibrator == null || !vibrator.hasVibrator()) {
+            return false;
+        }
+        try {
+            long[] timings = { 0, 120, 100, 180, 100, 260 };
+            VibrationEffect effect;
+            if (vibrator.hasAmplitudeControl()) {
+                int[] amplitudes = { 0, 160, 0, 210, 0, 255 };
+                effect = VibrationEffect.createWaveform(timings, amplitudes, -1);
+            } else {
+                effect = VibrationEffect.createWaveform(timings, -1);
+            }
+            VibrationAttributes attrs = VibrationAttributes.createForUsage(
+                    VibrationAttributes.USAGE_ALARM);
+            vibrator.vibrate(effect, attrs);
+            return true;
+        } catch (Exception e) {
+            Log.w(TAG, "Vibration test failed", e);
+            return false;
         }
     }
 
     private void showSensorsTestDialog() {
         Context context = requireContext();
         SensorManager sm = context.getSystemService(SensorManager.class);
+
+        LinearLayout container = createDialogContainer(context);
         TextView readout = new TextView(context);
-        int pad = dp(context, 20);
-        readout.setPadding(pad, dp(context, 12), pad, dp(context, 8));
+        int cardPad = dp(context, 16);
+        readout.setPadding(cardPad, cardPad, cardPad, cardPad);
         readout.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
         readout.setTypeface(Typeface.MONOSPACE);
-        readout.setLineSpacing(dp(context, 4), 1f);
+        readout.setLineSpacing(dp(context, 6), 1f);
+        GradientDrawable cardBg = new GradientDrawable();
+        cardBg.setShape(GradientDrawable.RECTANGLE);
+        cardBg.setCornerRadius(dp(context, 16));
+        cardBg.setColor(resolveSurfaceContainerColor(context));
+        readout.setBackground(cardBg);
+        container.addView(readout);
 
         final float[] accel = new float[3];
         final float[] gyro = new float[3];
@@ -411,17 +457,23 @@ public class DiagnosticsFragment extends PartsBasePreferenceFragment
         final float[] light = new float[] { -1f };
         final float[] mag = new float[3];
 
+        final String lAccel = context.getString(R.string.diag_sensor_accel);
+        final String lGyro = context.getString(R.string.diag_sensor_gyro);
+        final String lMag = context.getString(R.string.diag_sensor_mag);
+        final String lLight = context.getString(R.string.diag_sensor_light);
+        final String lProx = context.getString(R.string.diag_sensor_prox);
+
         Runnable updateText = () -> readout.setText(String.format(Locale.US,
-                "Accel : %6.2f, %6.2f, %6.2f m/s²\n"
-                        + "Gyro  : %6.2f, %6.2f, %6.2f rad/s\n"
-                        + "Mag   : %6.1f, %6.1f, %6.1f µT\n"
-                        + "Light : %s\n"
-                        + "Prox  : %s",
-                accel[0], accel[1], accel[2],
-                gyro[0], gyro[1], gyro[2],
-                mag[0], mag[1], mag[2],
-                light[0] >= 0 ? String.format(Locale.US, "%.1f lx", light[0]) : "--",
-                prox[0] >= 0 ? String.format(Locale.US, "%.1f cm", prox[0]) : "--"));
+                "%s: %6.2f, %6.2f, %6.2f m/s²\n"
+                        + "%s: %6.2f, %6.2f, %6.2f rad/s\n"
+                        + "%s: %6.1f, %6.1f, %6.1f µT\n"
+                        + "%s: %s\n"
+                        + "%s: %s",
+                lAccel, accel[0], accel[1], accel[2],
+                lGyro, gyro[0], gyro[1], gyro[2],
+                lMag, mag[0], mag[1], mag[2],
+                lLight, light[0] >= 0 ? String.format(Locale.US, "%.1f lx", light[0]) : "--",
+                lProx, prox[0] >= 0 ? String.format(Locale.US, "%.1f cm", prox[0]) : "--"));
         updateText.run();
 
         SensorEventListener listener = new SensorEventListener() {
@@ -465,7 +517,7 @@ public class DiagnosticsFragment extends PartsBasePreferenceFragment
 
         AlertDialog dialog = new AlertDialog.Builder(context)
                 .setTitle(R.string.diag_test_sensors_title)
-                .setView(readout)
+                .setView(container)
                 .setPositiveButton(R.string.diag_mark_pass,
                         (d, w) -> saveTestResult(TEST_SENSORS, STATUS_PASS))
                 .setNegativeButton(R.string.diag_mark_fail,
@@ -486,34 +538,37 @@ public class DiagnosticsFragment extends PartsBasePreferenceFragment
         final String torchCameraId = findFlashCameraId(cm);
         final boolean[] torchOn = new boolean[] { false };
 
-        LinearLayout layout = new LinearLayout(context);
-        layout.setOrientation(LinearLayout.VERTICAL);
-        int pad = dp(context, 20);
-        layout.setPadding(pad, dp(context, 12), pad, dp(context, 4));
-
-        TextView desc = new TextView(context);
-        desc.setText(torchCameraId != null
+        LinearLayout layout = createDialogContainer(context);
+        layout.addView(createDialogMessage(context, torchCameraId != null
                 ? R.string.diag_torch_prompt
-                : R.string.diag_torch_unavailable);
-        desc.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
-        layout.addView(desc);
+                : R.string.diag_torch_unavailable));
 
-        TextView toggleBtn = createActionChip(context, R.string.diag_torch_toggle);
+        TextView toggleBtn = createActionPill(context, R.string.diag_torch_turn_on, false);
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        lp.topMargin = dp(context, 14);
+        lp.topMargin = dp(context, 18);
         toggleBtn.setLayoutParams(lp);
-        toggleBtn.setEnabled(torchCameraId != null);
+        boolean available = torchCameraId != null;
+        toggleBtn.setEnabled(available);
+        toggleBtn.setAlpha(available ? 1f : 0.45f);
         toggleBtn.setOnClickListener(v -> {
             if (cm == null || torchCameraId == null) {
                 return;
             }
+            boolean nextState = !torchOn[0];
             try {
-                torchOn[0] = !torchOn[0];
-                cm.setTorchMode(torchCameraId, torchOn[0]);
+                cm.setTorchMode(torchCameraId, nextState);
+                torchOn[0] = nextState;
+                toggleBtn.setText(nextState
+                        ? R.string.diag_torch_turn_off
+                        : R.string.diag_torch_turn_on);
+                styleActionPill(toggleBtn, nextState);
             } catch (Exception e) {
                 Log.w(TAG, "Failed to toggle torch", e);
                 torchOn[0] = false;
+                toggleBtn.setText(R.string.diag_torch_turn_on);
+                styleActionPill(toggleBtn, false);
+                Toast.makeText(context, R.string.diag_torch_error, Toast.LENGTH_SHORT).show();
             }
         });
         layout.addView(toggleBtn);
@@ -559,21 +614,43 @@ public class DiagnosticsFragment extends PartsBasePreferenceFragment
         return null;
     }
 
-    private TextView createActionChip(Context context, @StringRes int labelRes) {
+    private TextView createActionPill(Context context, @StringRes int labelRes, boolean active) {
         TextView tv = new TextView(context);
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
-                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
-        tv.setLayoutParams(lp);
         tv.setText(labelRes);
         tv.setGravity(Gravity.CENTER);
-        tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
+        tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
         tv.setTypeface(null, Typeface.BOLD);
-        tv.setTextColor(resolveOnPrimaryContainerColor(context));
-        tv.setPadding(dp(context, 12), dp(context, 10), dp(context, 12), dp(context, 10));
-        applyRoundedBg(tv, resolvePrimaryContainerColor(context), 16f);
+        tv.setMinHeight(dp(context, 46));
+        tv.setPadding(dp(context, 16), dp(context, 12), dp(context, 16), dp(context, 12));
         tv.setClickable(true);
         tv.setFocusable(true);
+        styleActionPill(tv, active);
         return tv;
+    }
+
+    private void styleActionPill(TextView view, boolean active) {
+        Context context = view.getContext();
+        int fillColor = active
+                ? resolvePrimaryColor(context)
+                : resolvePrimaryContainerColor(context);
+        int textColor = active
+                ? resolveOnPrimaryColor(context)
+                : resolveOnPrimaryContainerColor(context);
+        view.setTextColor(textColor);
+
+        float radius = dp(context, 24);
+        GradientDrawable content = new GradientDrawable();
+        content.setShape(GradientDrawable.RECTANGLE);
+        content.setCornerRadius(radius);
+        content.setColor(fillColor);
+
+        GradientDrawable mask = new GradientDrawable();
+        mask.setShape(GradientDrawable.RECTANGLE);
+        mask.setCornerRadius(radius);
+        mask.setColor(Color.WHITE);
+
+        int rippleColor = (textColor & 0x00FFFFFF) | 0x26000000;
+        view.setBackground(new RippleDrawable(ColorStateList.valueOf(rippleColor), content, mask));
     }
 
     private void saveTestResult(String key, int status) {
@@ -584,7 +661,6 @@ public class DiagnosticsFragment extends PartsBasePreferenceFragment
     }
 
     private void refreshTestSummaries() {
-        Context context = requireContext();
         int passedCount = 0;
 
         for (TestSpec spec : TEST_SPECS) {
@@ -636,13 +712,7 @@ public class DiagnosticsFragment extends PartsBasePreferenceFragment
         if (mSocPref != null) {
             int littleMhz = readKhzAsMhz("/sys/devices/system/cpu/cpu0/cpufreq/scaling_cur_freq");
             int bigMhz = readKhzAsMhz("/sys/devices/system/cpu/cpu4/cpufreq/scaling_cur_freq");
-            int gpuMhz = readHzAsMhz("/sys/class/kgsl/kgsl-3d0/gpuclk");
-            if (gpuMhz > 0) {
-                mSocPref.setSummary(getString(R.string.diag_cpu_gpu_freq_format,
-                        littleMhz, bigMhz, gpuMhz));
-            } else {
-                mSocPref.setSummary(getString(R.string.diag_cpu_freq_format, littleMhz, bigMhz));
-            }
+            mSocPref.setSummary(getString(R.string.diag_cpu_freq_format, littleMhz, bigMhz));
         }
 
         // 3. RAM & ZRAM
@@ -680,11 +750,6 @@ public class DiagnosticsFragment extends PartsBasePreferenceFragment
     private static int readKhzAsMhz(String path) {
         long val = readLongFile(path);
         return val > 0 ? (int) (val / 1000L) : 0;
-    }
-
-    private static int readHzAsMhz(String path) {
-        long val = readLongFile(path);
-        return val > 0 ? (int) (val / 1_000_000L) : 0;
     }
 
     private static long readLongFile(String path) {
@@ -725,19 +790,24 @@ public class DiagnosticsFragment extends PartsBasePreferenceFragment
         }
     }
 
-    private static void applyRoundedBg(View view, @ColorInt int fillColor, float cornerRadiusDp) {
-        Context context = view.getContext();
-        GradientDrawable bg = new GradientDrawable();
-        bg.setShape(GradientDrawable.RECTANGLE);
-        bg.setCornerRadius(dp(context, cornerRadiusDp));
-        bg.setColor(fillColor);
-        view.setBackground(bg);
-    }
-
     private static boolean isNightMode(Context context) {
         int mask = context.getResources().getConfiguration().uiMode
                 & Configuration.UI_MODE_NIGHT_MASK;
         return mask == Configuration.UI_MODE_NIGHT_YES;
+    }
+
+    @ColorInt
+    private static int resolvePrimaryColor(Context context) {
+        return context.getColor(isNightMode(context)
+                ? android.R.color.system_accent1_200
+                : android.R.color.system_accent1_600);
+    }
+
+    @ColorInt
+    private static int resolveOnPrimaryColor(Context context) {
+        return context.getColor(isNightMode(context)
+                ? android.R.color.system_accent1_800
+                : android.R.color.system_neutral1_0);
     }
 
     @ColorInt
@@ -752,6 +822,13 @@ public class DiagnosticsFragment extends PartsBasePreferenceFragment
         return context.getColor(isNightMode(context)
                 ? android.R.color.system_accent1_100
                 : android.R.color.system_accent1_900);
+    }
+
+    @ColorInt
+    private static int resolveSurfaceContainerColor(Context context) {
+        return context.getColor(isNightMode(context)
+                ? android.R.color.system_neutral1_800
+                : android.R.color.system_neutral1_100);
     }
 
     private static int dp(Context context, float value) {

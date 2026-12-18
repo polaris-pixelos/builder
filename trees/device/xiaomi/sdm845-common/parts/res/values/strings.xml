@@ -247,11 +247,20 @@
     <string name="diag_test_vibrate_sub">Haptic motor pulse check</string>
     <string name="diag_vibrate_prompt">A three-step haptic pulse was triggered. Did the vibration motor respond cleanly?</string>
     <string name="diag_vibrate_replay">Vibrate again</string>
+    <string name="diag_vibrate_unavailable">Vibration motor is unavailable on this device.</string>
     <string name="diag_test_sensors_title">Sensors</string>
     <string name="diag_test_sensors_sub">Live IMU, light &amp; proximity</string>
+    <string name="diag_sensor_accel">Accelerometer</string>
+    <string name="diag_sensor_gyro">Gyroscope</string>
+    <string name="diag_sensor_mag">Magnetometer</string>
+    <string name="diag_sensor_light">Ambient light</string>
+    <string name="diag_sensor_prox">Proximity</string>
     <string name="diag_test_torch_title">Flashlight</string>
     <string name="diag_test_torch_sub">Rear camera LED check</string>
     <string name="diag_torch_prompt">Tap below to toggle the rear LED flash and confirm it lights up.</string>
     <string name="diag_torch_unavailable">Rear flash LED is unavailable on this device.</string>
     <string name="diag_torch_toggle">Toggle flashlight</string>
+    <string name="diag_torch_turn_on">Turn on flashlight</string>
+    <string name="diag_torch_turn_off">Turn off flashlight</string>
+    <string name="diag_torch_error">Unable to control flashlight</string>
 </resources>

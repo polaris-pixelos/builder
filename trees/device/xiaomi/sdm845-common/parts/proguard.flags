@@ -1,4 +1,12 @@
+-keep class org.lineageos.settings.blur.* {
+  *;
+}
+
 -keep class org.lineageos.settings.charging.* {
+  *;
+}
+
+-keep class org.lineageos.settings.diagnostics.* {
   *;
 }
 
@@ -7,6 +15,10 @@
 }
 
 -keep class org.lineageos.settings.doze.* {
+  *;
+}
+
+-keep class org.lineageos.settings.dynamicbar.* {
   *;
 }
 

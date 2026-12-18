@@ -9,10 +9,13 @@ package org.lineageos.settings.diagnostics;
 import android.app.Activity;
 import android.content.Context;
 import android.content.Intent;
+import android.content.res.ColorStateList;
 import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.Paint;
+import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
+import android.graphics.drawable.RippleDrawable;
 import android.os.Bundle;
 import android.util.TypedValue;
 import android.view.Gravity;
@@ -20,11 +23,11 @@ import android.view.MotionEvent;
 import android.view.View;
 import android.view.WindowInsets;
 import android.view.WindowInsetsController;
-import android.widget.Button;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
+import androidx.annotation.StringRes;
 import androidx.appcompat.app.AppCompatActivity;
 
 import org.lineageos.settings.R;
@@ -54,11 +57,11 @@ public class TouchTestActivity extends AppCompatActivity {
         LinearLayout bar = new LinearLayout(this);
         bar.setOrientation(LinearLayout.VERTICAL);
         bar.setGravity(Gravity.CENTER_HORIZONTAL);
-        int pad = dp(12);
-        bar.setPadding(pad, pad, pad, pad);
+        bar.setPadding(dp(16), dp(14), dp(16), dp(14));
         GradientDrawable barBg = new GradientDrawable();
-        barBg.setColor(0xDD1E2025);
-        barBg.setCornerRadius(dp(20));
+        barBg.setColor(0xE61E2025);
+        barBg.setCornerRadius(dp(24));
+        barBg.setStroke(dp(1), 0x33FFFFFF);
         bar.setBackground(barBg);
 
         mStatusView = new TextView(this);
@@ -73,22 +76,19 @@ public class TouchTestActivity extends AppCompatActivity {
         buttons.setGravity(Gravity.CENTER);
         LinearLayout.LayoutParams btnRowLp = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-        btnRowLp.topMargin = dp(8);
+        btnRowLp.topMargin = dp(10);
         buttons.setLayoutParams(btnRowLp);
 
-        Button clearBtn = new Button(this);
-        clearBtn.setText(R.string.diag_clear);
+        TextView clearBtn = createBarButton(R.string.diag_clear, 0xFF333740, Color.WHITE, false);
         clearBtn.setOnClickListener(v -> {
             mTouchView.clearGrid();
             updateStatus(0, 0);
         });
 
-        Button failBtn = new Button(this);
-        failBtn.setText(R.string.diag_mark_fail);
+        TextView failBtn = createBarButton(R.string.diag_mark_fail, 0xFF602424, 0xFFFFDAD6, true);
         failBtn.setOnClickListener(v -> finishWithResult(false));
 
-        Button passBtn = new Button(this);
-        passBtn.setText(R.string.diag_mark_pass);
+        TextView passBtn = createBarButton(R.string.diag_mark_pass, 0xFF1E5631, 0xFFC8F7C5, true);
         passBtn.setOnClickListener(v -> finishWithResult(true));
 
         buttons.addView(clearBtn);
@@ -100,12 +100,45 @@ public class TouchTestActivity extends AppCompatActivity {
                 FrameLayout.LayoutParams.WRAP_CONTENT,
                 FrameLayout.LayoutParams.WRAP_CONTENT,
                 Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
-        barLp.bottomMargin = dp(24);
+        barLp.bottomMargin = dp(28);
         root.addView(bar, barLp);
 
         mTouchView.setListener(this::updateStatus);
         setContentView(root);
         hideSystemBars();
+    }
+
+    private TextView createBarButton(@StringRes int labelRes, int fillColor, int textColor,
+            boolean addMarginStart) {
+        TextView btn = new TextView(this);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        if (addMarginStart) {
+            lp.setMarginStart(dp(8));
+        }
+        btn.setLayoutParams(lp);
+        btn.setText(labelRes);
+        btn.setTextColor(textColor);
+        btn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
+        btn.setTypeface(null, Typeface.BOLD);
+        btn.setGravity(Gravity.CENTER);
+        btn.setPadding(dp(16), dp(10), dp(16), dp(10));
+        btn.setClickable(true);
+        btn.setFocusable(true);
+
+        float radius = dp(20);
+        GradientDrawable bg = new GradientDrawable();
+        bg.setShape(GradientDrawable.RECTANGLE);
+        bg.setCornerRadius(radius);
+        bg.setColor(fillColor);
+
+        GradientDrawable mask = new GradientDrawable();
+        mask.setShape(GradientDrawable.RECTANGLE);
+        mask.setCornerRadius(radius);
+        mask.setColor(Color.WHITE);
+
+        btn.setBackground(new RippleDrawable(ColorStateList.valueOf(0x33FFFFFF), bg, mask));
+        return btn;
     }
 
     private void updateStatus(int activePointers, int touchedCells) {

@@ -31,6 +31,16 @@ on:
           - 'userdebug'
           - 'user'
           - 'eng'
+      build_target:
+        description: 'Build Target (full: complete ROM zip / XiaomiParts, SystemUI, or both: fast incremental APK artifact)'
+        required: true
+        type: choice
+        default: 'full'
+        options:
+          - 'full'
+          - 'XiaomiParts'
+          - 'SystemUI'
+          - 'XiaomiParts SystemUI'
       release_mode:
         description: 'Publish Mode (nightly: rolling GitHub prerelease rom-nightly-polaris / release: formal tagged GitHub Release)'
         required: true
@@ -402,17 +412,17 @@ jobs:
             (cd "$AOSP_DIR" && repo init -u https://github.com/PixelOS-AOSP/android_manifest.git -b seventeen --git-lfs --depth=1)
           fi
 
-          if [ "${{ github.event.inputs.sync_source }}" = "true" ]; then
-            echo "[+] Reverting previously applied patches before repo sync..."
-            ./scripts/apply-patches.sh --aosp-dir "$AOSP_DIR" --revert || true
+          echo "[+] Reverting previously applied patches before syncing trees/patches..."
+          ./scripts/apply-patches.sh --aosp-dir "$AOSP_DIR" --revert || true
 
+          if [ "${{ github.event.inputs.sync_source }}" = "true" ]; then
             PREP_ARGS=(--aosp-dir "$AOSP_DIR" --jobs "${SYNC_JOBS:-4}")
             if [ "${{ github.event.inputs.clean_other_devices }}" = "true" ]; then
               PREP_ARGS+=(--clean-other-devices)
             fi
             ./scripts/prepare-workspace.sh "${PREP_ARGS[@]}"
           else
-            echo "[*] Skipping repo sync (sync_source=false)."
+            echo "[*] Skipping network repo sync (sync_source=false)."
           fi
 
           ./scripts/sync-trees.sh --aosp-dir "$AOSP_DIR"
@@ -458,7 +468,6 @@ jobs:
             --aosp-dir "$AOSP_DIR"
             --variant "${{ inputs.variant }}"
             --release-tag "$RELEASE_TAG"
-            --preflight
           )
           if [ "${{ inputs.installclean }}" = "true" ] && [ -d "${AOSP_DIR}/out" ]; then
             BUILD_ARGS+=(--installclean)
@@ -466,10 +475,15 @@ jobs:
           if [ -n "${STAGED_KEYS_DIR:-}" ]; then
             BUILD_ARGS+=(--keys-dir "$STAGED_KEYS_DIR")
           fi
-          if [ "${{ inputs.update_ota }}" = "true" ]; then
-            BUILD_ARGS+=(--update-ota)
-            if [ "${{ inputs.release_mode }}" = "release" ] && [ "${{ inputs.upload_r2 }}" = "true" ] && [ -n "${R2_PUBLIC_URL:-}" ]; then
-              BUILD_ARGS+=(--ota-base-url "${R2_PUBLIC_URL%/}/${RELEASE_TAG}")
+          if [ "${{ inputs.build_target }}" != "full" ]; then
+            BUILD_ARGS+=(--modules "${{ inputs.build_target }}")
+          else
+            BUILD_ARGS+=(--preflight)
+            if [ "${{ inputs.update_ota }}" = "true" ]; then
+              BUILD_ARGS+=(--update-ota)
+              if [ "${{ inputs.release_mode }}" = "release" ] && [ "${{ inputs.upload_r2 }}" = "true" ] && [ -n "${R2_PUBLIC_URL:-}" ]; then
+                BUILD_ARGS+=(--ota-base-url "${R2_PUBLIC_URL%/}/${RELEASE_TAG}")
+              fi
             fi
           fi
 
@@ -480,6 +494,33 @@ jobs:
           df -h "$AOSP_DIR"
 
           OUT_DIR_TARGET="${AOSP_DIR}/out/target/product/polaris"
+          if [ "${{ inputs.build_target }}" != "full" ]; then
+            MOD_STAGE="$RUNNER_TEMP/module-apks"
+            rm -rf "$MOD_STAGE"
+            mkdir -p "$MOD_STAGE"
+            {
+              echo "### PixelOS seventeen Fast Module Build (\`polaris\`)"
+              echo "- **Runner Target**: \`${{ inputs.runner_target }}\`"
+              echo "- **Variant**: \`${{ inputs.variant }}\`"
+              echo "- **Modules**: \`${{ inputs.build_target }}\`"
+              echo "- **Signed With**: \`$( [ -n "${STAGED_KEYS_DIR:-}" ] && echo 'release-keys' || echo 'test-keys' )\`"
+            } >> "$GITHUB_STEP_SUMMARY"
+            for mod in ${{ inputs.build_target }}; do
+              APK_FILE="$(find "$OUT_DIR_TARGET" -maxdepth 5 -type f -name "${mod}.apk" 2>/dev/null | head -n 1 || true)"
+              if [ -z "$APK_FILE" ] || [ ! -f "$APK_FILE" ]; then
+                echo "[-] Error: Expected ${mod}.apk not found in ${OUT_DIR_TARGET}"
+                exit 1
+              fi
+              cp -f "$APK_FILE" "$MOD_STAGE/${mod}.apk"
+              APK_SIZE="$(stat -c %s "$APK_FILE")"
+              APK_SHA256="$(sha256sum "$APK_FILE" | awk '{print $1}')"
+              echo "$APK_SHA256  ${mod}.apk" >> "$MOD_STAGE/SHA256SUMS.txt"
+              echo "- **${mod}.apk**: \`${APK_SIZE}\` bytes, SHA256 \`${APK_SHA256}\`" >> "$GITHUB_STEP_SUMMARY"
+            done
+            echo "MODULE_STAGE=$MOD_STAGE" >> "$GITHUB_ENV"
+            exit 0
+          fi
+
           ROM_ZIP="$(ls -1t "${OUT_DIR_TARGET}"/PixelOS_*.zip 2>/dev/null | head -n 1 || true)"
           if [ -z "$ROM_ZIP" ] || [ ! -f "$ROM_ZIP" ]; then
             echo "[-] Error: Expected PixelOS_*.zip not found in ${OUT_DIR_TARGET}"
@@ -513,8 +554,17 @@ jobs:
             echo "- **Clean boot.img SHA256**: \`${BOOT_SHA256}\`"
           } >> "$GITHUB_STEP_SUMMARY"
 
+      - name: Upload Fast Module APKs Artifact
+        if: ${{ inputs.build_target != 'full' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: polaris-modules-${{ github.run_id }}
+          path: ${{ env.MODULE_STAGE }}/*
+          retention-days: 14
+          if-no-files-found: error
+
       - name: Upload Complete ROM to Cloudflare R2
-        if: ${{ inputs.release_mode == 'release' && inputs.upload_r2 }}
+        if: ${{ inputs.build_target == 'full' && inputs.release_mode == 'release' && inputs.upload_r2 }}
         env:
           R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
           R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
@@ -573,6 +623,7 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Update base-assets Clean boot.img Release
+        if: ${{ inputs.build_target == 'full' }}
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
@@ -616,6 +667,7 @@ jobs:
           echo "[+] Updated https://github.com/${GITHUB_REPOSITORY}/releases/download/base-assets/boot.img (SHA256: ${BOOT_SHA256})"
 
       - name: Stage Release Files (Handle 2 GiB GitHub Asset Limit)
+        if: ${{ inputs.build_target == 'full' }}
         run: |
           RELEASE_STAGE="$RUNNER_TEMP/release-stage"
           rm -rf "$RELEASE_STAGE"
@@ -649,7 +701,7 @@ jobs:
           echo "RELEASE_STAGE=$RELEASE_STAGE" >> "$GITHUB_ENV"
 
       - name: Prune Stale Assets on Rolling ROM Prerelease
-        if: ${{ inputs.release_mode == 'nightly' }}
+        if: ${{ inputs.build_target == 'full' && inputs.release_mode == 'nightly' }}
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
@@ -677,7 +729,7 @@ jobs:
           rm -f "$RESP_JSON"
 
       - name: Publish Rolling PixelOS ROM Prerelease
-        if: ${{ inputs.release_mode == 'nightly' }}
+        if: ${{ inputs.build_target == 'full' && inputs.release_mode == 'nightly' }}
         uses: softprops/action-gh-release@v3
         with:
           tag_name: rom-nightly-polaris
@@ -706,7 +758,7 @@ jobs:
             ${{ env.RELEASE_STAGE }}/*
 
       - name: Publish Official PixelOS ROM Release (GitHub Assets)
-        if: ${{ inputs.release_mode == 'release' && !inputs.upload_r2 }}
+        if: ${{ inputs.build_target == 'full' && inputs.release_mode == 'release' && !inputs.upload_r2 }}
         uses: softprops/action-gh-release@v3
         with:
           tag_name: ${{ env.RELEASE_TAG }}
@@ -734,7 +786,7 @@ jobs:
             ${{ env.RELEASE_STAGE }}/*
 
       - name: Publish Official PixelOS ROM Release (Cloudflare R2 Link)
-        if: ${{ inputs.release_mode == 'release' && inputs.upload_r2 }}
+        if: ${{ inputs.build_target == 'full' && inputs.release_mode == 'release' && inputs.upload_r2 }}
         uses: softprops/action-gh-release@v3
         with:
           tag_name: ${{ env.RELEASE_TAG }}
@@ -761,7 +813,7 @@ jobs:
             ${{ env.RELEASE_STAGE }}/*
 
       - name: Commit Updated OTA Metadata
-        if: ${{ inputs.update_ota && inputs.release_mode == 'release' }}
+        if: ${{ inputs.build_target == 'full' && inputs.update_ota && inputs.release_mode == 'release' }}
         run: |
           if [ "${SPLIT_UPLOAD:-false}" = "true" ]; then
             echo "[!] Warning: GitHub Release asset was split (>2 GiB) and cannot serve as a direct OTA zip URL; enable upload_r2=true for OTA. Skipping ota/polaris.json commit."
@@ -849,7 +901,7 @@ jobs:
             fi
             rm -rf "${TEMP_KEYS_ROOT:-$STAGED_KEYS_DIR}"
           fi
-          rm -rf "$RUNNER_TEMP/release-stage" "$RUNNER_TEMP/r2-stage" "$RUNNER_TEMP/base_assets.json"
+          rm -rf "$RUNNER_TEMP/release-stage" "$RUNNER_TEMP/r2-stage" "$RUNNER_TEMP/base_assets.json" "$RUNNER_TEMP/module-apks"
 
   teardown-gcp:
     needs: [provision-gcp, build]

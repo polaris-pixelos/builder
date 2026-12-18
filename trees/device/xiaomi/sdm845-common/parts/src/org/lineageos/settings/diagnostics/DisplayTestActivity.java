@@ -11,8 +11,8 @@ import android.content.Intent;
 import android.graphics.Color;
 import android.graphics.drawable.GradientDrawable;
 import android.os.Bundle;
+import android.util.TypedValue;
 import android.view.Gravity;
-import android.view.View;
 import android.view.WindowInsets;
 import android.view.WindowInsetsController;
 import android.widget.FrameLayout;
@@ -49,13 +49,13 @@ public class DisplayTestActivity extends AppCompatActivity {
 
         mRoot = new FrameLayout(this);
         mHint = new TextView(this);
-        mHint.setTextSize(14f);
-        mHint.setPadding(36, 18, 36, 18);
+        mHint.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f);
+        mHint.setPadding(dp(20), dp(10), dp(20), dp(10));
         FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.WRAP_CONTENT,
                 FrameLayout.LayoutParams.WRAP_CONTENT,
                 Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
-        lp.bottomMargin = 96;
+        lp.bottomMargin = dp(40);
         mRoot.addView(mHint, lp);
         setContentView(mRoot);
 
@@ -82,20 +82,26 @@ public class DisplayTestActivity extends AppCompatActivity {
     }
 
     private void renderStep() {
+        int pillColor;
         if (mStep < SOLID_COLORS.length) {
             int color = SOLID_COLORS[mStep];
             mRoot.setBackgroundColor(color);
             boolean lightBg = (color == Color.WHITE || color == Color.GREEN);
             mHint.setTextColor(lightBg ? Color.BLACK : Color.WHITE);
-            mHint.setBackgroundColor(lightBg ? 0x33000000 : 0x55000000);
+            pillColor = lightBg ? 0x28000000 : 0x55000000;
         } else {
             GradientDrawable gradient = new GradientDrawable(
                     GradientDrawable.Orientation.TOP_BOTTOM,
                     new int[] { Color.BLACK, Color.DKGRAY, Color.GRAY, Color.LTGRAY, Color.WHITE });
             mRoot.setBackground(gradient);
             mHint.setTextColor(Color.BLACK);
-            mHint.setBackgroundColor(0x44FFFFFF);
+            pillColor = 0x66FFFFFF;
         }
+        GradientDrawable pillBg = new GradientDrawable();
+        pillBg.setShape(GradientDrawable.RECTANGLE);
+        pillBg.setCornerRadius(dp(24));
+        pillBg.setColor(pillColor);
+        mHint.setBackground(pillBg);
         mHint.setText(getString(R.string.diag_display_tap_hint, mStep + 1, SOLID_COLORS.length + 1));
     }
 
@@ -118,5 +124,10 @@ public class DisplayTestActivity extends AppCompatActivity {
         data.putExtra(EXTRA_PASSED, passed);
         setResult(Activity.RESULT_OK, data);
         finish();
+    }
+
+    private int dp(float v) {
+        return Math.round(TypedValue.applyDimension(
+                TypedValue.COMPLEX_UNIT_DIP, v, getResources().getDisplayMetrics()));
     }
 }

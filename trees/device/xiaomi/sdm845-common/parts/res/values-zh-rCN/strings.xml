@@ -237,11 +237,20 @@
     <string name="diag_test_vibrate_sub">三段式触感脉冲测试</string>
     <string name="diag_vibrate_prompt">已触发三段式振动反馈，马达响应是否干脆正常？</string>
     <string name="diag_vibrate_replay">再振一次</string>
+    <string name="diag_vibrate_unavailable">当前设备未检测到可用振动马达。</string>
     <string name="diag_test_sensors_title">传感器</string>
     <string name="diag_test_sensors_sub">陀螺仪、光线与距离实时读数</string>
+    <string name="diag_sensor_accel">加速度</string>
+    <string name="diag_sensor_gyro">陀螺仪</string>
+    <string name="diag_sensor_mag">磁力计</string>
+    <string name="diag_sensor_light">光线</string>
+    <string name="diag_sensor_prox">距离</string>
     <string name="diag_test_torch_title">手电筒</string>
     <string name="diag_test_torch_sub">后置闪光灯点亮检测</string>
     <string name="diag_torch_prompt">点击下方按钮开关后置闪光灯，确认是否正常点亮。</string>
     <string name="diag_torch_unavailable">当前设备无法调用后置闪光灯。</string>
     <string name="diag_torch_toggle">开关手电筒</string>
+    <string name="diag_torch_turn_on">开启手电筒</string>
+    <string name="diag_torch_turn_off">关闭手电筒</string>
+    <string name="diag_torch_error">无法控制手电筒，请确认未被相机占用</string>
 </resources>
