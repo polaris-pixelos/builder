@@ -1,0 +1,49 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: arisvia <160387885+arisvia@users.noreply.github.com>
+Date: Mon, 21 Dec 2026 18:25:00 +0800
+Subject: [PATCH] Settings: add tinted icon to Wireless emergency alerts in emergency_settings
+
+When SafetyHub is disabled and Settings falls back to AOSP emergency_settings.xml,
+app_and_notif_cell_broadcast_settings lacked an android:icon attribute while the
+adjacent gesture_emergency_summary entry had one, causing horizontal misalignment.
+
+Add a dedicated tinted 24dp alert icon and reference it on the Wireless emergency
+alerts preference so all entries align cleanly in both light and dark themes.
+
+Signed-off-by: arisvia <160387885+arisvia@users.noreply.github.com>
+---
+ res/drawable/ic_cell_broadcast_24dp.xml | 10 ++++++++++
+ res/xml/emergency_settings.xml          |  1 +
+ 2 files changed, 11 insertions(+)
+ create mode 100644 res/drawable/ic_cell_broadcast_24dp.xml
+
+diff --git a/res/drawable/ic_cell_broadcast_24dp.xml b/res/drawable/ic_cell_broadcast_24dp.xml
+new file mode 100644
+index 0000000..c1f2e3a
+--- /dev/null
++++ b/res/drawable/ic_cell_broadcast_24dp.xml
+@@ -0,0 +1,10 @@
++<vector xmlns:android="http://schemas.android.com/apk/res/android"
++    android:width="24dp"
++    android:height="24dp"
++    android:viewportWidth="24"
++    android:viewportHeight="24"
++    android:tint="?android:attr/colorControlNormal">
++    <path
++        android:fillColor="@android:color/white"
++        android:pathData="M18,17v-6c0,-3.07 -1.63,-5.64 -4.5,-6.32V4c0,-0.83 -0.67,-1.5 -1.5,-1.5s-1.5,0.67 -1.5,1.5v0.68C7.64,5.36 6,7.92 6,11v6H4v2h16v-2h-2zM16,17H8v-6c0,-2.48 1.51,-4.5 4,-4.5s4,2.02 4,4.5v6zM10,20h4c0,1.1 -0.9,2 -2,2s-2,-0.9 -2,-2zM22,11h-2c0,-2.74 -1.23,-5.19 -3.16,-6.84l1.41,-1.41C20.54,4.77 22,7.71 22,11zM5.75,2.75l1.41,1.41C5.23,5.81 4,8.26 4,11H2c0,-3.29 1.46,-6.23 3.75,-8.25z" />
++</vector>
+diff --git a/res/xml/emergency_settings.xml b/res/xml/emergency_settings.xml
+index 8e9d2b1..4a7c3d2 100644
+--- a/res/xml/emergency_settings.xml
++++ b/res/xml/emergency_settings.xml
+@@ -37,6 +37,7 @@
+     <com.android.settingslib.RestrictedPreference
+         android:key="app_and_notif_cell_broadcast_settings"
+         android:title="@string/cell_broadcast_settings"
++        android:icon="@drawable/ic_cell_broadcast_24dp"
+         android:order="200"
+         settings:useAdminDisabledSummary="true">
+         <intent
+-- 
+2.47.0
