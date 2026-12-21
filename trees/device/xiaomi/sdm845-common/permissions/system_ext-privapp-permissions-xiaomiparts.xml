@@ -2,6 +2,7 @@
 <permissions>
     <privapp-permissions package="org.lineageos.settings">
         <permission name="android.permission.CHANGE_COMPONENT_ENABLED_STATE" />
+        <permission name="android.permission.MANAGE_USERS" />
         <permission name="android.permission.WRITE_SECURE_SETTINGS" />
     </privapp-permissions>
 </permissions>

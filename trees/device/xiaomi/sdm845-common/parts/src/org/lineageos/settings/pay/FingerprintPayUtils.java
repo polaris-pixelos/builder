@@ -9,6 +9,7 @@ package org.lineageos.settings.pay;
 import android.content.Context;
 import android.content.pm.PackageManager;
 import android.os.SystemProperties;
+import android.os.UserHandle;
 import android.text.TextUtils;
 import android.util.Log;
 
@@ -49,7 +50,9 @@ public final class FingerprintPayUtils {
     public static boolean isPackageInstalled(Context context, String packageName) {
         try {
             context.getPackageManager().getPackageInfo(
-                    packageName, PackageManager.PackageInfoFlags.of(0));
+                    packageName,
+                    PackageManager.PackageInfoFlags.of(
+                            PackageManager.MATCH_UNINSTALLED_PACKAGES));
             return true;
         } catch (PackageManager.NameNotFoundException e) {
             return false;
@@ -72,13 +75,29 @@ public final class FingerprintPayUtils {
             return;
         }
         PackageManager pm = context.getPackageManager();
+        UserHandle user = UserHandle.of(context.getUserId());
         int desiredState = enabled
                 ? PackageManager.COMPONENT_ENABLED_STATE_ENABLED
                 : PackageManager.COMPONENT_ENABLED_STATE_DISABLED;
         try {
-            if (pm.getApplicationEnabledSetting(packageName) != desiredState) {
-                pm.setApplicationEnabledSetting(
-                        packageName, desiredState, enabled ? PackageManager.DONT_KILL_APP : 0);
+            if (enabled) {
+                if (pm.getApplicationHiddenSettingAsUser(packageName, user)) {
+                    pm.setApplicationHiddenSettingAsUser(packageName, false, user);
+                }
+                if (pm.getApplicationEnabledSetting(packageName) != desiredState) {
+                    pm.setApplicationEnabledSetting(
+                            packageName, desiredState, PackageManager.DONT_KILL_APP);
+                }
+            } else {
+                if (pm.getApplicationEnabledSetting(packageName) != desiredState) {
+                    pm.setApplicationEnabledSetting(packageName, desiredState, 0);
+                }
+                // Persistent system apps (e.g. prebuilt SoterService) are still started at boot
+                // when only disabled; hiding excludes them from getPersistentApplications() and
+                // terminates any running persistent process immediately.
+                if (!pm.getApplicationHiddenSettingAsUser(packageName, user)) {
+                    pm.setApplicationHiddenSettingAsUser(packageName, true, user);
+                }
             }
         } catch (IllegalArgumentException | SecurityException e) {
             Log.e(TAG, "Failed to set enabled=" + enabled + " for " + packageName, e);

@@ -196,6 +196,7 @@ if [[ -n "${MODULES}" ]]; then
       echo "    APK    : ${apk_path}"
       echo "    Size   : $(stat -c %s "${apk_path}") bytes"
       echo "    SHA256 : $(sha256sum "${apk_path}" | awk '{print $1}')"
+      echo "    Note   : After sideloading via 'adb install -r', run 'adb shell pm uninstall-system-updates <pkg>' before flashing a full ROM so /data/app does not shadow /system_ext."
     fi
   done
   exit 0
