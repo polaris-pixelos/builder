@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+     Copyright (C) 2026 The LineageOS Project
+
+     SPDX-License-Identifier: Apache-2.0
+-->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="org.lineageos.settings.dolby"
+    android:versionCode="20261221"
+    android:versionName="1.0"
+    android:sharedUserId="android.uid.system">
+
+    <permission
+        android:name="org.lineageos.settings.dolby.CONTROL"
+        android:protectionLevel="signature" />
+
+    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
+
+    <application
+        android:name=".DolbyDaemonApplication"
+        android:allowBackup="false"
+        android:label="@string/app_name"
+        android:persistent="true">
+
+        <service
+            android:name=".DolbyDaemonService"
+            android:exported="true"
+            android:permission="org.lineageos.settings.dolby.CONTROL" />
+
+    </application>
+</manifest>

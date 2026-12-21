@@ -203,8 +203,8 @@ if [[ -n "${MODULES}" ]]; then
 fi
 
 if [[ ${PREFLIGHT} -eq 1 ]]; then
-  echo "[*] Running fast preflight check (selinux_policy, XiaomiParts, android.hardware.usb-service.qti)..."
-  m selinux_policy XiaomiParts android.hardware.usb-service.qti
+  echo "[*] Running fast preflight check (selinux_policy, XiaomiParts, XiaomiDolbyService, android.hardware.usb-service.qti)..."
+  m selinux_policy XiaomiParts XiaomiDolbyService android.hardware.usb-service.qti
 fi
 
 echo "[*] Starting PixelOS seventeen build for polaris (${VARIANT})..."

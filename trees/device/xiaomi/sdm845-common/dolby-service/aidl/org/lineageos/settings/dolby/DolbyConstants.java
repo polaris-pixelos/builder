@@ -13,6 +13,10 @@ public final class DolbyConstants {
 
     public static final String TAG = "XiaomiDolby";
 
+    public static final String PKG_DOLBY_SERVICE = "org.lineageos.settings.dolby";
+    public static final String CLS_DOLBY_SERVICE =
+            "org.lineageos.settings.dolby.DolbyDaemonService";
+
     public static final UUID EFFECT_UUID_DAP =
             UUID.fromString("9d4921da-8225-4f29-aefa-39537a04bcaa");
 

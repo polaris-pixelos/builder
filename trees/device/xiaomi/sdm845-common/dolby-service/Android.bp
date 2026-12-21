@@ -1,0 +1,35 @@
+//
+// Copyright (C) 2026 The LineageOS Project
+//
+// SPDX-License-Identifier: Apache-2.0
+//
+
+java_library {
+    name: "xiaomi-dolby-aidl",
+    srcs: [
+        "aidl/**/*.aidl",
+        "aidl/**/*.java",
+    ],
+    aidl: {
+        local_include_dirs: ["aidl"],
+    },
+    sdk_version: "current",
+}
+
+android_app {
+    name: "XiaomiDolbyService",
+
+    srcs: ["src/**/*.java"],
+    certificate: "platform",
+    platform_apis: true,
+    system_ext_specific: true,
+
+    static_libs: [
+        "xiaomi-dolby-aidl",
+    ],
+
+    optimize: {
+        optimize: true,
+        proguard_flags_files: ["proguard.flags"],
+    },
+}

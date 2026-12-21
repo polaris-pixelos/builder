@@ -30,6 +30,7 @@
     <uses-permission android:name="android.permission.VIBRATE" />
     <uses-permission android:name="android.permission.CAMERA" />
     <uses-permission android:name="android.permission.FLASHLIGHT" />
+    <uses-permission android:name="org.lineageos.settings.dolby.CONTROL" />
 
     <protected-broadcast android:name="com.android.systemui.doze.pulse" />
 
@@ -62,10 +63,6 @@
             android:name=".dolby.DolbyActivity"
             android:exported="false"
             android:label="@string/dolby_title" />
-
-        <service
-            android:name=".dolby.DolbyService"
-            android:exported="false" />
 
         <service
             android:name=".doze.DozeService"

@@ -81,11 +81,13 @@ public class DolbyAudioEffect extends AudioEffect {
     }
 
     public boolean getDapParameterBool(DsParam param, int profile) {
-        return getDapParameter(param, profile)[0] == 1;
+        int[] out = getDapParameter(param, profile);
+        return out.length > 0 && out[0] == 1;
     }
 
     public int getDapParameterInt(DsParam param, int profile) {
-        return getDapParameter(param, profile)[0];
+        int[] out = getDapParameter(param, profile);
+        return out.length > 0 ? out[0] : 0;
     }
 
     private void setIntParam(int param, int value) {
