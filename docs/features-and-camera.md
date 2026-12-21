@@ -19,9 +19,9 @@
 | 模块 | 实现位置 | 功能与底层接口 |
 | :--- | :--- | :--- |
 | **旁路供电快捷磁贴** | `charging/` | 保留状态栏 Quick Settings 旁路开关磁贴，直调 `IChargingControl/default`（内核 `charging_enabled` 不断 VBUS）并与原生限电互斥；完整限电 UI 统一在系统「充电控制」页。 |
-| **指纹支付按需开关** | `pay/` | 位于「安全与隐私 → 更多安全与隐私设置」，控制微信 Soter / 支付宝 IFAA（默认关闭 = 0 常驻进程），通过 `persist.sys.xiaomi.pay.*` 按需启停。 |
+| **指纹支付按需开关** | `pay/` | 位于「安全与隐私 → 更多安全与隐私设置」，控制微信 Soter / 支付宝 IFAA（默认关闭 = 0 常驻进程），通过 `persist.sys.xiaomi.pay.*` 与包级禁用/隐藏按需启停；`IFAAService` 已移除 `persistent="true"` 改为按需拉起。 |
 | **设备性能与优化** | `perf/`、`thermal/` | 位于「设置 → 系统」统一入口：支持内核预设切换（省电/均衡/性能 → `init.qcom.power.rc`）、RAM Plus（ZRAM 关闭/2G/3G/4G 及 LZ4/ZSTD → `init.polaris.zram.rc`）及 PixelOS M3 分应用温控（`sconfig`）。 |
-| **杜比全景声（Dolby Atmos）** | `dolby/` | 位于「设置 → 声音与振动」（无桌面图标、随总开关按需启停），完全替代老旧 Dirac；底层采用 32 位 `libswdap.so` + 64 位 `dms@2.0` 服务。 |
+| **杜比全景声（Dolby Atmos）** | `parts/dolby/` + `dolby-service/` | 位于「设置 → 声音与振动」，完全替代老旧 Dirac；底层采用 32 位 `libswdap.so` + 64 位 `dms@2.0` 服务；由独立零 UI 守护进程 `XiaomiDolbyService`（`IDolbyService` Binder 通信）承载 Session 0 音效，开启时免 LMKD 杀启、关闭时隐藏归零进程。 |
 | **息屏显示与边缘流光** | `doze/` | 提供抬手亮屏、接近唤醒、口袋防误触，以及通知边缘流光（EdgeLight）颜色/扩散/亮度配置。 |
 | **动态胶囊（Dynamic Bar）** | `dynamicbar/` | 位于「设置 → 系统」，提供动态胶囊总开关、锁屏显示选项与分场景事件开关（联动 `0004` SystemUI 补丁）。 |
 | **自动化规则（Routines）** | `routines/` | 位于「设置 → 系统」（可由 QS 磁贴长按直达），支持可视化新建/编辑规则与一键预设模板（联动 `0005` SystemUI 补丁）。 |
