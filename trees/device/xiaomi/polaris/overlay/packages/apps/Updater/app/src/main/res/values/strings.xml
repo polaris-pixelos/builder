@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+     SPDX-FileCopyrightText: 2026 polaris-pixelos
+     SPDX-License-Identifier: Apache-2.0
+-->
+<resources xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
+    <string name="updater_server_url" translatable="false">https://raw.githubusercontent.com/polaris-pixelos/builder/main/ota/{device}.json</string>
+    <string name="changelog_url" translatable="false">https://raw.githubusercontent.com/polaris-pixelos/builder/main/ota/changelogs/{device}.md</string>
+    <string name="report_issue_url" translatable="false">https://github.com/polaris-pixelos/builder/issues</string>
+</resources>

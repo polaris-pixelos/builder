@@ -100,6 +100,10 @@ PRODUCT_COPY_FILES += \
 PRODUCT_SOONG_NAMESPACES += \
     $(LOCAL_PATH)
 
+# System Updater (supports both online OTA via ota/polaris.json and local zip import)
+PRODUCT_PACKAGES += \
+    Updater
+
 # WiFi
 PRODUCT_PACKAGES += \
     TargetWifiOverlay

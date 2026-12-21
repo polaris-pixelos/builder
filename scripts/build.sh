@@ -236,7 +236,13 @@ fi
 if [[ ${UPDATE_OTA} -eq 1 ]]; then
   OTA_FILE="${ROM_BUILDER_DIR}/ota/polaris.json"
   TAG="${RELEASE_TAG:-$(date +%Y%m%d)}"
-  NOW_TS="$(date +%s)"
+  BUILD_PROP="${OUT_DIR_TARGET}/system/build.prop"
+  BUILD_UTC="$(grep -m1 '^ro.build.date.utc=' "${BUILD_PROP}" 2>/dev/null | cut -d= -f2 || true)"
+  BUILD_UTC="${BUILD_UTC:-$(date +%s)}"
+  OS_PATCH_LEVEL="$(grep -m1 '^ro.build.version.security_patch=' "${BUILD_PROP}" 2>/dev/null | cut -d= -f2 || true)"
+  OS_PATCH_LEVEL="${OS_PATCH_LEVEL:-$(date +%Y-%m-05)}"
+  OS_SDK_LEVEL="$(grep -m1 '^ro.build.version.sdk=' "${BUILD_PROP}" 2>/dev/null | cut -d= -f2 || true)"
+  OS_SDK_LEVEL="${OS_SDK_LEVEL:-37}"
   if [[ -n "${OTA_URL}" ]]; then
     RESOLVED_OTA_URL="${OTA_URL}"
   elif [[ -n "${OTA_BASE_URL}" ]]; then
@@ -245,20 +251,22 @@ if [[ ${UPDATE_OTA} -eq 1 ]]; then
     RESOLVED_OTA_URL="https://github.com/${GITHUB_REPO}/releases/download/${TAG}/${ZIP_NAME}"
   fi
   cat > "${OTA_FILE}" <<EOF
-{
-  "response": [
-    {
-      "datetime": ${NOW_TS},
-      "filename": "${ZIP_NAME}",
-      "id": "${ZIP_SHA256}",
-      "md5": "${ZIP_MD5}",
-      "romtype": "UNOFFICIAL",
-      "size": ${ZIP_SIZE},
-      "url": "${RESOLVED_OTA_URL}",
-      "version": "17"
-    }
-  ]
-}
+[
+  {
+    "datetime": ${BUILD_UTC},
+    "version": "17",
+    "files": [
+      {
+        "filename": "${ZIP_NAME}",
+        "os_patch_level": "${OS_PATCH_LEVEL}",
+        "os_sdk_level": ${OS_SDK_LEVEL},
+        "sha256": "${ZIP_SHA256}",
+        "size": ${ZIP_SIZE},
+        "url": "${RESOLVED_OTA_URL}"
+      }
+    ]
+  }
+]
 EOF
   echo "[+] Updated ${OTA_FILE} (tag=${TAG}, url=${RESOLVED_OTA_URL})"
 fi
