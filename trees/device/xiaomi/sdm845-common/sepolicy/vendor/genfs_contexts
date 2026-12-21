@@ -15,6 +15,9 @@ genfscon sysfs /devices/platform/vendor/vendor:extcon_usb1/extcon/extcon3/cable.
 genfscon sysfs /devices/platform/vendor/vendor:extcon_usb1/extcon/extcon3/cable.1/     u:object_r:sysfs_extcon:s0
 
 genfscon sysfs /devices/platform/soc/188101c.qcom,spss/wakeup                   u:object_r:sysfs_wakeup:s0
+genfscon sysfs /devices/platform/soc/a88000.i2c/i2c-0/0-000c/a88000.i2c:qcom,smb1355@c:qcom,smb1355-charger@1000/power_supply/parallel/wakeup u:object_r:sysfs_wakeup:s0
+genfscon sysfs /devices/platform/soc/a88000.i2c/i2c-0/0-0061/power_supply/idt/wakeup u:object_r:sysfs_wakeup:s0
 genfscon sysfs /devices/platform/soc/a88000.i2c/i2c-0/0-0061/wakeup             u:object_r:sysfs_wakeup:s0
 genfscon sysfs /devices/platform/soc/a98000.i2c/i2c-3/3-0020/synaptics_force.0/wakeup u:object_r:sysfs_wakeup:s0
+genfscon sysfs /devices/platform/soc/c440000.qcom,spmi/spmi-0/spmi0-02/c440000.qcom,spmi:qcom,pmi8998@2:qcom,qpnp-smb2/power_supply/wireless/wakeup u:object_r:sysfs_wakeup:s0
 genfscon sysfs /devices/platform/soc/c440000.qcom,spmi/spmi-0/spmi0-04/c440000.qcom,spmi:qcom,pm8005@4:qcom,power-on@800/wakeup u:object_r:sysfs_wakeup:s0

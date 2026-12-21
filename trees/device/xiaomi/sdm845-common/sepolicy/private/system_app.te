@@ -1,2 +1,5 @@
 hal_client_domain(system_app, hal_mlipay)
 hal_client_domain(system_app, hal_lineage_health)
+
+# Allow system_app (e.g. Settings) to read settingsdebug.instant.packages
+get_prop(system_app, settingslib_prop)
