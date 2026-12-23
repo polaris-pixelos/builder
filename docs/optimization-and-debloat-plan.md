@@ -19,7 +19,7 @@
 ## 二、后续可选（不阻塞收尾）
 
 - **GMS / Pixel 可选组件按需启停（Phase 2B）**：实机测得主要后台 RAM 占用为 `AiAi` (~240 MB)、`Wellbeing` (~99 MB)、`SafetyHub` (~84 MB)、Pixel 动态/AI 壁纸 (~74 MB)；可在系统「设置 → 应用」直接停用（停用后 RAM 归 0，仅占只读系统分区存储），或按需在 `XiaomiParts` 增加统一按需开关。
-- **正式发版收尾**：在线 OTA / R2 发布配置与正式 `user` 签发。
+- **正式发版收尾**：在线 OTA / Hugging Face Dataset 发布配置与正式 `user` 签发。
 
 ## 三、明确不做 / 已评估放弃
 

@@ -29,7 +29,7 @@
 
 - **`XiaomiParts`（5 个 M3 Expressive 模块）**与 **`overrides` 精简清单（9 项：`Camera2`、`Aperture`、`MusicFX`、`AudioFX`、`Stk`、`BasicDreams`、`BookmarkProvider`、`SimAppDialog`、`TouchGestures`）**、GCam AUX 白名单详见 **[features-and-camera.md](features-and-camera.md)**。
 - **Linux `4.19.325` 内核移植与调优**（eBPF、QMP SLPI、SMB2 旁路充电、Adreno `scratch`/SDE 共享 `"rotation"`、`clk-cpu-osm-sdm845`、Binder `BINDER_FREEZE`、BBR+FQ、`deadline` I/O、MGLRU、`CONFIG_LRU_GEN`、`polaris` DTB 门控及独立内核 CI）详见 **[kernel-polaris.md](kernel-polaris.md)**。
-- **云端 CI 与存储编排**（[build-rom.yml](../.github/workflows/build-rom.yml) + [build-kernel.yml](../.github/workflows/build-kernel.yml)）：支持 GCP 按需 NVMe Runner（WIF OIDC 零密钥 + `gcp-n2-12-ondemand` + `12h`/`700m` 超时）、同区 GCS 方案 2A 流式增量缓存、自动更新 `base-assets/boot.img`、`github_release` 自动分卷 / Cloudflare R2 直传，以及按月分组的 [dependabot.yml](../.github/dependabot.yml)。
+- **云端 CI 与存储编排**（[build-rom.yml](../.github/workflows/build-rom.yml) + [build-kernel.yml](../.github/workflows/build-kernel.yml)）：支持 GCP 按需 NVMe Runner（WIF OIDC 零密钥 + `gcp-n2-12-ondemand` + `12h`/`700m` 超时）、同区 GCS 方案 2A 流式增量缓存、自动更新 `base-assets/boot.img`、Nightly GitHub 自动分卷 / 正式版 Hugging Face Dataset 直传与自动 OTA 回写，以及按月分组的 [dependabot.yml](../.github/dependabot.yml)。
 
 ---
 

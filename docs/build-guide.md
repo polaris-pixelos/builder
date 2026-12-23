@@ -155,9 +155,8 @@ git status
 
 ### 7.3 发布模式（`release_mode`）
 
-- **`github_release`（当前默认且立即可用）**：直接发布到 GitHub Releases，>2 GiB 自动按 `1900 MiB` 分卷并生成 `SHA256SUMS.txt`；仅消耗约 ~2.1–2.6 GB `STANDARD` 互联网出站流量（约 `$0.085/GB`），同时自动更新 `base-assets/boot.img`。
-- **`r2`**：通过 `rclone` 直传完整单文件到 Cloudflare R2 并清理超出 `R2_KEEP_BUILDS` 的旧版本（免费出站、适合手机端 OTA 直链，需先在 Cloudflare 激活 R2 并在下表配置凭证）。
-- **`local_only`**：仅编译验证，不签名发布、不修改 `base-assets`。
+- **`nightly`（滚动测试版）**：固定发布到 GitHub Prerelease `rom-nightly-polaris`，>2 GiB 自动按 `1900 MiB` 分卷并生成 `SHA256SUMS.txt`，同时自动更新 `base-assets/boot.img`。
+- **`release`（正式版，默认开启 `upload_hf=true`）**：通过 `huggingface_hub` 直传完整未分片 ROM 包到 Hugging Face Dataset（`HF_REPO`）并清理超出 `HF_KEEP_BUILDS` 的旧目录；GitHub Release 仅保留 `boot.img`、`SHA256SUMS.txt`、`polaris.json` 与直链说明，配合 `update_ota=true` 自动回写 `ota/polaris.json` 供系统 Updater 在线拉取。
 
 ### 7.4 GitHub Repository Variables / Secrets 清单
 
@@ -170,11 +169,8 @@ git status
 | **Variable** | `GCP_SERVICE_ACCOUNT` | 拥有 `roles/compute.instanceAdmin.v1` 与缓存 SA `serviceAccountUser` 权限的部署 SA |
 | **Variable** | `GCS_CACHE_BUCKET` | 可选（启用方案 2A）：同区 GCS 缓存 Bucket 名（如 `polaris-pixelos-cache-316844347930`） |
 | **Variable** | `GCS_CACHE_SA` | 可选（启用方案 2A）：仅具该桶 `roles/storage.objectUser` 权限的最小权限 VM SA |
-| **Variable** | `R2_BUCKET` | `release_mode=r2` 必填：Cloudflare R2 存储桶名称 |
-| **Variable** | `R2_PUBLIC_URL` | `release_mode=r2` 必填：R2 公开自定义域名根 URL（不含末尾 `/`） |
-| **Variable** | `R2_KEEP_BUILDS` | 可选：R2 保留最新构建目录数（默认 `2`） |
+| **Variable** | `HF_REPO` | `release_mode=release` + `upload_hf=true` 必填：Hugging Face Dataset 仓库名（如 `aherta/polaris-pixelos-releases`） |
+| **Variable** | `HF_KEEP_BUILDS` | 可选：Hugging Face Dataset 保留最新构建目录数（默认 `2`） |
 | **Secret** | `RUNNER_ADMIN_TOKEN` | 带本仓库 `Administration: Read & write` 权限的 PAT（申请一次性 `--ephemeral` runner token） |
 | **Secret** | `SIGNING_KEYS_TAR_B64` | 正式 `release-keys` 压缩包 Base64（非 `local_only` 模式必填，拒绝回退 `test-keys`） |
-| **Secret** | `R2_ACCOUNT_ID` | `release_mode=r2` 必填：Cloudflare Account ID |
-| **Secret** | `R2_ACCESS_KEY_ID` | `release_mode=r2` 必填：R2 S3 Access Key ID |
-| **Secret** | `R2_SECRET_ACCESS_KEY` | `release_mode=r2` 必填：R2 S3 Secret Access Key |
+| **Secret** | `HF_TOKEN` | `release_mode=release` + `upload_hf=true` 必填：带 `repo.write` 权限的 Hugging Face Token |

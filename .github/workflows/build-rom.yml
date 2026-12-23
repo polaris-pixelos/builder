@@ -49,11 +49,11 @@ on:
         options:
           - 'nightly'
           - 'release'
-      upload_r2:
-        description: 'Host full ROM zip on Cloudflare R2 (release only; GitHub Release links to R2 URL instead of split parts)'
+      upload_hf:
+        description: 'Host full ROM zip on Hugging Face Dataset (release only; GitHub Release links to HF URL instead of split parts)'
         required: false
         type: boolean
-        default: false
+        default: true
       sync_source:
         description: 'Run repo sync via prepare-workspace.sh before building'
         required: false
@@ -106,18 +106,15 @@ jobs:
       - name: Checkout Builder Repo
         uses: actions/checkout@v7
 
-      - name: Validate Required GCP, R2 & Signing Configuration
+      - name: Validate Required GCP, Hugging Face & Signing Configuration
         env:
           RUNNER_ADMIN_TOKEN: ${{ secrets.RUNNER_ADMIN_TOKEN }}
           GCP_PROJECT_ID: ${{ vars.GCP_PROJECT_ID }}
           GCP_WIF_PROVIDER: ${{ vars.GCP_WIF_PROVIDER }}
           GCP_SERVICE_ACCOUNT: ${{ vars.GCP_SERVICE_ACCOUNT }}
           SIGNING_KEYS_TAR_B64: ${{ secrets.SIGNING_KEYS_TAR_B64 }}
-          R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
-          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
-          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
-          R2_BUCKET: ${{ vars.R2_BUCKET }}
-          R2_PUBLIC_URL: ${{ vars.R2_PUBLIC_URL }}
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+          HF_REPO: ${{ vars.HF_REPO }}
         run: |
           missing=0
           for var_name in RUNNER_ADMIN_TOKEN GCP_PROJECT_ID GCP_WIF_PROVIDER GCP_SERVICE_ACCOUNT; do
@@ -130,13 +127,13 @@ jobs:
             echo "[-] Missing required GitHub secret SIGNING_KEYS_TAR_B64 for publish mode '${{ inputs.release_mode }}' (refusing test-keys fallback)."
             missing=1
           fi
-          if [ "${{ inputs.release_mode }}" = "nightly" ] && [ "${{ inputs.upload_r2 }}" = "true" ]; then
-            echo "[*] Note: upload_r2 is ignored for release_mode=nightly (nightly always publishes to GitHub prerelease rom-nightly-polaris)."
+          if [ "${{ inputs.release_mode }}" = "nightly" ] && [ "${{ inputs.upload_hf }}" = "true" ]; then
+            echo "[*] Note: upload_hf is ignored for release_mode=nightly (nightly always publishes to GitHub prerelease rom-nightly-polaris)."
           fi
-          if [ "${{ inputs.release_mode }}" = "release" ] && [ "${{ inputs.upload_r2 }}" = "true" ]; then
-            for var_name in R2_ACCOUNT_ID R2_ACCESS_KEY_ID R2_SECRET_ACCESS_KEY R2_BUCKET R2_PUBLIC_URL; do
+          if [ "${{ inputs.release_mode }}" = "release" ] && [ "${{ inputs.upload_hf }}" = "true" ]; then
+            for var_name in HF_TOKEN HF_REPO; do
               if [ -z "${!var_name:-}" ]; then
-                echo "[-] Missing required R2 secret/variable for release_mode=release + upload_r2=true: $var_name"
+                echo "[-] Missing required Hugging Face secret/variable for release_mode=release + upload_hf=true: $var_name"
                 missing=1
               fi
             done
@@ -462,7 +459,7 @@ jobs:
       - name: Build PixelOS ROM
         id: build_rom
         env:
-          R2_PUBLIC_URL: ${{ vars.R2_PUBLIC_URL }}
+          HF_REPO: ${{ vars.HF_REPO }}
         run: |
           BUILD_ARGS=(
             --aosp-dir "$AOSP_DIR"
@@ -481,8 +478,8 @@ jobs:
             BUILD_ARGS+=(--preflight)
             if [ "${{ inputs.update_ota }}" = "true" ]; then
               BUILD_ARGS+=(--update-ota)
-              if [ "${{ inputs.release_mode }}" = "release" ] && [ "${{ inputs.upload_r2 }}" = "true" ] && [ -n "${R2_PUBLIC_URL:-}" ]; then
-                BUILD_ARGS+=(--ota-base-url "${R2_PUBLIC_URL%/}/${RELEASE_TAG}")
+              if [ "${{ inputs.release_mode }}" = "release" ] && [ "${{ inputs.upload_hf }}" = "true" ] && [ -n "${HF_REPO:-}" ]; then
+                BUILD_ARGS+=(--ota-base-url "https://huggingface.co/datasets/${HF_REPO}/resolve/main/${RELEASE_TAG}")
               fi
             fi
           fi
@@ -563,63 +560,89 @@ jobs:
           retention-days: 14
           if-no-files-found: error
 
-      - name: Upload Complete ROM to Cloudflare R2
-        if: ${{ inputs.build_target == 'full' && inputs.release_mode == 'release' && inputs.upload_r2 }}
+      - name: Upload Complete ROM to Hugging Face Dataset
+        if: ${{ inputs.build_target == 'full' && inputs.release_mode == 'release' && inputs.upload_hf }}
         env:
-          R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
-          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
-          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
-          R2_BUCKET: ${{ vars.R2_BUCKET }}
-          R2_PUBLIC_URL: ${{ vars.R2_PUBLIC_URL }}
-          R2_KEEP_BUILDS: ${{ vars.R2_KEEP_BUILDS }}
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+          HF_REPO: ${{ vars.HF_REPO }}
+          HF_KEEP_BUILDS: ${{ vars.HF_KEEP_BUILDS }}
         run: |
-          if ! command -v rclone >/dev/null 2>&1; then
-            echo "[+] Installing rclone for Cloudflare R2 upload..."
-            sudo apt-get update -qq
-            sudo apt-get install -y -qq rclone
+          set -euo pipefail
+          if ! python3 -c "import huggingface_hub" 2>/dev/null; then
+            echo "[+] Installing huggingface_hub for Hugging Face Dataset upload..."
+            if ! python3 -m pip --version >/dev/null 2>&1; then
+              sudo apt-get update -qq
+              sudo apt-get install -y -qq python3-pip
+            fi
+            python3 -m pip install --user --break-system-packages --quiet huggingface_hub
           fi
 
-          export RCLONE_CONFIG_R2_TYPE=s3
-          export RCLONE_CONFIG_R2_PROVIDER=Cloudflare
-          export RCLONE_CONFIG_R2_ACCESS_KEY_ID="${R2_ACCESS_KEY_ID}"
-          export RCLONE_CONFIG_R2_SECRET_ACCESS_KEY="${R2_SECRET_ACCESS_KEY}"
-          export RCLONE_CONFIG_R2_ENDPOINT="https://${R2_ACCOUNT_ID}.r2.cloudflarestorage.com"
-          export RCLONE_CONFIG_R2_NO_CHECK_BUCKET=true
-          export RCLONE_CONFIG_R2_ACL=private
-
-          STAGE_R2="$RUNNER_TEMP/r2-stage"
-          rm -rf "$STAGE_R2"
-          mkdir -p "$STAGE_R2"
+          STAGE_HF="$RUNNER_TEMP/hf-stage"
+          rm -rf "$STAGE_HF"
+          mkdir -p "$STAGE_HF"
           {
             echo "$ROM_SHA256  $ROM_ZIP_NAME"
             echo "$BOOT_SHA256  boot.img"
-          } > "$STAGE_R2/SHA256SUMS.txt"
+          } > "$STAGE_HF/SHA256SUMS.txt"
 
-          echo "[+] Uploading complete ROM zip to r2:${R2_BUCKET}/${RELEASE_TAG}/${ROM_ZIP_NAME}..."
-          rclone copyto "$ROM_ZIP_PATH" "r2:${R2_BUCKET}/${RELEASE_TAG}/${ROM_ZIP_NAME}" \
-            --s3-upload-cutoff 64M --s3-chunk-size 64M --transfers 4 --retries 3
-          rclone copyto "$STAGE_R2/SHA256SUMS.txt" "r2:${R2_BUCKET}/${RELEASE_TAG}/SHA256SUMS.txt" --retries 3
-          rm -rf "$STAGE_R2"
+          echo "[+] Uploading complete ROM zip to hf://datasets/${HF_REPO}/${RELEASE_TAG}/${ROM_ZIP_NAME}..."
+          python3 - "$ROM_ZIP_PATH" "$STAGE_HF/SHA256SUMS.txt" <<'PY'
+          import os
+          import sys
+          from huggingface_hub import CommitOperationAdd, CommitOperationDelete, HfApi
 
-          KEEP_N="${R2_KEEP_BUILDS:-2}"
-          if [[ "$KEEP_N" =~ ^[0-9]+$ ]] && [ "$KEEP_N" -ge 1 ]; then
-            mapfile -t R2_DIRS < <(rclone lsf "r2:${R2_BUCKET}/" --dirs-only | sed 's:/$::' | grep '^polaris-rom-' | sort -r || true)
-            if [ "${#R2_DIRS[@]}" -gt "$KEEP_N" ]; then
-              for old_dir in "${R2_DIRS[@]:$KEEP_N}"; do
-                [ "$old_dir" = "$RELEASE_TAG" ] && continue
-                echo "[*] Pruning old R2 build directory: r2:${R2_BUCKET}/${old_dir}"
-                rclone purge "r2:${R2_BUCKET}/${old_dir}" || true
-              done
-            fi
-          fi
+          rom_zip_path, sha_path = sys.argv[1], sys.argv[2]
+          hf_repo = os.environ["HF_REPO"].strip()
+          release_tag = os.environ["RELEASE_TAG"].strip()
+          rom_zip_name = os.environ["ROM_ZIP_NAME"].strip()
+          keep_raw = os.environ.get("HF_KEEP_BUILDS", "2").strip() or "2"
 
-          DIRECT_URL="${R2_PUBLIC_URL%/}/${RELEASE_TAG}/${ROM_ZIP_NAME}"
-          SHA256_URL="${R2_PUBLIC_URL%/}/${RELEASE_TAG}/SHA256SUMS.txt"
-          echo "R2_ROM_URL=$DIRECT_URL" >> "$GITHUB_ENV"
-          echo "R2_SHA256_URL=$SHA256_URL" >> "$GITHUB_ENV"
+          api = HfApi(token=os.environ["HF_TOKEN"])
+          api.create_commit(
+              repo_id=hf_repo,
+              repo_type="dataset",
+              operations=[
+                  CommitOperationAdd(path_in_repo=f"{release_tag}/{rom_zip_name}", path_or_fileobj=rom_zip_path),
+                  CommitOperationAdd(path_in_repo=f"{release_tag}/SHA256SUMS.txt", path_or_fileobj=sha_path),
+              ],
+              commit_message=f"release(polaris): upload {release_tag}",
+          )
+
+          if keep_raw.isdigit() and int(keep_raw) >= 1:
+              keep_n = int(keep_raw)
+              try:
+                  files = api.list_repo_files(repo_id=hf_repo, repo_type="dataset")
+                  dirs = sorted(
+                      {f.split("/", 1)[0] for f in files if "/" in f and f.split("/", 1)[0].startswith("polaris-rom-")},
+                      reverse=True,
+                  )
+                  old_dirs = [d for d in dirs[keep_n:] if d != release_tag]
+                  if old_dirs:
+                      del_ops = [
+                          CommitOperationDelete(path_in_repo=f)
+                          for f in files
+                          if any(f.startswith(f"{d}/") for d in old_dirs)
+                      ]
+                      if del_ops:
+                          print(f"[*] Pruning old HF build directories: {', '.join(old_dirs)}")
+                          api.create_commit(
+                              repo_id=hf_repo,
+                              repo_type="dataset",
+                              operations=del_ops,
+                              commit_message=f"chore(polaris): prune old builds ({', '.join(old_dirs)})",
+                          )
+              except Exception as exc:
+                  print(f"[!] Warning: failed to prune old HF directories: {exc}")
+          PY
+          rm -rf "$STAGE_HF"
+
+          DIRECT_URL="https://huggingface.co/datasets/${HF_REPO}/resolve/main/${RELEASE_TAG}/${ROM_ZIP_NAME}"
+          SHA256_URL="https://huggingface.co/datasets/${HF_REPO}/resolve/main/${RELEASE_TAG}/SHA256SUMS.txt"
+          echo "HF_ROM_URL=$DIRECT_URL" >> "$GITHUB_ENV"
+          echo "HF_SHA256_URL=$SHA256_URL" >> "$GITHUB_ENV"
           {
-            echo "- **R2 Direct URL**: ${DIRECT_URL}"
-            echo "- **R2 SHA256SUMS**: ${SHA256_URL}"
+            echo "- **Hugging Face Direct URL**: ${DIRECT_URL}"
+            echo "- **Hugging Face SHA256SUMS**: ${SHA256_URL}"
           } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Update base-assets Clean boot.img Release
@@ -679,8 +702,8 @@ jobs:
             echo "$BOOT_SHA256  boot.img"
           } > "$RELEASE_STAGE/SHA256SUMS.txt"
 
-          if [ "${{ inputs.release_mode }}" = "release" ] && [ "${{ inputs.upload_r2 }}" = "true" ]; then
-            echo "[+] R2 hosting enabled for official release; skipping ROM zip upload to GitHub Release assets."
+          if [ "${{ inputs.release_mode }}" = "release" ] && [ "${{ inputs.upload_hf }}" = "true" ]; then
+            echo "[+] Hugging Face hosting enabled for official release; skipping ROM zip upload to GitHub Release assets."
             SPLIT_UPLOAD="false"
           else
             # GitHub Releases enforces a 2 GiB (2,147,483,648 bytes) per-asset limit
@@ -758,7 +781,7 @@ jobs:
             ${{ env.RELEASE_STAGE }}/*
 
       - name: Publish Official PixelOS ROM Release (GitHub Assets)
-        if: ${{ inputs.build_target == 'full' && inputs.release_mode == 'release' && !inputs.upload_r2 }}
+        if: ${{ inputs.build_target == 'full' && inputs.release_mode == 'release' && !inputs.upload_hf }}
         uses: softprops/action-gh-release@v3
         with:
           tag_name: ${{ env.RELEASE_TAG }}
@@ -785,8 +808,8 @@ jobs:
           files: |
             ${{ env.RELEASE_STAGE }}/*
 
-      - name: Publish Official PixelOS ROM Release (Cloudflare R2 Link)
-        if: ${{ inputs.build_target == 'full' && inputs.release_mode == 'release' && inputs.upload_r2 }}
+      - name: Publish Official PixelOS ROM Release (Hugging Face Link)
+        if: ${{ inputs.build_target == 'full' && inputs.release_mode == 'release' && inputs.upload_hf }}
         uses: softprops/action-gh-release@v3
         with:
           tag_name: ${{ env.RELEASE_TAG }}
@@ -803,12 +826,12 @@ jobs:
             - **ROM SHA256**: `${{ env.ROM_SHA256 }}`
             - **Clean `boot.img` SHA256**: `${{ env.BOOT_SHA256 }}`
 
-            #### Direct Download (Cloudflare R2)
-            - **Complete ROM Zip (Unsplit)**: [Download `${{ env.ROM_ZIP_NAME }}`](${{ env.R2_ROM_URL }})
-            - **SHA256SUMS**: [Download `SHA256SUMS.txt`](${{ env.R2_SHA256_URL }})
+            #### Direct Download (Hugging Face Dataset)
+            - **Complete ROM Zip (Unsplit)**: [Download `${{ env.ROM_ZIP_NAME }}`](${{ env.HF_ROM_URL }})
+            - **SHA256SUMS**: [Download `SHA256SUMS.txt`](${{ env.HF_SHA256_URL }})
             - **OTA Metadata**: `https://raw.githubusercontent.com/${{ github.repository }}/${{ github.ref_name }}/ota/polaris.json`
 
-            > 完整未分片 ROM 包托管于 Cloudflare R2，可直接 `adb sideload` 或由系统 OTA 拉取；本 Release 附件保留 `boot.img` 与 `SHA256SUMS.txt` 以便校验和快刷。
+            > 完整未分片 ROM 包托管于 Hugging Face Dataset，可直接 `adb sideload` 或由系统 OTA 拉取；本 Release 附件保留 `boot.img`、`polaris.json` 与 `SHA256SUMS.txt` 以便校验和快刷。
           files: |
             ${{ env.RELEASE_STAGE }}/*
 
@@ -816,7 +839,7 @@ jobs:
         if: ${{ inputs.build_target == 'full' && inputs.update_ota && inputs.release_mode == 'release' }}
         run: |
           if [ "${SPLIT_UPLOAD:-false}" = "true" ]; then
-            echo "[!] Warning: GitHub Release asset was split (>2 GiB) and cannot serve as a direct OTA zip URL; enable upload_r2=true for OTA. Skipping ota/polaris.json commit."
+            echo "[!] Warning: GitHub Release asset was split (>2 GiB) and cannot serve as a direct OTA zip URL; enable upload_hf=true for OTA. Skipping ota/polaris.json commit."
             git checkout -- ota/polaris.json || true
             exit 0
           fi
@@ -901,7 +924,7 @@ jobs:
             fi
             rm -rf "${TEMP_KEYS_ROOT:-$STAGED_KEYS_DIR}"
           fi
-          rm -rf "$RUNNER_TEMP/release-stage" "$RUNNER_TEMP/r2-stage" "$RUNNER_TEMP/base_assets.json" "$RUNNER_TEMP/module-apks"
+          rm -rf "$RUNNER_TEMP/release-stage" "$RUNNER_TEMP/hf-stage" "$RUNNER_TEMP/base_assets.json" "$RUNNER_TEMP/module-apks"
 
   teardown-gcp:
     needs: [provision-gcp, build]

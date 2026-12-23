@@ -1,7 +1,7 @@
 # builder (`polaris-pixelos`)
 
 **小米 MIX 2S (`polaris`)** 的统一自维护构建编排仓库，面向 Android 17（**PixelOS `seventeen`**），覆盖三条交付链路：
-- **云端自动化整包 CI**：[`.github/workflows/build-rom.yml`](.github/workflows/build-rom.yml)（GCP 按需 NVMe VM + 同区 GCS 流式增量缓存 + GitHub Releases 分卷 / Cloudflare R2 发布）
+- **云端自动化整包 CI**：[`.github/workflows/build-rom.yml`](.github/workflows/build-rom.yml)（GCP 按需 NVMe VM + 同区 GCS 流式增量缓存 + GitHub Nightly 分卷 / Hugging Face 正式版直链）
 - **本地 Linux 整包编排**：[`manifests/polaris-17.xml`](manifests/polaris-17.xml)、设备树、12 枚最小化系统补丁、[`scripts/`](scripts/) 与 [`ota/polaris.json`](ota/polaris.json)
 - **独立 Linux `4.19.325` 内核 CI**：[`kernel/polaris.env`](kernel/polaris.env) + [`.github/workflows/build-kernel.yml`](.github/workflows/build-kernel.yml)（AnyKernel3 卡刷包 + Fastboot `boot.img`）
 
@@ -32,7 +32,7 @@ builder/
 ├── .github/
 │   ├── dependabot.yml                 # 每月分组检查 GitHub Actions 版本更新
 │   └── workflows/
-│       ├── build-rom.yml              # 整包云端/自建 Runner CI（GCP + GCS 缓存 + R2/Release）
+│       ├── build-rom.yml              # 整包云端/自建 Runner CI（GCP + GCS 缓存 + HF/Release）
 │       └── build-kernel.yml           # polaris 独立内核 CI（AnyKernel3 + Fastboot boot.img）
 ├── kernel/
 │   ├── polaris.env                    # 内核仓、Pinned SHA、Clang 工具链与 base-assets 配置
@@ -52,7 +52,7 @@ builder/
 ├── ota/
 │   └── polaris.json                   # OTA 元数据模板
 └── docs/
-    ├── build-guide.md                 # 本地 Linux 构建与 GCP 云编译 / R2 / GCS 运维指南
+    ├── build-guide.md                 # 本地 Linux 构建与 GCP 云编译 / HF / GCS 运维指南
     ├── features-and-camera.md         # 相机策略、系统裁剪与 XiaomiParts 模块总览
     ├── enhancements-and-diff.md       # 与原滋原味 PixelOS 的差异边界与增量变更台账
     ├── optimization-and-debloat-plan.md # 待修真机问题与后续减负规划
