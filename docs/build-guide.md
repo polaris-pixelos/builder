@@ -169,7 +169,7 @@ git status
 | **Variable** | `GCP_SERVICE_ACCOUNT` | 拥有 `roles/compute.instanceAdmin.v1` 与缓存 SA `serviceAccountUser` 权限的部署 SA |
 | **Variable** | `GCS_CACHE_BUCKET` | 可选（启用方案 2A）：同区 GCS 缓存 Bucket 名（如 `polaris-pixelos-cache-316844347930`） |
 | **Variable** | `GCS_CACHE_SA` | 可选（启用方案 2A）：仅具该桶 `roles/storage.objectUser` 权限的最小权限 VM SA |
-| **Variable** | `HF_REPO` | `release_mode=release` + `upload_hf=true` 必填：Hugging Face Dataset 仓库名（如 `aherta/polaris-pixelos-releases`） |
+| **Variable** | `HF_REPO` | `release_mode=release` + `upload_hf=true` 必填：Hugging Face Dataset 仓库名（如 `arisvia/polaris-pixelos-releases`） |
 | **Variable** | `HF_KEEP_BUILDS` | 可选：Hugging Face Dataset 保留最新构建目录数（默认 `2`） |
 | **Secret** | `RUNNER_ADMIN_TOKEN` | 带本仓库 `Administration: Read & write` 权限的 PAT（申请一次性 `--ephemeral` runner token） |
 | **Secret** | `SIGNING_KEYS_TAR_B64` | 正式 `release-keys` 压缩包 Base64（非 `local_only` 模式必填，拒绝回退 `test-keys`） |
