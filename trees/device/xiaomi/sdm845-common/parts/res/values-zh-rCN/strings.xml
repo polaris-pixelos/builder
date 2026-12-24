@@ -117,11 +117,11 @@
     <string name="opt_svc_wellbeing_summary">屏幕使用时间统计与就寝模式</string>
     <string name="opt_svc_safety_title">个人安全</string>
     <string name="opt_svc_safety_summary">紧急求救、车祸检测与安全检查</string>
-    <string name="opt_svc_media_category">壁纸与语音</string>
-    <string name="opt_svc_wallpapers_title">动态与创意壁纸</string>
-    <string name="opt_svc_wallpapers_summary">动态壁纸、表情工坊与电影壁纸效果</string>
+    <string name="opt_svc_media_category">语音与互联</string>
     <string name="opt_svc_tts_title">语音合成引擎</string>
     <string name="opt_svc_tts_summary">朗读屏幕内容与离线语音播报</string>
+    <string name="opt_svc_android_auto_title">车载互联</string>
+    <string name="opt_svc_android_auto_summary">汽车中控投屏与车载导航互联</string>
     <string name="opt_svc_footer">核心服务、应用商店、相册与通知推送不受影响；开关立即生效，无需重启。</string>
 
     <!-- EdgeLight notification glow -->

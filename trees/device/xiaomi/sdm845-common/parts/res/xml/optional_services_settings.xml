@@ -45,17 +45,17 @@
 
         <SwitchPreferenceCompat
             android:defaultValue="true"
-            android:key="opt_svc_wallpapers"
-            android:persistent="false"
-            android:summary="@string/opt_svc_wallpapers_summary"
-            android:title="@string/opt_svc_wallpapers_title" />
-
-        <SwitchPreferenceCompat
-            android:defaultValue="true"
             android:key="opt_svc_tts"
             android:persistent="false"
             android:summary="@string/opt_svc_tts_summary"
             android:title="@string/opt_svc_tts_title" />
+
+        <SwitchPreferenceCompat
+            android:defaultValue="true"
+            android:key="opt_svc_android_auto"
+            android:persistent="false"
+            android:summary="@string/opt_svc_android_auto_summary"
+            android:title="@string/opt_svc_android_auto_title" />
 
     </PreferenceCategory>
 

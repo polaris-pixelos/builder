@@ -127,11 +127,11 @@
     <string name="opt_svc_wellbeing_summary">Screen time tracking and Bedtime mode</string>
     <string name="opt_svc_safety_title">Personal Safety</string>
     <string name="opt_svc_safety_summary">Emergency sharing, crash detection, and safety check</string>
-    <string name="opt_svc_media_category">Wallpapers &amp; speech</string>
-    <string name="opt_svc_wallpapers_title">Live &amp; creative wallpapers</string>
-    <string name="opt_svc_wallpapers_summary">Live, Emoji Workshop, and cinematic wallpaper effects</string>
+    <string name="opt_svc_media_category">Speech &amp; connectivity</string>
     <string name="opt_svc_tts_title">Speech synthesis</string>
     <string name="opt_svc_tts_summary">Screen reading and offline text-to-speech</string>
+    <string name="opt_svc_android_auto_title">Android Auto</string>
+    <string name="opt_svc_android_auto_summary">Car display projection and driving companion</string>
     <string name="opt_svc_footer">Core Google services, Play Store, Photos, and push notifications remain unaffected. Changes take effect immediately.</string>
 
     <!-- EdgeLight notification glow -->

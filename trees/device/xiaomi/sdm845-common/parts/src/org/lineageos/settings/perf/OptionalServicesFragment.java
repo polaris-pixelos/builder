@@ -43,13 +43,10 @@ public class OptionalServicesFragment extends PartsBasePreferenceFragment
                 "com.google.android.apps.wellbeing"),
         new ServiceGroup("opt_svc_safety",
                 "com.google.android.apps.safetyhub"),
-        new ServiceGroup("opt_svc_wallpapers",
-                "com.google.pixel.livewallpaper",
-                "com.google.android.apps.aiwallpapers",
-                "com.google.android.apps.emojiwallpaper",
-                "com.google.android.wallpaper.effects"),
         new ServiceGroup("opt_svc_tts",
                 "com.google.android.tts"),
+        new ServiceGroup("opt_svc_android_auto",
+                "com.google.android.projection.gearhead"),
     };
 
     @Override
