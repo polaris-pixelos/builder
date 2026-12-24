@@ -110,14 +110,23 @@ done
 
 # 3. Configure ccache & JVM heap
 export USE_CCACHE=1
+export CCACHE_SLOPPINESS="${CCACHE_SLOPPINESS:-time_macros,include_file_mtime,include_file_ctime}"
 if [[ -z "${CCACHE_DIR:-}" && -d "${ORG_DIR}/pixelos" ]]; then
   export CCACHE_DIR="${ORG_DIR}/ccache"
 fi
 if command -v ccache >/dev/null 2>&1; then
   export CCACHE_EXEC="$(command -v ccache)"
   mkdir -p "${CCACHE_DIR:-$(ccache -k cache_dir 2>/dev/null || echo "${HOME}/.cache/ccache")}"
+  ccache --set-config=compression=true >/dev/null 2>&1 || true
+  ccache --set-config=compression_level=1 >/dev/null 2>&1 || true
 fi
-export _JAVA_OPTIONS="${_JAVA_OPTIONS:--Xmx16g}"
+if [[ -z "${_JAVA_OPTIONS:-}" ]]; then
+  if [[ "${RAM_GB:-0}" -ge 64 ]]; then
+    export _JAVA_OPTIONS="-Xmx20g"
+  else
+    export _JAVA_OPTIONS="-Xmx16g"
+  fi
+fi
 
 if [[ -z "${KEYS_DIR}" && -f "${ORG_DIR}/keys/releasekey.pk8" ]]; then
   KEYS_DIR="${ORG_DIR}/keys"
@@ -178,12 +187,20 @@ source build/envsetup.sh
 breakfast polaris "${VARIANT}"
 set -u
 
+OUT_DIR_TARGET="${AOSP_DIR}/out/target/product/polaris"
+VARIANT_STAMP="${OUT_DIR_TARGET}/.polaris-last-variant"
+if [[ -z "${MODULES}" && ${INSTALLCLEAN} -eq 0 && -d "${OUT_DIR_TARGET}" && -f "${VARIANT_STAMP}" ]]; then
+  PREV_VARIANT="$(cat "${VARIANT_STAMP}" 2>/dev/null || true)"
+  if [[ -n "${PREV_VARIANT}" && "${PREV_VARIANT}" != "${VARIANT}" ]]; then
+    echo "[*] Build variant changed (${PREV_VARIANT} -> ${VARIANT}); auto-enabling m installclean to prevent stale build.prop/artifacts."
+    INSTALLCLEAN=1
+  fi
+fi
+
 if [[ ${INSTALLCLEAN} -eq 1 ]]; then
   echo "[*] Running m installclean..."
   m installclean
 fi
-
-OUT_DIR_TARGET="${AOSP_DIR}/out/target/product/polaris"
 
 if [[ -n "${MODULES}" ]]; then
   echo "[*] Building single/selected module(s) for polaris (${VARIANT}): ${MODULES}"
@@ -209,6 +226,7 @@ fi
 
 echo "[*] Starting PixelOS seventeen build for polaris (${VARIANT})..."
 m pixelos
+printf '%s\n' "${VARIANT}" > "${VARIANT_STAMP}"
 
 ZIP_FILE="$(ls -1t "${OUT_DIR_TARGET}"/PixelOS_*.zip 2>/dev/null | head -n 1 || true)"
 if [[ -z "${ZIP_FILE}" || ! -f "${ZIP_FILE}" ]]; then

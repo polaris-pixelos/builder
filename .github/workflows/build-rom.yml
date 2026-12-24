@@ -69,6 +69,11 @@ on:
         required: false
         type: boolean
         default: false
+      preflight:
+        description: 'Run fast preflight (selinux_policy + XiaomiParts + XiaomiDolbyService + USB HAL) before full build'
+        required: false
+        type: boolean
+        default: false
       update_ota:
         description: 'Update ota/polaris.json metadata'
         required: false
@@ -337,7 +342,10 @@ jobs:
               export CCACHE_DIR="$(dirname "$AOSP_DIR")/ccache"
               mkdir -p "$CCACHE_DIR"
               echo "CCACHE_DIR=$CCACHE_DIR" >> "$GITHUB_ENV"
+              echo "CCACHE_SLOPPINESS=time_macros,include_file_mtime,include_file_ctime" >> "$GITHUB_ENV"
               ccache -M 30G || true
+              ccache --set-config=compression=true || true
+              ccache --set-config=compression_level=1 || true
             else
               echo "CCACHE_DISABLE=1" >> "$GITHUB_ENV"
             fi
@@ -373,7 +381,9 @@ jobs:
 
           BUILD_PARENT="$(dirname "$AOSP_DIR")"
           SRC_OBJ="gs://${GCS_CACHE_BUCKET}/v1/pixelos-src.tar.zst"
-          OUT_OBJ="gs://${GCS_CACHE_BUCKET}/v1/polaris-out-ccache.tar.zst"
+          OUT_OBJ="gs://${GCS_CACHE_BUCKET}/v1/polaris-out-${{ inputs.variant }}.tar.zst"
+          CCACHE_OBJ="gs://${GCS_CACHE_BUCKET}/v1/polaris-ccache.tar.zst"
+          LEGACY_OBJ="gs://${GCS_CACHE_BUCKET}/v1/polaris-out-ccache.tar.zst"
 
           if gcloud storage ls "$SRC_OBJ" >/dev/null 2>&1; then
             T0="$(date +%s)"
@@ -386,44 +396,84 @@ jobs:
             echo "CACHE_SRC_RESTORED=false" >> "$GITHUB_ENV"
           fi
 
+          SPLIT_RESTORED=false
           if gcloud storage ls "$OUT_OBJ" >/dev/null 2>&1; then
             T1="$(date +%s)"
-            echo "[+] Streaming out + ccache from ${OUT_OBJ} -> ${BUILD_PARENT}..."
+            echo "[+] Streaming out (${{ inputs.variant }}) from ${OUT_OBJ} -> ${BUILD_PARENT}..."
             gcloud storage cp "$OUT_OBJ" - | zstd -d -T0 -q | tar -xf - -C "$BUILD_PARENT"
             echo "[+] Build output cache restored in $(( $(date +%s) - T1 ))s."
-            if command -v ccache >/dev/null 2>&1 && [ -n "${CCACHE_DIR:-}" ]; then
-              ccache -M 30G || true
-              ccache -s || true
-            fi
+            SPLIT_RESTORED=true
           else
-            echo "[*] No out/ccache archive found at ${OUT_OBJ}."
+            echo "[*] No variant out archive found at ${OUT_OBJ}."
+          fi
+
+          if gcloud storage ls "$CCACHE_OBJ" >/dev/null 2>&1; then
+            T2="$(date +%s)"
+            echo "[+] Streaming shared ccache from ${CCACHE_OBJ} -> ${BUILD_PARENT}..."
+            gcloud storage cp "$CCACHE_OBJ" - | zstd -d -T0 -q | tar -xf - -C "$BUILD_PARENT"
+            echo "[+] ccache restored in $(( $(date +%s) - T2 ))s."
+            SPLIT_RESTORED=true
+          elif [ "$SPLIT_RESTORED" = "false" ] && gcloud storage ls "$LEGACY_OBJ" >/dev/null 2>&1; then
+            T2="$(date +%s)"
+            echo "[+] Falling back to legacy out+ccache archive ${LEGACY_OBJ} -> ${BUILD_PARENT}..."
+            gcloud storage cp "$LEGACY_OBJ" - | zstd -d -T0 -q | tar -xf - -C "$BUILD_PARENT"
+            echo "[+] Legacy build cache restored in $(( $(date +%s) - T2 ))s."
+          else
+            echo "[*] No shared ccache archive found at ${CCACHE_OBJ}."
+          fi
+
+          if command -v ccache >/dev/null 2>&1 && [ -n "${CCACHE_DIR:-}" ]; then
+            ccache -M 30G || true
+            ccache --set-config=compression=true || true
+            ccache --set-config=compression_level=1 || true
+            ccache -s || true
           fi
           df -h "$AOSP_DIR"
 
       - name: Sync Workspace, Device Trees, and Patches
         id: sync_workspace
         run: |
+          NEED_SYNC="${{ github.event.inputs.sync_source }}"
           if [ "${{ inputs.runner_target }}" != "local-self-hosted" ] && [ ! -d "${AOSP_DIR}/.repo" ]; then
             echo "[+] Initializing shallow PixelOS seventeen tree in ${AOSP_DIR}..."
             mkdir -p "$AOSP_DIR"
             (cd "$AOSP_DIR" && repo init -u https://github.com/PixelOS-AOSP/android_manifest.git -b seventeen --git-lfs --depth=1)
+            NEED_SYNC="true"
           fi
 
-          echo "[+] Reverting previously applied patches before syncing trees/patches..."
-          ./scripts/apply-patches.sh --aosp-dir "$AOSP_DIR" --revert || true
+          PATCHES_STAMP="${AOSP_DIR}/.polaris-patches.sha256"
+          PATCHES_HASH="$(find patches -type f -name '*.patch' | sort | xargs -r sha256sum | sha256sum | awk '{print $1}')"
+          PREV_PATCHES_HASH="$(cat "$PATCHES_STAMP" 2>/dev/null || true)"
+          NEED_REVERT="false"
+          if [ "$NEED_SYNC" = "true" ]; then
+            NEED_REVERT="true"
+          elif [ -z "$PREV_PATCHES_HASH" ] || [ "$PREV_PATCHES_HASH" != "$PATCHES_HASH" ]; then
+            echo "[*] Patch set changed (${PREV_PATCHES_HASH:-none} -> ${PATCHES_HASH}); reverting patched repos before re-applying."
+            NEED_REVERT="true"
+          fi
 
-          if [ "${{ github.event.inputs.sync_source }}" = "true" ]; then
+          if [ "$NEED_REVERT" = "true" ]; then
+            echo "[+] Reverting previously applied patches before syncing trees/patches..."
+            ./scripts/apply-patches.sh --aosp-dir "$AOSP_DIR" --revert || true
+          else
+            echo "[*] Patch set unchanged and sync_source=false; skipping revert to preserve Ninja incremental timestamps."
+          fi
+
+          if [ "$NEED_SYNC" = "true" ]; then
             PREP_ARGS=(--aosp-dir "$AOSP_DIR" --jobs "${SYNC_JOBS:-4}")
             if [ "${{ github.event.inputs.clean_other_devices }}" = "true" ]; then
               PREP_ARGS+=(--clean-other-devices)
             fi
             ./scripts/prepare-workspace.sh "${PREP_ARGS[@]}"
+            echo "SYNC_PERFORMED=true" >> "$GITHUB_ENV"
           else
             echo "[*] Skipping network repo sync (sync_source=false)."
+            echo "SYNC_PERFORMED=false" >> "$GITHUB_ENV"
           fi
 
           ./scripts/sync-trees.sh --aosp-dir "$AOSP_DIR"
           ./scripts/apply-patches.sh --aosp-dir "$AOSP_DIR" --apply
+          printf '%s\n' "$PATCHES_HASH" > "$PATCHES_STAMP"
 
       - name: Stage Release Signing Keys
         env:
@@ -475,7 +525,9 @@ jobs:
           if [ "${{ inputs.build_target }}" != "full" ]; then
             BUILD_ARGS+=(--modules "${{ inputs.build_target }}")
           else
-            BUILD_ARGS+=(--preflight)
+            if [ "${{ inputs.preflight }}" = "true" ]; then
+              BUILD_ARGS+=(--preflight)
+            fi
             if [ "${{ inputs.update_ota }}" = "true" ]; then
               BUILD_ARGS+=(--update-ota)
               if [ "${{ inputs.release_mode }}" = "release" ] && [ "${{ inputs.upload_hf }}" = "true" ] && [ -n "${HF_REPO:-}" ]; then
@@ -873,9 +925,10 @@ jobs:
           BUILD_PARENT="$(dirname "$AOSP_DIR")"
           AOSP_BASENAME="$(basename "$AOSP_DIR")"
           SRC_OBJ="gs://${GCS_CACHE_BUCKET}/v1/pixelos-src.tar.zst"
-          OUT_OBJ="gs://${GCS_CACHE_BUCKET}/v1/polaris-out-ccache.tar.zst"
+          OUT_OBJ="gs://${GCS_CACHE_BUCKET}/v1/polaris-out-${{ inputs.variant }}.tar.zst"
+          CCACHE_OBJ="gs://${GCS_CACHE_BUCKET}/v1/polaris-ccache.tar.zst"
 
-          if [ -d "${AOSP_DIR}/.repo" ] && { [ "${{ github.event.inputs.sync_source }}" = "true" ] || [ "${CACHE_SRC_RESTORED:-false}" != "true" ]; }; then
+          if [ -d "${AOSP_DIR}/.repo" ] && { [ "${SYNC_PERFORMED:-false}" = "true" ] || [ "${CACHE_SRC_RESTORED:-false}" != "true" ]; }; then
             T0="$(date +%s)"
             echo "[+] Streaming source archive -> ${SRC_OBJ}..."
             tar -cf - -C "$BUILD_PARENT" \
@@ -886,31 +939,36 @@ jobs:
               | gcloud storage cp - "$SRC_OBJ"
             echo "[+] Source cache uploaded in $(( $(date +%s) - T0 ))s."
           else
-            echo "[*] Skipping source re-upload (sync_source=${{ github.event.inputs.sync_source }}, CACHE_SRC_RESTORED=${CACHE_SRC_RESTORED:-false})."
+            echo "[*] Skipping source re-upload (SYNC_PERFORMED=${SYNC_PERFORMED:-false}, CACHE_SRC_RESTORED=${CACHE_SRC_RESTORED:-false})."
           fi
 
-          T1="$(date +%s)"
-          PACK_PATHS=()
           if [ -d "${AOSP_DIR}/out" ]; then
-            PACK_PATHS+=("${AOSP_BASENAME}/out")
-          fi
-          if [ -n "${CCACHE_DIR:-}" ] && [ -d "$CCACHE_DIR" ]; then
-            CCACHE_PARENT="$(dirname "$CCACHE_DIR")"
-            if [ "$CCACHE_PARENT" = "$BUILD_PARENT" ]; then
-              PACK_PATHS+=("$(basename "$CCACHE_DIR")")
-            fi
-          fi
-          if [ ${#PACK_PATHS[@]} -gt 0 ]; then
-            echo "[+] Streaming out + ccache archive (${PACK_PATHS[*]}) -> ${OUT_OBJ}..."
+            T1="$(date +%s)"
+            echo "[+] Streaming variant out archive (${{ inputs.variant }}) -> ${OUT_OBJ}..."
             tar -cf - -C "$BUILD_PARENT" \
               --exclude="${AOSP_BASENAME}/out/.path_interposer_log" \
               --exclude="${AOSP_BASENAME}/out/target/product/polaris/PixelOS_*.zip*" \
-              "${PACK_PATHS[@]}" \
+              --exclude="${AOSP_BASENAME}/out/target/product/polaris/obj/PACKAGING/target_files_intermediates" \
+              --exclude="${AOSP_BASENAME}/out/target/product/polaris/*.img" \
+              --exclude="${AOSP_BASENAME}/out/dist" \
+              "${AOSP_BASENAME}/out" \
               | zstd -T0 -1 -q \
               | gcloud storage cp - "$OUT_OBJ"
-            echo "[+] Build output cache uploaded in $(( $(date +%s) - T1 ))s."
+            echo "[+] Variant out cache uploaded in $(( $(date +%s) - T1 ))s."
           else
-            echo "[*] Neither out/ nor ccache/ exists yet; skipping out+ccache upload."
+            echo "[*] out/ does not exist yet; skipping out upload."
+          fi
+
+          if [ -n "${CCACHE_DIR:-}" ] && [ -d "$CCACHE_DIR" ]; then
+            T2="$(date +%s)"
+            CCACHE_PARENT="$(dirname "$CCACHE_DIR")"
+            echo "[+] Streaming shared ccache archive -> ${CCACHE_OBJ}..."
+            tar -cf - -C "$CCACHE_PARENT" "$(basename "$CCACHE_DIR")" \
+              | zstd -T0 -1 -q \
+              | gcloud storage cp - "$CCACHE_OBJ"
+            echo "[+] Shared ccache uploaded in $(( $(date +%s) - T2 ))s."
+          else
+            echo "[*] ccache/ does not exist; skipping ccache upload."
           fi
           gcloud storage ls -l "gs://${GCS_CACHE_BUCKET}/v1/" || true
 
