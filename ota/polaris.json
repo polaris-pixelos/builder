@@ -1,15 +1,15 @@
 [
   {
-    "datetime": 1798010555,
+    "datetime": 1798085929,
     "version": "17",
     "files": [
       {
-        "filename": "PixelOS_polaris-17.0-20261223-0722.zip",
+        "filename": "PixelOS_polaris-17.0-20261224-0423.zip",
         "os_patch_level": "2026-12-01",
         "os_sdk_level": 37,
-        "sha256": "fef4f5bd0a413709aefdef9bbf3f97198acd5b40551a6c961c923339d88e3320",
-        "size": 2681979075,
-        "url": "https://huggingface.co/datasets/arisvia/polaris-pixelos-releases/resolve/main/polaris-rom-20261223-0613/PixelOS_polaris-17.0-20261223-0722.zip"
+        "sha256": "0a457717899ecace318aa7d8d575d0cfc9e173937574bdc8a92cc5274a45ee26",
+        "size": 2673134812,
+        "url": "https://huggingface.co/datasets/arisvia/polaris-pixelos-releases/resolve/main/polaris-rom-20261224-0354/PixelOS_polaris-17.0-20261224-0423.zip"
       }
     ]
   }
