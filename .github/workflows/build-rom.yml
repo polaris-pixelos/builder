@@ -447,9 +447,14 @@ jobs:
           NEED_REVERT="false"
           if [ "$NEED_SYNC" = "true" ]; then
             NEED_REVERT="true"
-          elif [ -z "$PREV_PATCHES_HASH" ] || [ "$PREV_PATCHES_HASH" != "$PATCHES_HASH" ]; then
-            echo "[*] Patch set changed (${PREV_PATCHES_HASH:-none} -> ${PATCHES_HASH}); reverting patched repos before re-applying."
+          elif [ -n "$PREV_PATCHES_HASH" ] && [ "$PREV_PATCHES_HASH" != "$PATCHES_HASH" ]; then
+            echo "[*] Patch set changed (${PREV_PATCHES_HASH} -> ${PATCHES_HASH}); reverting patched repos before re-applying."
             NEED_REVERT="true"
+          elif [ -z "$PREV_PATCHES_HASH" ]; then
+            if ! ./scripts/apply-patches.sh --aosp-dir "$AOSP_DIR" --check; then
+              echo "[*] Existing source tree has conflicting patches without stamp; reverting patched repos before re-applying."
+              NEED_REVERT="true"
+            fi
           fi
 
           if [ "$NEED_REVERT" = "true" ]; then

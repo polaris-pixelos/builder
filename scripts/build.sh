@@ -189,8 +189,13 @@ set -u
 
 OUT_DIR_TARGET="${AOSP_DIR}/out/target/product/polaris"
 VARIANT_STAMP="${OUT_DIR_TARGET}/.polaris-last-variant"
-if [[ -z "${MODULES}" && ${INSTALLCLEAN} -eq 0 && -d "${OUT_DIR_TARGET}" && -f "${VARIANT_STAMP}" ]]; then
-  PREV_VARIANT="$(cat "${VARIANT_STAMP}" 2>/dev/null || true)"
+if [[ -z "${MODULES}" && ${INSTALLCLEAN} -eq 0 && -d "${OUT_DIR_TARGET}" ]]; then
+  PREV_VARIANT=""
+  if [[ -f "${VARIANT_STAMP}" ]]; then
+    PREV_VARIANT="$(cat "${VARIANT_STAMP}" 2>/dev/null || true)"
+  elif [[ -f "${OUT_DIR_TARGET}/system/build.prop" ]]; then
+    PREV_VARIANT="$(grep -m1 '^ro\.build\.type=' "${OUT_DIR_TARGET}/system/build.prop" 2>/dev/null | cut -d= -f2 || true)"
+  fi
   if [[ -n "${PREV_VARIANT}" && "${PREV_VARIANT}" != "${VARIANT}" ]]; then
     echo "[*] Build variant changed (${PREV_VARIANT} -> ${VARIANT}); auto-enabling m installclean to prevent stale build.prop/artifacts."
     INSTALLCLEAN=1
