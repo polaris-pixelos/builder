@@ -104,6 +104,10 @@ PRODUCT_SOONG_NAMESPACES += \
 PRODUCT_PACKAGES += \
     Updater
 
+# Required by PixelOS 17 Updater (vendor/custom only emits this when IS_OFFICIAL=true)
+PRODUCT_PRODUCT_PROPERTIES += \
+    net.pixelos.build_type=ci
+
 # WiFi
 PRODUCT_PACKAGES += \
     TargetWifiOverlay
