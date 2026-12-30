@@ -193,10 +193,10 @@ diff --git a/private/fingerprintd.te b/private/fingerprintd.te
 index c0f39a7..949f9ea 100644
 --- a/private/fingerprintd.te
 +++ b/private/fingerprintd.te
-@@ -23,3 +23,5 @@ allow fingerprintd keystore:keystore2 { add_auth };
- # For permissions checking
- binder_call(fingerprintd, system_server);
- allow fingerprintd permission_service:service_manager find;
+@@ -26,3 +26,5 @@ allow fingerprintd permission_service:service_manager find;
+ # Allow tracking permission cache invalidations via shared memory
+ allow fingerprintd system_server:fd use;
+ allow fingerprintd system_server:memfd_file { getattr map read write };
 +
 +allow fingerprintd ion_device:chr_file r_file_perms;
 diff --git a/private/fwk_bufferhub.te b/private/fwk_bufferhub.te

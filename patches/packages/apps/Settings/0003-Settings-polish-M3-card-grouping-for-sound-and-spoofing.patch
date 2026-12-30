@@ -4,21 +4,22 @@ Date: Wed, 16 Dec 2026 03:01:16 +0000
 Subject: [PATCH] Settings: polish M3 card grouping for sound effects and
  spoofing
 
+Rebased onto PixelOS seventeen-qpr2.
 ---
- res/values-zh-rCN/custom_strings.xml |  5 +++++
- res/values/custom_strings.xml        |  5 +++++
- res/xml/sound_settings.xml           | 16 ++++++++++++++++
- res/xml/spoofing_settings.xml        | 12 ++++++++----
+ res/values-zh-rCN/custom_strings.xml |    5 +++++
+ res/values/custom_strings.xml        |    5 +++++
+ res/xml/sound_settings.xml           |   16 ++++++++++++++++
+ res/xml/spoofing_settings.xml        |   12 ++++++++----
  4 files changed, 34 insertions(+), 4 deletions(-)
 
 diff --git a/res/values-zh-rCN/custom_strings.xml b/res/values-zh-rCN/custom_strings.xml
-index c7a1dc2..ce7e29b 100644
+index 8928762..b9e512a 100644
 --- a/res/values-zh-rCN/custom_strings.xml
 +++ b/res/values-zh-rCN/custom_strings.xml
-@@ -6,4 +6,9 @@
-     <string name="spoof_show_system">显示系统应用</string>
-     <string name="spoof_filter">筛选</string>
-     <string name="spoof_no_apps">没有匹配的应用</string>
+@@ -494,4 +494,9 @@
+     <string name="network_options_title">选项</string>
+     <string name="network_traffic_autohide_title">无活动时隐藏</string>
+     <string name="network_traffic_autohide_summary">当上传和下载速率均低于 1 KB/s 时自动隐藏</string>
 +
 +    <!-- Audio effects -->
 +    <string name="sound_effects_category_title">音效</string>
@@ -26,13 +27,13 @@ index c7a1dc2..ce7e29b 100644
 +    <string name="dolby_atmos_summary">场景音效、均衡器与空间声场</string>
  </resources>
 diff --git a/res/values/custom_strings.xml b/res/values/custom_strings.xml
-index 982a87f..0e1e646 100644
+index 437bee2..e8e5963 100644
 --- a/res/values/custom_strings.xml
 +++ b/res/values/custom_strings.xml
-@@ -492,4 +492,9 @@
-     <string name="spoof_show_system">Show system apps</string>
-     <string name="spoof_filter">Filter</string>
-     <string name="spoof_no_apps">No matching apps</string>
+@@ -511,4 +511,9 @@
+     <string name="network_options_title">Options</string>
+     <string name="network_traffic_autohide_title">Hide when inactive</string>
+     <string name="network_traffic_autohide_summary">Hide when both upload and download speeds are below 1 KB/s</string>
 +
 +    <!-- Audio effects -->
 +    <string name="sound_effects_category_title">Audio effects</string>
@@ -40,10 +41,10 @@ index 982a87f..0e1e646 100644
 +    <string name="dolby_atmos_summary">Audio profiles, equalizer, and spatial effects</string>
  </resources>
 diff --git a/res/xml/sound_settings.xml b/res/xml/sound_settings.xml
-index a7490b5..98cd736 100644
+index d524b71..ba2c19f 100644
 --- a/res/xml/sound_settings.xml
 +++ b/res/xml/sound_settings.xml
-@@ -271,4 +271,20 @@
+@@ -277,4 +277,20 @@
              android:order="100"
              settings:controller="com.android.settings.notification.WorkSoundsPreferenceController"/>
      </PreferenceCategory>
@@ -65,10 +66,10 @@ index a7490b5..98cd736 100644
 +    </PreferenceCategory>
  </PreferenceScreen>
 diff --git a/res/xml/spoofing_settings.xml b/res/xml/spoofing_settings.xml
-index 50824fd..082c9e0 100644
+index 1c315f9..fe4c138 100644
 --- a/res/xml/spoofing_settings.xml
 +++ b/res/xml/spoofing_settings.xml
-@@ -60,9 +60,13 @@
+@@ -66,9 +66,13 @@
              android:persistent="false" />
      </PreferenceCategory>
  
@@ -87,4 +88,4 @@ index 50824fd..082c9e0 100644
  
  </PreferenceScreen>
 -- 
-2.39.5
+2.53.0

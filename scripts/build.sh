@@ -21,7 +21,7 @@ usage() {
   cat <<'EOF'
 Usage: build.sh [--aosp-dir <path>] [options]
 
-Build PixelOS seventeen for Xiaomi Mi MIX 2S (polaris):
+Build PixelOS seventeen-qpr2 (17.2) for Xiaomi Mi MIX 2S (polaris):
   - Checks total RAM + Swap (recommends >= 48 GB total on 32 GB machines)
   - Configures ccache and _JAVA_OPTIONS=-Xmx16g
   - Verifies vendor/xiaomi/{polaris,sdm845-common} and device trees are present
@@ -29,7 +29,7 @@ Build PixelOS seventeen for Xiaomi Mi MIX 2S (polaris):
   - Prints output zip path, size, and SHA256 (optionally updates ota/polaris.json)
 
 Options:
-  --aosp-dir <path>      Path to PixelOS seventeen source root (default: $AOSP_DIR or ../pixelos)
+  --aosp-dir <path>      Path to PixelOS seventeen-qpr2 source root (default: $AOSP_DIR or ../pixelos)
   --variant <v>          Build variant: userdebug (default), user, or eng
   --installclean         Run 'm installclean' before building
   --preflight            Build selinux_policy + XiaomiParts + USB HAL first to fail fast
@@ -229,7 +229,7 @@ if [[ ${PREFLIGHT} -eq 1 ]]; then
   m selinux_policy XiaomiParts XiaomiDolbyService android.hardware.usb-service.qti
 fi
 
-echo "[*] Starting PixelOS seventeen build for polaris (${VARIANT})..."
+echo "[*] Starting PixelOS seventeen-qpr2 (17.2) build for polaris (${VARIANT})..."
 m pixelos
 printf '%s\n' "${VARIANT}" > "${VARIANT_STAMP}"
 
@@ -277,7 +277,7 @@ if [[ ${UPDATE_OTA} -eq 1 ]]; then
 [
   {
     "datetime": ${BUILD_UTC},
-    "version": "17",
+    "version": "17.2",
     "files": [
       {
         "filename": "${ZIP_NAME}",

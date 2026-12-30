@@ -17,7 +17,7 @@ Apply, dry-run check, or revert 4.19 / Android 17 compatibility patches stored i
 Directory layout under patches/<repo_rel_path>/*.patch maps directly to AOSP_DIR/<repo_rel_path>.
 
 Options:
-  --aosp-dir <path>   Path to PixelOS seventeen source root (default: $AOSP_DIR or ../pixelos)
+  --aosp-dir <path>   Path to PixelOS seventeen-qpr2 source root (default: $AOSP_DIR or ../pixelos)
   --apply             Apply patches idempotently using git am --3way (default)
   --check             Dry-run check whether patches apply cleanly or are already applied
   --revert            Reset patched repositories back to their repo manifest revision

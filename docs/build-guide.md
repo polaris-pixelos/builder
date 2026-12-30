@@ -1,6 +1,6 @@
-# PixelOS `seventeen` (`polaris`) Linux 构建与排错指南
+# PixelOS `seventeen-qpr2` (17.2 / `polaris`) Linux 构建与排错指南
 
-本指南面向个人主力 Linux 编译机（例如 **R7 7700X / 32 GB RAM / 1 TB NVMe** 且已存有混合了其他机型的 `PixelOS seventeen` 源码环境）。
+本指南面向个人主力 Linux 编译机（例如 **R7 7700X / 32 GB RAM / 1 TB NVMe** 且已存有混合了其他机型的 `PixelOS seventeen-qpr2` 源码环境）。
 
 ---
 
@@ -49,8 +49,8 @@ export AOSP_DIR=~/polaris-pixelos/pixelos
 ./scripts/prepare-workspace.sh --aosp-dir "$AOSP_DIR" --clean-other-devices --reset-tracked
 ```
 
-> 若原本源码树初始化分支不是 `seventeen`，先到 `$AOSP_DIR` 执行：
-> `repo init -u https://github.com/PixelOS-AOSP/android_manifest.git -b seventeen --git-lfs`
+> 若原本源码树初始化分支不是 `seventeen-qpr2`（例如仍停在 `seventeen`），先到 `$AOSP_DIR` 执行：
+> `repo init -u https://github.com/PixelOS-AOSP/android_manifest.git -b seventeen-qpr2 --git-lfs`
 
 ### 2.2 同步设备树与合入补丁
 
@@ -148,9 +148,10 @@ git status
 
 当设置仓库变量 `GCS_CACHE_BUCKET` 与 `GCS_CACHE_SA` 后，工作流自动启用低成本增量模式：
 - **内网免流量 + 禁用软删除**：`us-central1` VM 与同区 GCS Bucket（建议创建时指定 `--soft-delete-duration=0`，避免每日覆盖大压缩包多收 7 天软删除费用）互通流量 `$0`，仅按实际压缩占用计费（`$0.02/GB/月`）。
-- **流式还原与原子覆盖**：
-  - 启动时通过 `gcloud storage cp ... - | zstd -d -T0 | tar -xf` 解压至 `/mnt/build` 并保留原时间戳；
-  - `sync_source=true` 时仅拉取上游增量并更新 `v1/pixelos-src.tar.zst` 与 `v1/polaris-out-ccache.tar.zst`（含 `30G ccache`，排除临时签名软链与成品 `PixelOS_*.zip*`）；`sync_source=false` 时跳过源码重传、仅回传 `out+ccache`，并通过 `sync-trees.sh` 按校验和同步设备树，避免误刷时间戳触发全量重编。
+- **流式还原与原子覆盖（拆分缓存）**：
+  - 启动时通过 `gcloud storage cp ... - | zstd -d -T0 | tar -xf` 解压至 `/mnt/build` 并保留原时间戳，分别恢复 `v1/pixelos-src.tar.zst`、`v1/polaris-out-<variant>.tar.zst` 与 `v1/polaris-ccache.tar.zst`（旧版合并归档 `v1/polaris-out-ccache.tar.zst` 已于 `2026-12-30` 清理）；
+  - 当检测到 `.polaris-manifest-branch` 或 `.repo/manifests` 分支与目标 `seventeen-qpr2` 不一致时，CI 会自动回退旧补丁、重新 `repo init -b seventeen-qpr2`、清空旧 `out/` 并带上 `--reset-tracked` 执行增量 `repo sync`（复用已有 git 对象与 `ccache`）；
+  - `sync_source=true` 时更新 `v1/pixelos-src.tar.zst`、`v1/polaris-out-<variant>.tar.zst` 与 `v1/polaris-ccache.tar.zst`（含 `30G ccache`，排除临时签名软链与成品 `PixelOS_*.zip*`）；`sync_source=false` 时跳过源码重传、仅回传 `out` 与 `ccache`，并通过 `sync-trees.sh` 按校验和同步设备树，避免误刷时间戳触发全量重编。
   - 若后期包体稳定不再需要保留缓存，删除 Bucket 内的 `v1/` 归档（或清掉 `GCS_CACHE_BUCKET` 变量）即可无缝回落到每周无缓存全量构建。
 
 ### 7.3 发布模式（`release_mode`）

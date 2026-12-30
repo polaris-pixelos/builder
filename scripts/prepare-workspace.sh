@@ -16,7 +16,7 @@ usage() {
   cat <<'EOF'
 Usage: prepare-workspace.sh [--aosp-dir <path>] [options]
 
-Prepare an existing PixelOS seventeen AOSP workspace for Xiaomi Mi MIX 2S (polaris):
+Prepare an existing PixelOS seventeen-qpr2 AOSP workspace for Xiaomi Mi MIX 2S (polaris):
   1. Backs up existing .repo/local_manifests/
   2. Lists (and optionally removes) leftover device/vendor/kernel trees from other devices
   3. Optionally resets dirty tracked repositories before sync
@@ -24,7 +24,7 @@ Prepare an existing PixelOS seventeen AOSP workspace for Xiaomi Mi MIX 2S (polar
   5. Runs repo sync for polaris dependencies
 
 Options:
-  --aosp-dir <path>       Path to PixelOS seventeen source root (default: $AOSP_DIR or ../pixelos)
+  --aosp-dir <path>       Path to PixelOS seventeen-qpr2 source root (default: $AOSP_DIR or ../pixelos)
   --clean-other-devices   Remove non-polaris/non-common device, vendor, and kernel dirs
   --reset-tracked         Run 'repo forall -c git reset --hard && git clean -fdx' first
   --skip-sync             Install manifest without running repo sync
@@ -61,6 +61,15 @@ if [[ ! -f "${MANIFEST_SRC}" ]]; then
 fi
 
 cd "${AOSP_DIR}"
+
+EXPECTED_MANIFEST_BRANCH="seventeen-qpr2"
+if [[ -d "${AOSP_DIR}/.repo/manifests" ]]; then
+  CURRENT_MANIFEST_BRANCH="$(git -C "${AOSP_DIR}/.repo/manifests" config --get branch.default.merge 2>/dev/null | sed 's|^refs/heads/||' || true)"
+  if [[ -n "${CURRENT_MANIFEST_BRANCH}" && "${CURRENT_MANIFEST_BRANCH}" != "${EXPECTED_MANIFEST_BRANCH}" ]]; then
+    echo "[!] Warning: .repo/manifests tracks '${CURRENT_MANIFEST_BRANCH}', expected '${EXPECTED_MANIFEST_BRANCH}'." >&2
+    echo "    To migrate: repo init -u https://github.com/PixelOS-AOSP/android_manifest.git -b ${EXPECTED_MANIFEST_BRANCH} --git-lfs" >&2
+  fi
+fi
 
 # 1. Back up existing local_manifests (skip when only an identical polaris-17.xml exists)
 LOCAL_MANIFESTS_DIR="${AOSP_DIR}/.repo/local_manifests"

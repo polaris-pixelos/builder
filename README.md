@@ -1,8 +1,8 @@
 # builder (`polaris-pixelos`)
 
-**小米 MIX 2S (`polaris`)** 的统一自维护构建编排仓库，面向 Android 17（**PixelOS `seventeen`**），覆盖三条交付链路：
+**小米 MIX 2S (`polaris`)** 的统一自维护构建编排仓库，面向 Android 17 QPR2（**PixelOS `seventeen-qpr2` / 17.2**），覆盖三条交付链路：
 - **云端自动化整包 CI**：[`.github/workflows/build-rom.yml`](.github/workflows/build-rom.yml)（GCP 按需 NVMe VM + 同区 GCS 流式增量缓存 + GitHub Nightly 分卷 / Hugging Face 正式版直链）
-- **本地 Linux 整包编排**：[`manifests/polaris-17.xml`](manifests/polaris-17.xml)、设备树、12 枚最小化系统补丁、[`scripts/`](scripts/) 与 [`ota/polaris.json`](ota/polaris.json)
+- **本地 Linux 整包编排**：[`manifests/polaris-17.xml`](manifests/polaris-17.xml)、设备树、15 枚最小化系统补丁、[`scripts/`](scripts/) 与 [`ota/polaris.json`](ota/polaris.json)
 - **独立 Linux `4.19.325` 内核 CI**：[`kernel/polaris.env`](kernel/polaris.env) + [`.github/workflows/build-kernel.yml`](.github/workflows/build-kernel.yml)（AnyKernel3 卡刷包 + Fastboot `boot.img`）
 
 ---
@@ -19,7 +19,7 @@
 | `polaris-pixelos/vendor_xiaomi_polaris` | 机型 Blobs | `seventeen` | 基于 `TheMuppets/proprietary_vendor_xiaomi_polaris@lineage-22.2` |
 | `polaris-pixelos/vendor_xiaomi_sdm845-common` | 公共 Blobs | `seventeen` | 基于 `TheMuppets/proprietary_vendor_xiaomi_sdm845-common@lineage-22.2` |
 
-> PixelOS 17 基底与 `LineageOS/android_hardware_xiaomi`（`lineage-24.0`）直接跟踪上游同步。
+> PixelOS 17.2（`seventeen-qpr2`）基底与 `LineageOS/android_hardware_xiaomi`（`lineage-24.0`）直接跟踪上游同步。
 
 ---
 
@@ -38,11 +38,11 @@ builder/
 │   ├── polaris.env                    # 内核仓、Pinned SHA、Clang 工具链与 base-assets 配置
 │   └── tools/                         # magiskboot（x86_64 与 arm64）
 ├── manifests/
-│   └── polaris-17.xml                 # PixelOS seventeen 补充 local_manifest
+│   └── polaris-17.xml                 # PixelOS seventeen-qpr2 补充 local_manifest
 ├── trees/device/xiaomi/
 │   ├── polaris/                       # 机型设备树（custom_polaris、EROFS + FBE v2 fstab、4.19 defconfig）
 │   └── sdm845-common/                 # 公共设备树（EROFS 动态分区、XiaomiParts、sepolicy、prop）
-├── patches/                           # 12 枚 Android 17 + Linux 4.19 最小补丁（详见 patches/README.md）
+├── patches/                           # 15 枚 Android 17 QPR2 + Linux 4.19 补丁（详见 patches/README.md）
 ├── scripts/
 │   ├── prepare-workspace.sh           # 清理旧机型、安装 local_manifest 与带重试增量 repo sync
 │   ├── sync-trees.sh                  # 按校验和同步设备树（保留未改文件时间戳以利增量编译）
@@ -71,7 +71,7 @@ cd ~/polaris-pixelos/builder
 
 ./scripts/prepare-workspace.sh          # 安装 local_manifest 并同步源码
 ./scripts/sync-trees.sh                 # 同步设备树与 qcom-caf/sdm845 Android.bp 映射
-./scripts/apply-patches.sh --apply      # 幂等合入 12 枚兼容补丁
+./scripts/apply-patches.sh --apply      # 幂等合入 15 枚兼容/增强补丁
 ./scripts/build.sh                      # 编包并输出产物路径与 SHA256
 ```
 

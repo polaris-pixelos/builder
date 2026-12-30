@@ -1,38 +1,87 @@
-From 6910a42a89ae5cae30eaedf7afce91baf33e73b6 Mon Sep 17 00:00:00 2001
-From: polaris-pixelos <builder@polaris-pixelos.local>
-Date: Mon, 14 Dec 2026 10:09:29 +0000
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: arisvia <160387885+arisvia@users.noreply.github.com>
+Date: Sat, 12 Dec 2026 12:00:00 +0800
 Subject: [PATCH] SystemUI: add EdgeLight notification edge glow
 
-Ported from AxionOS (2b323f1 + f359c6a) and adapted for PixelOS 17:
-- Uses standard StatusBarStateController & KeyguardStateController callbacks
-- Mounts full-screen ComposeView via KeyguardBlueprint (EdgeLightSection)
-- Falls back cleanly to system accent when notification color is unset
+Rebased onto PixelOS seventeen-qpr2 (packages/SystemUI/res/values/ids.xml).
 ---
- packages/SystemUI/res/values/ids.xml          |   3 +
- .../systemui/edgelight/EdgeLightComposable.kt |  80 ++++++
- .../systemui/edgelight/EdgeLightInteractor.kt | 245 ++++++++++++++++++
- .../edgelight/EdgeLightSettingsRepository.kt  |  87 +++++++
- .../blueprints/DefaultKeyguardBlueprint.kt    |   3 +
- .../blueprints/SplitShadeKeyguardBlueprint.kt |   3 +
- .../view/layout/sections/EdgeLightSection.kt  |  82 ++++++
+ packages/SystemUI/res/values/ids.xml               |    3 
+ .../layout/blueprints/DefaultKeyguardBlueprint.kt  |    3 
+ .../blueprints/SplitShadeKeyguardBlueprint.kt      |    3 
+ .../systemui/edgelight/EdgeLightComposable.kt      |   80 +++++++
+ .../systemui/edgelight/EdgeLightInteractor.kt      |  245 ++++++++++++++++++++
+ .../edgelight/EdgeLightSettingsRepository.kt       |   87 +++++++
+ .../ui/view/layout/sections/EdgeLightSection.kt    |   82 +++++++
  7 files changed, 503 insertions(+)
- create mode 100644 packages/SystemUI/src/com/android/systemui/edgelight/EdgeLightComposable.kt
- create mode 100644 packages/SystemUI/src/com/android/systemui/edgelight/EdgeLightInteractor.kt
- create mode 100644 packages/SystemUI/src/com/android/systemui/edgelight/EdgeLightSettingsRepository.kt
- create mode 100644 packages/SystemUI/src/com/android/systemui/keyguard/ui/view/layout/sections/EdgeLightSection.kt
 
 diff --git a/packages/SystemUI/res/values/ids.xml b/packages/SystemUI/res/values/ids.xml
-index a2e8b5e..bb91ab8 100644
+index 717638b..9abd1f7 100644
 --- a/packages/SystemUI/res/values/ids.xml
 +++ b/packages/SystemUI/res/values/ids.xml
-@@ -310,4 +310,7 @@
- 
-     <!-- Identifier for the phishing animated smart action. -->
-     <item type="id" name="is_phishing_animated_action" />
+@@ -313,4 +313,7 @@
+     <item type="id" name="quick_settings_container" />
+     <item type="id" name="quick_settings_panel" />
+     <item type="id" name="qs_footer_actions" />
 +
 +    <!-- EdgeLight notification edge glow overlay -->
 +    <item type="id" name="edge_light_view" />
  </resources>
+diff --git a/packages/SystemUI/src/com/android/systemui/keyguard/ui/view/layout/blueprints/DefaultKeyguardBlueprint.kt b/packages/SystemUI/src/com/android/systemui/keyguard/ui/view/layout/blueprints/DefaultKeyguardBlueprint.kt
+index 0feca9f..66e7f04 100644
+--- a/packages/SystemUI/src/com/android/systemui/keyguard/ui/view/layout/blueprints/DefaultKeyguardBlueprint.kt
++++ b/packages/SystemUI/src/com/android/systemui/keyguard/ui/view/layout/blueprints/DefaultKeyguardBlueprint.kt
+@@ -32,6 +32,7 @@ import com.android.systemui.keyguard.ui.view.layout.sections.DefaultSettingsPopu
+ import com.android.systemui.keyguard.ui.view.layout.sections.DefaultShortcutsSection
+ import com.android.systemui.keyguard.ui.view.layout.sections.DefaultStatusBarSection
+ import com.android.systemui.keyguard.ui.view.layout.sections.DefaultUdfpsAccessibilityOverlaySection
++import com.android.systemui.keyguard.ui.view.layout.sections.EdgeLightSection
+ import com.android.systemui.keyguard.ui.view.layout.sections.KeyguardSectionsModule.Companion.KEYGUARD_AMBIENT_INDICATION_AREA_SECTION
+ import com.android.systemui.keyguard.ui.view.layout.sections.KeyguardSectionsModule.Companion.KEYGUARD_BATTERY_CHARGING_SECTION
+ import com.android.systemui.keyguard.ui.view.layout.sections.KeyguardSliceViewSection
+@@ -69,6 +70,7 @@ constructor(
+     smartspaceSection: SmartspaceSection,
+     keyguardSliceViewSection: KeyguardSliceViewSection,
+     udfpsAccessibilityOverlaySection: DefaultUdfpsAccessibilityOverlaySection,
++    edgeLightSection: EdgeLightSection,
+ ) : KeyguardBlueprint {
+     override val id: String = DEFAULT
+ 
+@@ -90,6 +92,7 @@ constructor(
+             keyguardSliceViewSection,
+             defaultDeviceEntrySection,
+             udfpsAccessibilityOverlaySection, // Add LAST: Intentionally has z-order above others
++            edgeLightSection,
+         )
+ 
+     companion object {
+diff --git a/packages/SystemUI/src/com/android/systemui/keyguard/ui/view/layout/blueprints/SplitShadeKeyguardBlueprint.kt b/packages/SystemUI/src/com/android/systemui/keyguard/ui/view/layout/blueprints/SplitShadeKeyguardBlueprint.kt
+index 88cad4b..2c05ca7 100644
+--- a/packages/SystemUI/src/com/android/systemui/keyguard/ui/view/layout/blueprints/SplitShadeKeyguardBlueprint.kt
++++ b/packages/SystemUI/src/com/android/systemui/keyguard/ui/view/layout/blueprints/SplitShadeKeyguardBlueprint.kt
+@@ -30,6 +30,7 @@ import com.android.systemui.keyguard.ui.view.layout.sections.DefaultIndicationAr
+ import com.android.systemui.keyguard.ui.view.layout.sections.DefaultSettingsPopupMenuSection
+ import com.android.systemui.keyguard.ui.view.layout.sections.DefaultShortcutsSection
+ import com.android.systemui.keyguard.ui.view.layout.sections.DefaultStatusBarSection
++import com.android.systemui.keyguard.ui.view.layout.sections.EdgeLightSection
+ import com.android.systemui.keyguard.ui.view.layout.sections.KeyguardSectionsModule
+ import com.android.systemui.keyguard.ui.view.layout.sections.KeyguardSliceViewSection
+ import com.android.systemui.keyguard.ui.view.layout.sections.SmartspaceSection
+@@ -70,6 +71,7 @@ constructor(
+     keyguardSliceViewSection: KeyguardSliceViewSection,
+     smartspaceSection: SmartspaceSection,
+     mediaSection: SplitShadeMediaSection,
++    edgeLightSection: EdgeLightSection,
+ ) : KeyguardBlueprint {
+     override val id: String = ID
+ 
+@@ -93,6 +95,7 @@ constructor(
+             keyguardSliceViewSection,
+             mediaSection,
+             defaultDeviceEntrySection, // Add LAST: Intentionally has z-order above other views.
++            edgeLightSection,
+         )
+     }
+ 
 diff --git a/packages/SystemUI/src/com/android/systemui/edgelight/EdgeLightComposable.kt b/packages/SystemUI/src/com/android/systemui/edgelight/EdgeLightComposable.kt
 new file mode 100644
 index 0000000..83a4510
@@ -463,62 +512,6 @@ index 0000000..4927a5f
 +        private const val SETTING_INTENSITY = "edge_light_intensity"
 +    }
 +}
-diff --git a/packages/SystemUI/src/com/android/systemui/keyguard/ui/view/layout/blueprints/DefaultKeyguardBlueprint.kt b/packages/SystemUI/src/com/android/systemui/keyguard/ui/view/layout/blueprints/DefaultKeyguardBlueprint.kt
-index 0feca9f..66e7f04 100644
---- a/packages/SystemUI/src/com/android/systemui/keyguard/ui/view/layout/blueprints/DefaultKeyguardBlueprint.kt
-+++ b/packages/SystemUI/src/com/android/systemui/keyguard/ui/view/layout/blueprints/DefaultKeyguardBlueprint.kt
-@@ -32,6 +32,7 @@ import com.android.systemui.keyguard.ui.view.layout.sections.DefaultSettingsPopu
- import com.android.systemui.keyguard.ui.view.layout.sections.DefaultShortcutsSection
- import com.android.systemui.keyguard.ui.view.layout.sections.DefaultStatusBarSection
- import com.android.systemui.keyguard.ui.view.layout.sections.DefaultUdfpsAccessibilityOverlaySection
-+import com.android.systemui.keyguard.ui.view.layout.sections.EdgeLightSection
- import com.android.systemui.keyguard.ui.view.layout.sections.KeyguardSectionsModule.Companion.KEYGUARD_AMBIENT_INDICATION_AREA_SECTION
- import com.android.systemui.keyguard.ui.view.layout.sections.KeyguardSectionsModule.Companion.KEYGUARD_BATTERY_CHARGING_SECTION
- import com.android.systemui.keyguard.ui.view.layout.sections.KeyguardSliceViewSection
-@@ -69,6 +70,7 @@ constructor(
-     smartspaceSection: SmartspaceSection,
-     keyguardSliceViewSection: KeyguardSliceViewSection,
-     udfpsAccessibilityOverlaySection: DefaultUdfpsAccessibilityOverlaySection,
-+    edgeLightSection: EdgeLightSection,
- ) : KeyguardBlueprint {
-     override val id: String = DEFAULT
- 
-@@ -90,6 +92,7 @@ constructor(
-             keyguardSliceViewSection,
-             defaultDeviceEntrySection,
-             udfpsAccessibilityOverlaySection, // Add LAST: Intentionally has z-order above others
-+            edgeLightSection,
-         )
- 
-     companion object {
-diff --git a/packages/SystemUI/src/com/android/systemui/keyguard/ui/view/layout/blueprints/SplitShadeKeyguardBlueprint.kt b/packages/SystemUI/src/com/android/systemui/keyguard/ui/view/layout/blueprints/SplitShadeKeyguardBlueprint.kt
-index 88cad4b..2c05ca7 100644
---- a/packages/SystemUI/src/com/android/systemui/keyguard/ui/view/layout/blueprints/SplitShadeKeyguardBlueprint.kt
-+++ b/packages/SystemUI/src/com/android/systemui/keyguard/ui/view/layout/blueprints/SplitShadeKeyguardBlueprint.kt
-@@ -30,6 +30,7 @@ import com.android.systemui.keyguard.ui.view.layout.sections.DefaultIndicationAr
- import com.android.systemui.keyguard.ui.view.layout.sections.DefaultSettingsPopupMenuSection
- import com.android.systemui.keyguard.ui.view.layout.sections.DefaultShortcutsSection
- import com.android.systemui.keyguard.ui.view.layout.sections.DefaultStatusBarSection
-+import com.android.systemui.keyguard.ui.view.layout.sections.EdgeLightSection
- import com.android.systemui.keyguard.ui.view.layout.sections.KeyguardSectionsModule
- import com.android.systemui.keyguard.ui.view.layout.sections.KeyguardSliceViewSection
- import com.android.systemui.keyguard.ui.view.layout.sections.SmartspaceSection
-@@ -70,6 +71,7 @@ constructor(
-     keyguardSliceViewSection: KeyguardSliceViewSection,
-     smartspaceSection: SmartspaceSection,
-     mediaSection: SplitShadeMediaSection,
-+    edgeLightSection: EdgeLightSection,
- ) : KeyguardBlueprint {
-     override val id: String = ID
- 
-@@ -93,6 +95,7 @@ constructor(
-             keyguardSliceViewSection,
-             mediaSection,
-             defaultDeviceEntrySection, // Add LAST: Intentionally has z-order above other views.
-+            edgeLightSection,
-         )
-     }
- 
 diff --git a/packages/SystemUI/src/com/android/systemui/keyguard/ui/view/layout/sections/EdgeLightSection.kt b/packages/SystemUI/src/com/android/systemui/keyguard/ui/view/layout/sections/EdgeLightSection.kt
 new file mode 100644
 index 0000000..1506901
@@ -608,4 +601,4 @@ index 0000000..1506901
 +    }
 +}
 -- 
-2.39.5
+2.53.0

@@ -299,6 +299,8 @@ jobs:
     if: ${{ !failure() && !cancelled() && (inputs.runner_target == 'local-self-hosted' || needs.provision-gcp.result == 'success') }}
     runs-on: ${{ inputs.runner_target != 'local-self-hosted' && fromJSON(format('["self-hosted","linux","x64","{0}"]', needs.provision-gcp.outputs.runner_label)) || fromJSON('["self-hosted","linux","x64"]') }}
     timeout-minutes: ${{ inputs.runner_target == 'gcp-n2-12-ondemand' && 700 || 210 }}
+    env:
+      MANIFEST_BRANCH: seventeen-qpr2
     steps:
       - name: Checkout Builder Repo
         uses: actions/checkout@v7
@@ -332,7 +334,7 @@ jobs:
           mkdir -p "$AOSP_DIR"
           if [ "$IS_GCP" != "true" ] && [ ! -d "${AOSP_DIR}/.repo" ]; then
             echo "[-] Error: AOSP_DIR '${AOSP_DIR}' does not contain an initialized .repo/ tree."
-            echo "    Initialize PixelOS seventeen first, or set vars.AOSP_DIR / input aosp_dir."
+            echo "    Initialize PixelOS seventeen-qpr2 first, or set vars.AOSP_DIR / input aosp_dir."
             exit 1
           fi
 
@@ -383,28 +385,42 @@ jobs:
           SRC_OBJ="gs://${GCS_CACHE_BUCKET}/v1/pixelos-src.tar.zst"
           OUT_OBJ="gs://${GCS_CACHE_BUCKET}/v1/polaris-out-${{ inputs.variant }}.tar.zst"
           CCACHE_OBJ="gs://${GCS_CACHE_BUCKET}/v1/polaris-ccache.tar.zst"
-          LEGACY_OBJ="gs://${GCS_CACHE_BUCKET}/v1/polaris-out-ccache.tar.zst"
 
+          RESTORED_BRANCH=""
           if gcloud storage ls "$SRC_OBJ" >/dev/null 2>&1; then
             T0="$(date +%s)"
             echo "[+] Streaming source cache from ${SRC_OBJ} -> ${AOSP_DIR}..."
             gcloud storage cp "$SRC_OBJ" - | zstd -d -T0 -q | tar -xf - -C "$BUILD_PARENT"
             echo "[+] Source cache restored in $(( $(date +%s) - T0 ))s."
             echo "CACHE_SRC_RESTORED=true" >> "$GITHUB_ENV"
+            RESTORED_BRANCH="$(cat "${AOSP_DIR}/.polaris-manifest-branch" 2>/dev/null || true)"
+            if [ -z "$RESTORED_BRANCH" ] && [ -d "${AOSP_DIR}/.repo/manifests" ]; then
+              RESTORED_BRANCH="$(git -C "${AOSP_DIR}/.repo/manifests" config --get branch.default.merge 2>/dev/null | sed 's|^refs/heads/||' || true)"
+            fi
+            echo "[*] Restored source cache manifest branch: ${RESTORED_BRANCH:-unknown} (target: ${MANIFEST_BRANCH})"
           else
             echo "[*] No source cache found at ${SRC_OBJ} (first run or cleared)."
             echo "CACHE_SRC_RESTORED=false" >> "$GITHUB_ENV"
           fi
 
-          SPLIT_RESTORED=false
-          if gcloud storage ls "$OUT_OBJ" >/dev/null 2>&1; then
-            T1="$(date +%s)"
-            echo "[+] Streaming out (${{ inputs.variant }}) from ${OUT_OBJ} -> ${BUILD_PARENT}..."
-            gcloud storage cp "$OUT_OBJ" - | zstd -d -T0 -q | tar -xf - -C "$BUILD_PARENT"
-            echo "[+] Build output cache restored in $(( $(date +%s) - T1 ))s."
-            SPLIT_RESTORED=true
+          if [ "${RESTORED_BRANCH:-}" = "${MANIFEST_BRANCH}" ]; then
+            if gcloud storage ls "$OUT_OBJ" >/dev/null 2>&1; then
+              T1="$(date +%s)"
+              echo "[+] Streaming out (${{ inputs.variant }}) from ${OUT_OBJ} -> ${BUILD_PARENT}..."
+              gcloud storage cp "$OUT_OBJ" - | zstd -d -T0 -q | tar -xf - -C "$BUILD_PARENT"
+              echo "[+] Build output cache restored in $(( $(date +%s) - T1 ))s."
+              OUT_BRANCH="$(cat "${AOSP_DIR}/out/.polaris-manifest-branch" 2>/dev/null || true)"
+              if [ "$OUT_BRANCH" != "$MANIFEST_BRANCH" ]; then
+                echo "[!] Warning: Restored out (${{ inputs.variant }}) branch '${OUT_BRANCH:-unknown}' != target '${MANIFEST_BRANCH}'; wiping stale out/."
+                rm -rf "${AOSP_DIR}/out"
+              fi
+            else
+              echo "[*] No variant out archive found at ${OUT_OBJ}."
+            fi
+          elif [ -n "${RESTORED_BRANCH:-}" ]; then
+            echo "[*] Skipping out (${{ inputs.variant }}) cache restore due to manifest branch change (${RESTORED_BRANCH} -> ${MANIFEST_BRANCH}); preserving ccache."
           else
-            echo "[*] No variant out archive found at ${OUT_OBJ}."
+            echo "[*] Skipping out (${{ inputs.variant }}) cache restore because source cache branch is unknown/missing (target: ${MANIFEST_BRANCH}); preserving ccache."
           fi
 
           if gcloud storage ls "$CCACHE_OBJ" >/dev/null 2>&1; then
@@ -412,12 +428,6 @@ jobs:
             echo "[+] Streaming shared ccache from ${CCACHE_OBJ} -> ${BUILD_PARENT}..."
             gcloud storage cp "$CCACHE_OBJ" - | zstd -d -T0 -q | tar -xf - -C "$BUILD_PARENT"
             echo "[+] ccache restored in $(( $(date +%s) - T2 ))s."
-            SPLIT_RESTORED=true
-          elif [ "$SPLIT_RESTORED" = "false" ] && gcloud storage ls "$LEGACY_OBJ" >/dev/null 2>&1; then
-            T2="$(date +%s)"
-            echo "[+] Falling back to legacy out+ccache archive ${LEGACY_OBJ} -> ${BUILD_PARENT}..."
-            gcloud storage cp "$LEGACY_OBJ" - | zstd -d -T0 -q | tar -xf - -C "$BUILD_PARENT"
-            echo "[+] Legacy build cache restored in $(( $(date +%s) - T2 ))s."
           else
             echo "[*] No shared ccache archive found at ${CCACHE_OBJ}."
           fi
@@ -433,19 +443,40 @@ jobs:
       - name: Sync Workspace, Device Trees, and Patches
         id: sync_workspace
         run: |
+          BRANCH_STAMP="${AOSP_DIR}/.polaris-manifest-branch"
           NEED_SYNC="${{ github.event.inputs.sync_source }}"
-          if [ "${{ inputs.runner_target }}" != "local-self-hosted" ] && [ ! -d "${AOSP_DIR}/.repo" ]; then
-            echo "[+] Initializing shallow PixelOS seventeen tree in ${AOSP_DIR}..."
-            mkdir -p "$AOSP_DIR"
-            (cd "$AOSP_DIR" && repo init -u https://github.com/PixelOS-AOSP/android_manifest.git -b seventeen --git-lfs --depth=1)
-            NEED_SYNC="true"
+          BRANCH_SWITCHED="false"
+          NEED_REVERT="false"
+
+          if [ ! -d "${AOSP_DIR}/.repo" ]; then
+            if [ "${{ inputs.runner_target }}" != "local-self-hosted" ]; then
+              echo "[+] Initializing shallow PixelOS ${MANIFEST_BRANCH} tree in ${AOSP_DIR}..."
+              mkdir -p "$AOSP_DIR"
+              (cd "$AOSP_DIR" && repo init -u https://github.com/PixelOS-AOSP/android_manifest.git -b "${MANIFEST_BRANCH}" --git-lfs --depth=1)
+              NEED_SYNC="true"
+            fi
+          else
+            PREV_BRANCH="$(cat "$BRANCH_STAMP" 2>/dev/null || true)"
+            if [ -z "$PREV_BRANCH" ] && [ -d "${AOSP_DIR}/.repo/manifests" ]; then
+              PREV_BRANCH="$(git -C "${AOSP_DIR}/.repo/manifests" config --get branch.default.merge 2>/dev/null | sed 's|^refs/heads/||' || true)"
+            fi
+            if [ "$PREV_BRANCH" != "$MANIFEST_BRANCH" ]; then
+              echo "[*] Manifest branch migration detected (${PREV_BRANCH:-unknown} -> ${MANIFEST_BRANCH}); reverting cached patches, resetting old worktrees, re-initializing repo, and wiping stale out/..."
+              ./scripts/apply-patches.sh --aosp-dir "$AOSP_DIR" --revert || true
+              (cd "$AOSP_DIR" && repo forall -c 'git reset --hard HEAD && git clean -fdx' || true)
+              (cd "$AOSP_DIR" && repo init -u https://github.com/PixelOS-AOSP/android_manifest.git -b "${MANIFEST_BRANCH}" --git-lfs --depth=1)
+              rm -rf "${AOSP_DIR}/out"
+              NEED_SYNC="true"
+              BRANCH_SWITCHED="true"
+            fi
           fi
 
           PATCHES_STAMP="${AOSP_DIR}/.polaris-patches.sha256"
           PATCHES_HASH="$(find patches -type f -name '*.patch' | sort | xargs -r sha256sum | sha256sum | awk '{print $1}')"
           PREV_PATCHES_HASH="$(cat "$PATCHES_STAMP" 2>/dev/null || true)"
-          NEED_REVERT="false"
-          if [ "$NEED_SYNC" = "true" ]; then
+          if [ "$BRANCH_SWITCHED" = "true" ]; then
+            NEED_REVERT="false"
+          elif [ "$NEED_SYNC" = "true" ]; then
             NEED_REVERT="true"
           elif [ -n "$PREV_PATCHES_HASH" ] && [ "$PREV_PATCHES_HASH" != "$PATCHES_HASH" ]; then
             echo "[*] Patch set changed (${PREV_PATCHES_HASH} -> ${PATCHES_HASH}); reverting patched repos before re-applying."
@@ -461,7 +492,7 @@ jobs:
             echo "[+] Reverting previously applied patches before syncing trees/patches..."
             ./scripts/apply-patches.sh --aosp-dir "$AOSP_DIR" --revert || true
           else
-            echo "[*] Patch set unchanged and sync_source=false; skipping revert to preserve Ninja incremental timestamps."
+            echo "[*] Skipping pre-sync patch revert (BRANCH_SWITCHED=${BRANCH_SWITCHED}, sync_source=${NEED_SYNC})."
           fi
 
           if [ "$NEED_SYNC" = "true" ]; then
@@ -470,6 +501,97 @@ jobs:
               PREP_ARGS+=(--clean-other-devices)
             fi
             ./scripts/prepare-workspace.sh "${PREP_ARGS[@]}"
+            if [ "$BRANCH_SWITCHED" = "true" ]; then
+              echo "[*] Pruning orphaned .repo/project-objects and .repo/projects after branch migration..."
+              python3 - "$AOSP_DIR" <<'PY'
+          import os
+          import shutil
+          import subprocess
+          import sys
+          import xml.etree.ElementTree as ET
+
+          aosp_dir = sys.argv[1]
+          res = subprocess.run(
+              ["repo", "manifest", "-o", "-"],
+              cwd=aosp_dir,
+              capture_output=True,
+              text=True,
+          )
+          if res.returncode != 0:
+              print(f"[!] Warning: 'repo manifest -o -' failed (rc={res.returncode}); skipping prune.")
+              sys.exit(0)
+
+          def norm(val):
+              val = val.strip().rstrip("/")
+              if val.endswith(".git"):
+                  val = val[:-4]
+              return val
+
+          active_names = set()
+          active_paths = set()
+          def collect(root):
+              for proj in root.findall("project"):
+                  name = proj.attrib.get("name", "")
+                  path = proj.attrib.get("path") or name
+                  if name:
+                      active_names.add(norm(name))
+                  if path:
+                      active_paths.add(norm(path))
+
+          try:
+              collect(ET.fromstring(res.stdout))
+          except ET.ParseError as exc:
+              print(f"[!] Warning: failed to parse merged manifest ({exc}); skipping prune.")
+              sys.exit(0)
+
+          local_dir = os.path.join(aosp_dir, ".repo", "local_manifests")
+          if os.path.isdir(local_dir):
+              for fn in sorted(os.listdir(local_dir)):
+                  if fn.endswith(".xml"):
+                      try:
+                          collect(ET.parse(os.path.join(local_dir, fn)).getroot())
+                      except Exception as exc:
+                          print(f"[!] Warning: failed to parse local manifest {fn} ({exc}); skipping prune.")
+                          sys.exit(0)
+
+          if len(active_names) < 500:
+              print(f"[!] Warning: only {len(active_names)} active projects found (<500 safety threshold); skipping prune.")
+              sys.exit(0)
+
+          def prune_git_dirs(base_dir, active_set):
+              removed = 0
+              if not os.path.isdir(base_dir):
+                  return removed
+              for cur, dirs, _files in os.walk(base_dir, topdown=True):
+                  keep = []
+                  for d in dirs:
+                      full = os.path.join(cur, d)
+                      if d.endswith(".git") and not os.path.islink(full):
+                          rel = os.path.relpath(full, base_dir).replace(os.sep, "/")
+                          key = rel[:-4]
+                          if key not in active_set:
+                              shutil.rmtree(full)
+                              removed += 1
+                              continue
+                      else:
+                          keep.append(d)
+                  dirs[:] = keep
+              for cur, dirs, files in os.walk(base_dir, topdown=False):
+                  if cur == base_dir:
+                      continue
+                  if not dirs and not files:
+                      try:
+                          os.rmdir(cur)
+                      except OSError:
+                          pass
+              return removed
+
+          pruned_objects = prune_git_dirs(os.path.join(aosp_dir, ".repo", "project-objects"), active_names)
+          pruned_projects = prune_git_dirs(os.path.join(aosp_dir, ".repo", "projects"), active_paths)
+          print(f"[+] Pruned {pruned_objects} orphaned project-objects and {pruned_projects} orphaned projects (active={len(active_names)}).")
+          PY
+              df -h "$AOSP_DIR"
+            fi
             echo "SYNC_PERFORMED=true" >> "$GITHUB_ENV"
           else
             echo "[*] Skipping network repo sync (sync_source=false)."
@@ -479,6 +601,7 @@ jobs:
           ./scripts/sync-trees.sh --aosp-dir "$AOSP_DIR"
           ./scripts/apply-patches.sh --aosp-dir "$AOSP_DIR" --apply
           printf '%s\n' "$PATCHES_HASH" > "$PATCHES_STAMP"
+          printf '%s\n' "$MANIFEST_BRANCH" > "$BRANCH_STAMP"
 
       - name: Stage Release Signing Keys
         env:
@@ -553,7 +676,7 @@ jobs:
             rm -rf "$MOD_STAGE"
             mkdir -p "$MOD_STAGE"
             {
-              echo "### PixelOS seventeen Fast Module Build (\`polaris\`)"
+              echo "### PixelOS seventeen-qpr2 (17.2) Fast Module Build (\`polaris\`)"
               echo "- **Runner Target**: \`${{ inputs.runner_target }}\`"
               echo "- **Variant**: \`${{ inputs.variant }}\`"
               echo "- **Modules**: \`${{ inputs.build_target }}\`"
@@ -599,7 +722,7 @@ jobs:
           echo "BOOT_SHA256=$BOOT_SHA256" >> "$GITHUB_ENV"
 
           {
-            echo "### PixelOS seventeen Build Summary (\`polaris\`)"
+            echo "### PixelOS seventeen-qpr2 (17.2) Build Summary (\`polaris\`)"
             echo "- **Runner Target**: \`${{ inputs.runner_target }}\`"
             echo "- **Variant**: \`${{ inputs.variant }}\`"
             echo "- **Signed With**: \`$( [ -n "${STAGED_KEYS_DIR:-}" ] && echo 'release-keys' || echo 'test-keys' )\`"
@@ -813,11 +936,11 @@ jobs:
         uses: softprops/action-gh-release@v3
         with:
           tag_name: rom-nightly-polaris
-          name: '[Nightly] PixelOS 17 ROM for Xiaomi Mi MIX 2S'
+          name: '[Nightly] PixelOS 17.2 ROM for Xiaomi Mi MIX 2S'
           prerelease: true
           make_latest: false
           body: |
-            ### [Nightly] PixelOS `seventeen` (`polaris`) Rolling ROM Build
+            ### [Nightly] PixelOS `seventeen-qpr2` (17.2 / `polaris`) Rolling ROM Build
             *自动滚动覆写的测试版 ROM（Prerelease），始终保留最新一次构建产物。*
 
             - **Device**: `Xiaomi Mi MIX 2S (polaris)`
@@ -842,11 +965,11 @@ jobs:
         uses: softprops/action-gh-release@v3
         with:
           tag_name: ${{ env.RELEASE_TAG }}
-          name: PixelOS 17 for Xiaomi Mi MIX 2S (${{ env.RELEASE_TAG }})
+          name: PixelOS 17.2 for Xiaomi Mi MIX 2S (${{ env.RELEASE_TAG }})
           prerelease: false
           make_latest: true
           body: |
-            ### PixelOS `seventeen` (`polaris`) Official ROM Release
+            ### PixelOS `seventeen-qpr2` (17.2 / `polaris`) Official ROM Release
 
             - **Device**: `Xiaomi Mi MIX 2S (polaris)`
             - **Build Tag**: `${{ env.RELEASE_TAG }}`
@@ -870,11 +993,11 @@ jobs:
         uses: softprops/action-gh-release@v3
         with:
           tag_name: ${{ env.RELEASE_TAG }}
-          name: PixelOS 17 for Xiaomi Mi MIX 2S (${{ env.RELEASE_TAG }})
+          name: PixelOS 17.2 for Xiaomi Mi MIX 2S (${{ env.RELEASE_TAG }})
           prerelease: false
           make_latest: true
           body: |
-            ### PixelOS `seventeen` (`polaris`) Official ROM Release
+            ### PixelOS `seventeen-qpr2` (17.2 / `polaris`) Official ROM Release
 
             - **Device**: `Xiaomi Mi MIX 2S (polaris)`
             - **Build Tag**: `${{ env.RELEASE_TAG }}`
@@ -949,6 +1072,7 @@ jobs:
 
           if [ -d "${AOSP_DIR}/out" ]; then
             T1="$(date +%s)"
+            printf '%s\n' "$MANIFEST_BRANCH" > "${AOSP_DIR}/out/.polaris-manifest-branch"
             echo "[+] Streaming variant out archive (${{ inputs.variant }}) -> ${OUT_OBJ}..."
             tar -cf - -C "$BUILD_PARENT" \
               --exclude="${AOSP_BASENAME}/out/.path_interposer_log" \

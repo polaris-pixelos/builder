@@ -1,19 +1,28 @@
-From 141fe010a6881631da023fbb3f71ccad44e2f645 Mon Sep 17 00:00:00 2001
-From: Polaris PixelOS <builder@polaris-pixelos.local>
-Date: Mon, 14 Dec 2026 18:34:36 +0800
-Subject: [PATCH] SystemUI: add Axion Dynamic Bar live activity chip
+From 10c926aab1966d08bd0ed3a0ec1da3cae4ffd87c Mon Sep 17 00:00:00 2001
+From: arisvia <160387885+arisvia@users.noreply.github.com>
+Date: Sat, 12 Dec 2026 12:00:00 +0800
+Subject: [PATCH] SystemUI: add Axion Dynamic Bar
 
+Rebased onto PixelOS seventeen-qpr2 (strings.xml, fileprovider.xml,
+SystemUICoreStartableModule.kt, KeyguardStatusBarView*.java, StatusBarRoot.kt).
+
+Adapted for PixelOS seventeen-qpr2 SystemUI APIs:
+- Replace removed ComponentSystemUIDialog with SystemUIDialog
+- Update MediaOutputDialogManager.createAndShow() to pass userHandle, dialogContext, and token (drop aboveStatusBar)
+- Remove non-existent FlashlightListener.onFlashlightStrengthChanged() override
+- Use Expandable.fromSources(setOf(...)) instead of Expandable(source)
 ---
+ .../values-zh-rCN/ax_dynamic_bar_strings.xml  |   97 +
  packages/SystemUI/res/values/ids.xml          |    1 +
- packages/SystemUI/res/values/strings.xml      |   95 +
+ packages/SystemUI/res/values/strings.xml      |   94 +
  packages/SystemUI/res/xml/fileprovider.xml    |    1 +
  .../data/IslandEventRepository.kt             |  212 +++
  .../data/source/AospChipIslandManager.kt      |   45 +
  .../data/source/AppTrackingIslandManager.kt   |  215 +++
  .../data/source/BiometricIslandManager.kt     |   64 +
  .../data/source/ConnectivityIslandManager.kt  |  218 +++
- .../data/source/MediaIslandManager.kt         |  319 ++++
- .../data/source/NotificationIslandManager.kt  | 1011 +++++++++++
+ .../data/source/MediaIslandManager.kt         |  328 ++++
+ .../data/source/NotificationIslandManager.kt  | 1023 +++++++++++
  .../data/source/SystemIslandManager.kt        |  513 ++++++
  .../data/source/TorchIslandManager.kt         |  172 ++
  .../domain/AxDynamicBarChipsRefiner.kt        |   43 +
@@ -27,14 +36,14 @@ Subject: [PATCH] SystemUI: add Axion Dynamic Bar live activity chip
  .../shared/IslandEventVisibility.kt           |   64 +
  .../shared/NotificationActionType.kt          |   87 +
  .../ui/AxDynamicBarChipViewModel.kt           |  229 +++
- .../ui/AxDynamicBarExpandedPanel.kt           |  488 +++++
+ .../ui/AxDynamicBarExpandedPanel.kt           |  485 +++++
  .../ui/AxDynamicBarKeyguardExpansion.kt       |  105 ++
  .../axdynamicbar/ui/AxDynamicBarManager.kt    |   20 +
  .../ui/AxDynamicBarStatusBarExpansion.kt      |   94 +
- .../ui/compose/AxDynamicBarChip.kt            |  598 +++++++
- .../ui/compose/AxDynamicBarKeyguardChip.kt    | 1147 ++++++++++++
+ .../ui/compose/AxDynamicBarChip.kt            |  599 +++++++
+ .../ui/compose/AxDynamicBarKeyguardChip.kt    | 1162 ++++++++++++
  .../ui/compose/AxDynamicBarNowBar.kt          |  423 +++++
- .../compose/AxDynamicBarTransitionAnchor.kt   |  120 ++
+ .../compose/AxDynamicBarTransitionAnchor.kt   |  128 ++
  .../ui/compose/ExpandedAlertContent.kt        |  108 ++
  .../ui/compose/ExpandedAppHistoryContent.kt   |  140 ++
  .../ui/compose/ExpandedClipboardContent.kt    |  294 +++
@@ -50,7 +59,7 @@ Subject: [PATCH] SystemUI: add Axion Dynamic Bar live activity chip
  .../ui/compose/ExpandedTorchContent.kt        |  138 ++
  .../ui/compose/KeyguardExpandedContent.kt     |  823 +++++++++
  .../ui/compose/MagneticSwipeToDismiss.kt      |  185 ++
- .../ui/compose/PillIslandContent.kt           | 1589 +++++++++++++++++
+ .../ui/compose/PillIslandContent.kt           | 1594 +++++++++++++++++
  .../dagger/SystemUICoreStartableModule.kt     |   17 +
  .../blueprints/DefaultKeyguardBlueprint.kt    |    3 +
  .../blueprints/SplitShadeKeyguardBlueprint.kt |    3 +
@@ -59,8 +68,9 @@ Subject: [PATCH] SystemUI: add Axion Dynamic Bar live activity chip
  .../phone/KeyguardIndicationTextView.java     |   17 +
  .../phone/KeyguardStatusBarView.java          |    5 +
  .../KeyguardStatusBarViewController.java      |   18 +-
- .../shared/ui/composable/StatusBarRoot.kt     |   15 +
- 56 files changed, 14624 insertions(+), 1 deletion(-)
+ .../shared/ui/composable/StatusBarRoot.kt     |   17 +
+ 57 files changed, 14769 insertions(+), 1 deletion(-)
+ create mode 100644 packages/SystemUI/res/values-zh-rCN/ax_dynamic_bar_strings.xml
  create mode 100644 packages/SystemUI/src/com/android/systemui/axdynamicbar/data/IslandEventRepository.kt
  create mode 100644 packages/SystemUI/src/com/android/systemui/axdynamicbar/data/source/AospChipIslandManager.kt
  create mode 100644 packages/SystemUI/src/com/android/systemui/axdynamicbar/data/source/AppTrackingIslandManager.kt
@@ -107,125 +117,9 @@ Subject: [PATCH] SystemUI: add Axion Dynamic Bar live activity chip
  create mode 100644 packages/SystemUI/src/com/android/systemui/axdynamicbar/ui/compose/PillIslandContent.kt
  create mode 100644 packages/SystemUI/src/com/android/systemui/keyguard/ui/view/layout/sections/AxDynamicBarKeyguardChipSection.kt
 
-diff --git a/packages/SystemUI/res/values/ids.xml b/packages/SystemUI/res/values/ids.xml
-index bb91ab8..7507358 100644
---- a/packages/SystemUI/res/values/ids.xml
-+++ b/packages/SystemUI/res/values/ids.xml
-@@ -223,6 +223,7 @@
-     <item type="id" name="keyguard_indication_text" />
-     <item type="id" name="keyguard_indication_text_bottom" />
-     <item type="id" name="keyguard_root_view" />
-+    <item type="id" name="ax_dynamic_bar_keyguard_chip" />
-     <item type="id" name="keyguard_settings_button" />
-     <item type="id" name="nssl_guideline" />
-     <item type="id" name="nssl_placeholder" />
-diff --git a/packages/SystemUI/res/values/strings.xml b/packages/SystemUI/res/values/strings.xml
-index d025a3f..a18a845 100644
---- a/packages/SystemUI/res/values/strings.xml
-+++ b/packages/SystemUI/res/values/strings.xml
-@@ -5062,4 +5062,99 @@
-     <!-- Accessibility label for the thumbs down button on attribution dialog. [CHAR_LIMIT=NONE] -->
-     <string name="ace_attribution_thumbs_down_button_accessibility_description">Thumbs down feedback button</string>
- 
-+
-+    <!-- AxDynamicBar strings [CHAR LIMIT=NONE] -->
-+    <string name="ax_dynamic_bar_timer">Timer</string>
-+    <string name="ax_dynamic_bar_stopwatch">Stopwatch</string>
-+    <string name="ax_dynamic_bar_alarm">Alarm</string>
-+    <string name="ax_dynamic_bar_flashlight">Flashlight</string>
-+    <string name="ax_dynamic_bar_hotspot">Hotspot</string>
-+    <string name="ax_dynamic_bar_hotspot_active">Hotspot Active</string>
-+    <string name="ax_dynamic_bar_vpn_active">VPN Active</string>
-+    <string name="ax_dynamic_bar_screen_recording">Screen Recording</string>
-+    <string name="ax_dynamic_bar_now_playing">Now Playing</string>
-+    <string name="ax_dynamic_bar_media_output">Media output</string>
-+    <string name="ax_dynamic_bar_sound_mode">Sound Mode</string>
-+    <string name="ax_dynamic_bar_silent">Silent</string>
-+    <string name="ax_dynamic_bar_vibrate">Vibrate</string>
-+    <string name="ax_dynamic_bar_ring">Ring</string>
-+    <string name="ax_dynamic_bar_charging">Charging</string>
-+    <string name="ax_dynamic_bar_wireless">Wireless</string>
-+    <string name="ax_dynamic_bar_saver">Saver</string>
-+    <string name="ax_dynamic_bar_music">Music</string>
-+    <string name="ax_dynamic_bar_copied">Copied</string>
-+    <string name="ax_dynamic_bar_copied_feedback">Copied!</string>
-+    <string name="ax_dynamic_bar_image_copied">Image copied</string>
-+    <string name="ax_dynamic_bar_copy_image">Copy Image</string>
-+    <string name="ax_dynamic_bar_clipboard_image_desc">Clipboard image</string>
-+    <string name="ax_dynamic_bar_image">Image</string>
-+    <string name="ax_dynamic_bar_url">URL</string>
-+    <string name="ax_dynamic_bar_dismiss">Dismiss</string>
-+    <string name="ax_dynamic_bar_open">Open</string>
-+    <string name="ax_dynamic_bar_stop">Stop</string>
-+    <string name="ax_dynamic_bar_stop_recording">Stop Recording</string>
-+    <string name="ax_dynamic_bar_reset">Reset</string>
-+    <string name="ax_dynamic_bar_clear_all">Clear All</string>
-+    <string name="ax_dynamic_bar_show_more">Show more</string>
-+    <string name="ax_dynamic_bar_show_less">Show less</string>
-+    <string name="ax_dynamic_bar_play">Play</string>
-+    <string name="ax_dynamic_bar_pause">Pause</string>
-+    <string name="ax_dynamic_bar_paused">Paused</string>
-+    <string name="ax_dynamic_bar_saved">Saved</string>
-+    <string name="ax_dynamic_bar_recording">Recording</string>
-+    <string name="ax_dynamic_bar_done">Done</string>
-+    <string name="ax_dynamic_bar_ringing">Ringing</string>
-+    <string name="ax_dynamic_bar_running">Running</string>
-+    <string name="ax_dynamic_bar_on">ON</string>
-+    <string name="ax_dynamic_bar_recents">Recents</string>
-+    <string name="ax_dynamic_bar_unlocked">Unlocked</string>
-+    <string name="ax_dynamic_bar_device_unlocked">Device Unlocked</string>
-+    <string name="ax_dynamic_bar_progress">Progress</string>
-+    <string name="ax_dynamic_bar_casting_to">Casting to</string>
-+    <string name="ax_dynamic_bar_camera_mic">Camera &amp; Microphone</string>
-+    <string name="ax_dynamic_bar_camera">Camera</string>
-+    <string name="ax_dynamic_bar_microphone">Microphone</string>
-+    <string name="ax_dynamic_bar_camera_mic_short">Camera &amp; Mic</string>
-+    <string name="ax_dynamic_bar_hotspot_devices"><xliff:g id="count" example="3">%d</xliff:g> devices</string>
-+    <string name="ax_dynamic_bar_wireless_charging">Wireless Charging</string>
-+    <string name="ax_dynamic_bar_until_full">until full</string>
-+    <string name="ax_dynamic_bar_battery_saver">Battery Saver</string>
-+    <string name="ax_dynamic_bar_incoming_call">Incoming Call</string>
-+    <string name="ax_dynamic_bar_connected">Connected</string>
-+    <string name="ax_dynamic_bar_disconnect">Disconnect</string>
-+    <string name="ax_dynamic_bar_no_devices">No devices</string>
-+    <string name="ax_dynamic_bar_one_device_connected">1 device connected</string>
-+    <string name="ax_dynamic_bar_devices_connected"><xliff:g id="count" example="3">%d</xliff:g> devices connected</string>
-+    <string name="ax_dynamic_bar_vpn_connected">VPN Connected</string>
-+    <string name="ax_dynamic_bar_secured">Secured</string>
-+    <string name="ax_dynamic_bar_connecting">Connecting\u2026</string>
-+    <string name="ax_dynamic_bar_one_device">1 device</string>
-+    <string name="ax_dynamic_bar_bluetooth_device">Bluetooth device</string>
-+    <string name="ax_dynamic_bar_apps_count"><xliff:g id="count" example="2">%d</xliff:g> apps</string>
-+    <string name="ax_dynamic_bar_just_now">Just now</string>
-+    <string name="ax_dynamic_bar_mins_ago"><xliff:g id="count" example="5">%d</xliff:g>m ago</string>
-+    <string name="ax_dynamic_bar_hours_ago"><xliff:g id="count" example="2">%d</xliff:g>h ago</string>
-+    <string name="ax_dynamic_bar_days_ago"><xliff:g id="count" example="3">%d</xliff:g>d ago</string>
-+    <string name="ax_dynamic_bar_weeks_ago"><xliff:g id="count" example="1">%d</xliff:g>w ago</string>
-+    <string name="ax_dynamic_bar_resume">Resume</string>
-+    <string name="ax_dynamic_bar_clipboard">Clipboard</string>
-+    <string name="ax_dynamic_bar_previous">Previous</string>
-+    <string name="ax_dynamic_bar_next">Next</string>
-+    <string name="ax_dynamic_bar_shuffle">Shuffle</string>
-+    <string name="ax_dynamic_bar_output">Output</string>
-+    <string name="ax_dynamic_bar_rec_short">Rec</string>
-+    <string name="ax_dynamic_bar_cast_short">Cast</string>
-+    <string name="ax_dynamic_bar_active">Active</string>
-+    <string name="ax_dynamic_bar_biometric">Biometric</string>
-+    <string name="ax_dynamic_bar_trust">Trust</string>
-+    <string name="ax_dynamic_bar_alignment">Alignment</string>
-+    <string name="ax_dynamic_bar_cam_short">Cam</string>
-+    <string name="ax_dynamic_bar_mic_short">Mic</string>
-+    <string name="ax_dynamic_bar_recent_apps">Recent Apps</string>
-+    <string name="ax_dynamic_bar_count_running"><xliff:g id="count" example="3">%d</xliff:g> running</string>
-+    <string name="ax_dynamic_bar_sports_vs">vs</string>
-+    <string name="ax_dynamic_bar_sports_live">LIVE</string>
-+    <string name="ax_dynamic_bar_sports_final">Final</string>
-+    <string name="ax_dynamic_bar_sports_halftime">Halftime</string>
-+    <string name="ax_dynamic_bar_sports_upcoming">Upcoming</string>
- </resources>
 diff --git a/packages/SystemUI/res/values-zh-rCN/ax_dynamic_bar_strings.xml b/packages/SystemUI/res/values-zh-rCN/ax_dynamic_bar_strings.xml
 new file mode 100644
-index 0000000..1111111
+index 0000000..a68b83b
 --- /dev/null
 +++ b/packages/SystemUI/res/values-zh-rCN/ax_dynamic_bar_strings.xml
 @@ -0,0 +1,97 @@
@@ -326,14 +220,129 @@ index 0000000..1111111
 +    <string name="ax_dynamic_bar_sports_halftime">中场休息</string>
 +    <string name="ax_dynamic_bar_sports_upcoming">即将开始</string>
 +</resources>
+diff --git a/packages/SystemUI/res/values/ids.xml b/packages/SystemUI/res/values/ids.xml
+index 9abd1f7..a69c3c4 100644
+--- a/packages/SystemUI/res/values/ids.xml
++++ b/packages/SystemUI/res/values/ids.xml
+@@ -229,6 +229,7 @@
+     <item type="id" name="keyguard_indication_text" />
+     <item type="id" name="keyguard_indication_text_bottom" />
+     <item type="id" name="keyguard_root_view" />
++    <item type="id" name="ax_dynamic_bar_keyguard_chip" />
+     <item type="id" name="keyguard_settings_button" />
+     <item type="id" name="nssl_guideline" />
+     <item type="id" name="nssl_placeholder" />
+diff --git a/packages/SystemUI/res/values/strings.xml b/packages/SystemUI/res/values/strings.xml
+index f8eb8b1..684ee2c 100644
+--- a/packages/SystemUI/res/values/strings.xml
++++ b/packages/SystemUI/res/values/strings.xml
+@@ -5468,4 +5468,98 @@
+     <string name="personal_context_feedback_dont_send">Don\'t send</string>
+     <!-- END PERSONAL CONTEXT FEEDBACK CONFIRMATION DIALOG -->
+ 
++    <!-- AxDynamicBar strings [CHAR LIMIT=NONE] -->
++    <string name="ax_dynamic_bar_timer">Timer</string>
++    <string name="ax_dynamic_bar_stopwatch">Stopwatch</string>
++    <string name="ax_dynamic_bar_alarm">Alarm</string>
++    <string name="ax_dynamic_bar_flashlight">Flashlight</string>
++    <string name="ax_dynamic_bar_hotspot">Hotspot</string>
++    <string name="ax_dynamic_bar_hotspot_active">Hotspot Active</string>
++    <string name="ax_dynamic_bar_vpn_active">VPN Active</string>
++    <string name="ax_dynamic_bar_screen_recording">Screen Recording</string>
++    <string name="ax_dynamic_bar_now_playing">Now Playing</string>
++    <string name="ax_dynamic_bar_media_output">Media output</string>
++    <string name="ax_dynamic_bar_sound_mode">Sound Mode</string>
++    <string name="ax_dynamic_bar_silent">Silent</string>
++    <string name="ax_dynamic_bar_vibrate">Vibrate</string>
++    <string name="ax_dynamic_bar_ring">Ring</string>
++    <string name="ax_dynamic_bar_charging">Charging</string>
++    <string name="ax_dynamic_bar_wireless">Wireless</string>
++    <string name="ax_dynamic_bar_saver">Saver</string>
++    <string name="ax_dynamic_bar_music">Music</string>
++    <string name="ax_dynamic_bar_copied">Copied</string>
++    <string name="ax_dynamic_bar_copied_feedback">Copied!</string>
++    <string name="ax_dynamic_bar_image_copied">Image copied</string>
++    <string name="ax_dynamic_bar_copy_image">Copy Image</string>
++    <string name="ax_dynamic_bar_clipboard_image_desc">Clipboard image</string>
++    <string name="ax_dynamic_bar_image">Image</string>
++    <string name="ax_dynamic_bar_url">URL</string>
++    <string name="ax_dynamic_bar_dismiss">Dismiss</string>
++    <string name="ax_dynamic_bar_open">Open</string>
++    <string name="ax_dynamic_bar_stop">Stop</string>
++    <string name="ax_dynamic_bar_stop_recording">Stop Recording</string>
++    <string name="ax_dynamic_bar_reset">Reset</string>
++    <string name="ax_dynamic_bar_clear_all">Clear All</string>
++    <string name="ax_dynamic_bar_show_more">Show more</string>
++    <string name="ax_dynamic_bar_show_less">Show less</string>
++    <string name="ax_dynamic_bar_play">Play</string>
++    <string name="ax_dynamic_bar_pause">Pause</string>
++    <string name="ax_dynamic_bar_paused">Paused</string>
++    <string name="ax_dynamic_bar_saved">Saved</string>
++    <string name="ax_dynamic_bar_recording">Recording</string>
++    <string name="ax_dynamic_bar_done">Done</string>
++    <string name="ax_dynamic_bar_ringing">Ringing</string>
++    <string name="ax_dynamic_bar_running">Running</string>
++    <string name="ax_dynamic_bar_on">ON</string>
++    <string name="ax_dynamic_bar_recents">Recents</string>
++    <string name="ax_dynamic_bar_unlocked">Unlocked</string>
++    <string name="ax_dynamic_bar_device_unlocked">Device Unlocked</string>
++    <string name="ax_dynamic_bar_progress">Progress</string>
++    <string name="ax_dynamic_bar_casting_to">Casting to</string>
++    <string name="ax_dynamic_bar_camera_mic">Camera &amp; Microphone</string>
++    <string name="ax_dynamic_bar_camera">Camera</string>
++    <string name="ax_dynamic_bar_microphone">Microphone</string>
++    <string name="ax_dynamic_bar_camera_mic_short">Camera &amp; Mic</string>
++    <string name="ax_dynamic_bar_hotspot_devices"><xliff:g id="count" example="3">%d</xliff:g> devices</string>
++    <string name="ax_dynamic_bar_wireless_charging">Wireless Charging</string>
++    <string name="ax_dynamic_bar_until_full">until full</string>
++    <string name="ax_dynamic_bar_battery_saver">Battery Saver</string>
++    <string name="ax_dynamic_bar_incoming_call">Incoming Call</string>
++    <string name="ax_dynamic_bar_connected">Connected</string>
++    <string name="ax_dynamic_bar_disconnect">Disconnect</string>
++    <string name="ax_dynamic_bar_no_devices">No devices</string>
++    <string name="ax_dynamic_bar_one_device_connected">1 device connected</string>
++    <string name="ax_dynamic_bar_devices_connected"><xliff:g id="count" example="3">%d</xliff:g> devices connected</string>
++    <string name="ax_dynamic_bar_vpn_connected">VPN Connected</string>
++    <string name="ax_dynamic_bar_secured">Secured</string>
++    <string name="ax_dynamic_bar_connecting">Connecting\u2026</string>
++    <string name="ax_dynamic_bar_one_device">1 device</string>
++    <string name="ax_dynamic_bar_bluetooth_device">Bluetooth device</string>
++    <string name="ax_dynamic_bar_apps_count"><xliff:g id="count" example="2">%d</xliff:g> apps</string>
++    <string name="ax_dynamic_bar_just_now">Just now</string>
++    <string name="ax_dynamic_bar_mins_ago"><xliff:g id="count" example="5">%d</xliff:g>m ago</string>
++    <string name="ax_dynamic_bar_hours_ago"><xliff:g id="count" example="2">%d</xliff:g>h ago</string>
++    <string name="ax_dynamic_bar_days_ago"><xliff:g id="count" example="3">%d</xliff:g>d ago</string>
++    <string name="ax_dynamic_bar_weeks_ago"><xliff:g id="count" example="1">%d</xliff:g>w ago</string>
++    <string name="ax_dynamic_bar_resume">Resume</string>
++    <string name="ax_dynamic_bar_clipboard">Clipboard</string>
++    <string name="ax_dynamic_bar_previous">Previous</string>
++    <string name="ax_dynamic_bar_next">Next</string>
++    <string name="ax_dynamic_bar_shuffle">Shuffle</string>
++    <string name="ax_dynamic_bar_output">Output</string>
++    <string name="ax_dynamic_bar_rec_short">Rec</string>
++    <string name="ax_dynamic_bar_cast_short">Cast</string>
++    <string name="ax_dynamic_bar_active">Active</string>
++    <string name="ax_dynamic_bar_biometric">Biometric</string>
++    <string name="ax_dynamic_bar_trust">Trust</string>
++    <string name="ax_dynamic_bar_alignment">Alignment</string>
++    <string name="ax_dynamic_bar_cam_short">Cam</string>
++    <string name="ax_dynamic_bar_mic_short">Mic</string>
++    <string name="ax_dynamic_bar_recent_apps">Recent Apps</string>
++    <string name="ax_dynamic_bar_count_running"><xliff:g id="count" example="3">%d</xliff:g> running</string>
++    <string name="ax_dynamic_bar_sports_vs">vs</string>
++    <string name="ax_dynamic_bar_sports_live">LIVE</string>
++    <string name="ax_dynamic_bar_sports_final">Final</string>
++    <string name="ax_dynamic_bar_sports_halftime">Halftime</string>
++    <string name="ax_dynamic_bar_sports_upcoming">Upcoming</string>
+ </resources>
 diff --git a/packages/SystemUI/res/xml/fileprovider.xml b/packages/SystemUI/res/xml/fileprovider.xml
-index 78b7e95..d3ed53a 100644
+index 33a9ba2..08dfd81 100644
 --- a/packages/SystemUI/res/xml/fileprovider.xml
 +++ b/packages/SystemUI/res/xml/fileprovider.xml
-@@ -19,4 +19,5 @@
-     <cache-path name="leak" path="leak/"/>
+@@ -20,4 +20,5 @@
      <external-path name="screenrecord" path="."/>
      <cache-path name="multi_user" path="multi_user/" />
+     <cache-path name="feedback" path="feedback_screenshots/" />
 +    <cache-path name="clipboard_cache" path="clipboard_cache/" />
  </paths>
 diff --git a/packages/SystemUI/src/com/android/systemui/axdynamicbar/data/IslandEventRepository.kt b/packages/SystemUI/src/com/android/systemui/axdynamicbar/data/IslandEventRepository.kt
@@ -1122,10 +1131,10 @@ index 0000000..5889f4d
 +
 diff --git a/packages/SystemUI/src/com/android/systemui/axdynamicbar/data/source/MediaIslandManager.kt b/packages/SystemUI/src/com/android/systemui/axdynamicbar/data/source/MediaIslandManager.kt
 new file mode 100644
-index 0000000..391243b
+index 0000000..4ca3070
 --- /dev/null
 +++ b/packages/SystemUI/src/com/android/systemui/axdynamicbar/data/source/MediaIslandManager.kt
-@@ -0,0 +1,319 @@
+@@ -0,0 +1,328 @@
 +package com.android.systemui.axdynamicbar.data.source
 +
 +import android.content.Context
@@ -1140,6 +1149,7 @@ index 0000000..391243b
 +import android.media.session.MediaSessionManager
 +import android.media.session.PlaybackState
 +import android.os.Handler
++import android.os.UserHandle
 +import android.util.Log
 +import com.android.systemui.axdynamicbar.model.IslandEvent
 +import com.android.systemui.dagger.SysUISingleton
@@ -1435,10 +1445,18 @@ index 0000000..391243b
 +    }
 +
 +    fun openMediaOutputSwitcher() {
-+        val pkg = activeControllerRef.get()?.packageName?.takeIf { it.isNotEmpty() } ?: return
++        val controller = activeControllerRef.get() ?: return
++        val pkg = controller.packageName?.takeIf { it.isNotEmpty() } ?: return
++        val token = controller.sessionToken
++        val userHandle = UserHandle.getUserHandleForUid(token.uid)
 +        mainHandler.post {
 +            try {
-+                mediaOutputDialogManager.createAndShow(packageName = pkg, aboveStatusBar = true)
++                mediaOutputDialogManager.createAndShow(
++                    userHandle = userHandle,
++                    packageName = pkg,
++                    dialogContext = context,
++                    token = token,
++                )
 +            } catch (e: Exception) {
 +                Log.w(TAG, "Failed to open media output switcher", e)
 +            }
@@ -1447,7 +1465,7 @@ index 0000000..391243b
 +}
 diff --git a/packages/SystemUI/src/com/android/systemui/axdynamicbar/data/source/NotificationIslandManager.kt b/packages/SystemUI/src/com/android/systemui/axdynamicbar/data/source/NotificationIslandManager.kt
 new file mode 100644
-index 0000000..ceb5186
+index 0000000..a5b6594
 --- /dev/null
 +++ b/packages/SystemUI/src/com/android/systemui/axdynamicbar/data/source/NotificationIslandManager.kt
 @@ -0,0 +1,1023 @@
@@ -2998,7 +3016,7 @@ new file mode 100644
 index 0000000..f61e3fc
 --- /dev/null
 +++ b/packages/SystemUI/src/com/android/systemui/axdynamicbar/data/source/TorchIslandManager.kt
-@@ -0,0 +1,174 @@
+@@ -0,0 +1,172 @@
 +package com.android.systemui.axdynamicbar.data.source
 +
 +import com.android.systemui.axdynamicbar.model.IslandEvent
@@ -3059,8 +3077,6 @@ index 0000000..f61e3fc
 +                    clear()
 +                }
 +            }
-+
-+            override fun onFlashlightStrengthChanged(level: Int) {}
 +        }
 +
 +    private fun startLevelObserver() {
@@ -4247,7 +4263,7 @@ index 0000000..74a039a
 +}
 diff --git a/packages/SystemUI/src/com/android/systemui/axdynamicbar/shared/IslandContentTokens.kt b/packages/SystemUI/src/com/android/systemui/axdynamicbar/shared/IslandContentTokens.kt
 new file mode 100644
-index 0000000..d538cf0
+index 0000000..f69cb99
 --- /dev/null
 +++ b/packages/SystemUI/src/com/android/systemui/axdynamicbar/shared/IslandContentTokens.kt
 @@ -0,0 +1,571 @@
@@ -5414,10 +5430,10 @@ index 0000000..5d5fbf0
 +}
 diff --git a/packages/SystemUI/src/com/android/systemui/axdynamicbar/ui/AxDynamicBarExpandedPanel.kt b/packages/SystemUI/src/com/android/systemui/axdynamicbar/ui/AxDynamicBarExpandedPanel.kt
 new file mode 100644
-index 0000000..8738f36
+index 0000000..ca62389
 --- /dev/null
 +++ b/packages/SystemUI/src/com/android/systemui/axdynamicbar/ui/AxDynamicBarExpandedPanel.kt
-@@ -0,0 +1,486 @@
+@@ -0,0 +1,485 @@
 +package com.android.systemui.axdynamicbar.ui
 +
 +import android.content.Context
@@ -5479,7 +5495,6 @@ index 0000000..8738f36
 +import com.android.systemui.dagger.qualifiers.Application
 +import com.android.systemui.dagger.qualifiers.Main
 +import com.android.systemui.shared.recents.utilities.Utilities
-+import com.android.systemui.statusbar.phone.ComponentSystemUIDialog
 +import com.android.systemui.statusbar.phone.DialogDelegate
 +import com.android.systemui.statusbar.phone.SystemUIDialog
 +import com.android.systemui.statusbar.phone.SystemUIDialogFactory
@@ -5508,7 +5523,7 @@ index 0000000..8738f36
 +    private val dialogTransitionAnimator: DialogTransitionAnimator,
 +    private val viewModel: AxDynamicBarChipViewModel,
 +) {
-+    private var currentDialog: ComponentSystemUIDialog? = null
++    private var currentDialog: SystemUIDialog? = null
 +
 +    fun init() {
 +        viewModel.interactor.onCollapseRequested = { viewModel.statusBarExpansion.collapse() }
@@ -6143,7 +6158,7 @@ index 0000000..796b187
 +}
 diff --git a/packages/SystemUI/src/com/android/systemui/axdynamicbar/ui/compose/AxDynamicBarChip.kt b/packages/SystemUI/src/com/android/systemui/axdynamicbar/ui/compose/AxDynamicBarChip.kt
 new file mode 100644
-index 0000000..2014a66
+index 0000000..672853b
 --- /dev/null
 +++ b/packages/SystemUI/src/com/android/systemui/axdynamicbar/ui/compose/AxDynamicBarChip.kt
 @@ -0,0 +1,599 @@
@@ -6748,7 +6763,7 @@ index 0000000..2014a66
 +}
 diff --git a/packages/SystemUI/src/com/android/systemui/axdynamicbar/ui/compose/AxDynamicBarKeyguardChip.kt b/packages/SystemUI/src/com/android/systemui/axdynamicbar/ui/compose/AxDynamicBarKeyguardChip.kt
 new file mode 100644
-index 0000000..c85e262
+index 0000000..840e61c
 --- /dev/null
 +++ b/packages/SystemUI/src/com/android/systemui/axdynamicbar/ui/compose/AxDynamicBarKeyguardChip.kt
 @@ -0,0 +1,1162 @@
@@ -8345,10 +8360,10 @@ index 0000000..0acff1c
 +}
 diff --git a/packages/SystemUI/src/com/android/systemui/axdynamicbar/ui/compose/AxDynamicBarTransitionAnchor.kt b/packages/SystemUI/src/com/android/systemui/axdynamicbar/ui/compose/AxDynamicBarTransitionAnchor.kt
 new file mode 100644
-index 0000000..85acc7e
+index 0000000..3370671
 --- /dev/null
 +++ b/packages/SystemUI/src/com/android/systemui/axdynamicbar/ui/compose/AxDynamicBarTransitionAnchor.kt
-@@ -0,0 +1,126 @@
+@@ -0,0 +1,128 @@
 +package com.android.systemui.axdynamicbar.ui.compose
 +
 +import android.content.ComponentName
@@ -8377,11 +8392,13 @@ index 0000000..85acc7e
 +    val currentBounds = rememberUpdatedState(bounds)
 +    val identity = remember { Any() }
 +    return remember(view, identity) {
-+        Expandable(
-+            BoundsTransitionSource(
-+                sourceView = view,
-+                dialogIdentity = identity,
-+                boundsProvider = { currentBounds.value },
++        Expandable.fromSources(
++            setOf(
++                BoundsTransitionSource(
++                    sourceView = view,
++                    dialogIdentity = identity,
++                    boundsProvider = { currentBounds.value },
++                )
 +            )
 +        )
 +    }
@@ -13155,7 +13172,7 @@ index 0000000..02046d1
 +
 diff --git a/packages/SystemUI/src/com/android/systemui/axdynamicbar/ui/compose/PillIslandContent.kt b/packages/SystemUI/src/com/android/systemui/axdynamicbar/ui/compose/PillIslandContent.kt
 new file mode 100644
-index 0000000..ecc8942
+index 0000000..a495ea6
 --- /dev/null
 +++ b/packages/SystemUI/src/com/android/systemui/axdynamicbar/ui/compose/PillIslandContent.kt
 @@ -0,0 +1,1594 @@
@@ -14754,7 +14771,7 @@ index 0000000..ecc8942
 +    }
 +}
 diff --git a/packages/SystemUI/src/com/android/systemui/dagger/SystemUICoreStartableModule.kt b/packages/SystemUI/src/com/android/systemui/dagger/SystemUICoreStartableModule.kt
-index 860f323..55a754d 100644
+index 6d2771c..721b822 100644
 --- a/packages/SystemUI/src/com/android/systemui/dagger/SystemUICoreStartableModule.kt
 +++ b/packages/SystemUI/src/com/android/systemui/dagger/SystemUICoreStartableModule.kt
 @@ -18,6 +18,10 @@ package com.android.systemui.dagger
@@ -14768,10 +14785,10 @@ index 860f323..55a754d 100644
  import com.android.systemui.LatencyTester
  import com.android.systemui.SliceBroadcastRelayHandler
  import com.android.systemui.accessibility.Magnification
-@@ -336,4 +340,17 @@ abstract class SystemUICoreStartableModule {
+@@ -342,4 +346,17 @@ abstract class SystemUICoreStartableModule {
      @IntoMap
-     @ClassKey(KeyguardSmartspaceStartable::class)
-     abstract fun bindKeyguardSmartspaceStartable(impl: KeyguardSmartspaceStartable): CoreStartable
+     @ClassKey(KeyguardOcclusionStartable::class)
+     abstract fun bindKeyguardOcclusionStartable(impl: KeyguardOcclusionStartable): CoreStartable
 +
 +    /** Inject into AxDynamicBarManager. */
 +    @Binds
@@ -15127,10 +15144,10 @@ index 0000000..6966405
 +    }
 +}
 diff --git a/packages/SystemUI/src/com/android/systemui/statusbar/KeyguardIndicationController.java b/packages/SystemUI/src/com/android/systemui/statusbar/KeyguardIndicationController.java
-index 803f13c..37632bd 100644
+index d1caf68..84bd297 100644
 --- a/packages/SystemUI/src/com/android/systemui/statusbar/KeyguardIndicationController.java
 +++ b/packages/SystemUI/src/com/android/systemui/statusbar/KeyguardIndicationController.java
-@@ -215,6 +215,7 @@ public class KeyguardIndicationController {
+@@ -214,6 +214,7 @@ public class KeyguardIndicationController {
      private BiometricSourceType mBiometricMessageSource;
      private ColorStateList mInitialTextColorState;
      private boolean mVisible;
@@ -15138,7 +15155,7 @@ index 803f13c..37632bd 100644
      private boolean mOrganizationOwnedDevice;
  
      // these all assume the device is plugged in (wired/wireless/docked) AND chargingOrFull:
-@@ -307,6 +308,35 @@ public class KeyguardIndicationController {
+@@ -306,6 +307,35 @@ public class KeyguardIndicationController {
      private final DeviceEntryBiometricSettingsInteractor mDeviceEntryBiometricSettingsInteractor;
      private AuthenticationFlags mAuthenticationFlags;
  
@@ -15174,7 +15191,7 @@ index 803f13c..37632bd 100644
      /**
       * Creates a new KeyguardIndicationController and registers callbacks.
       */
-@@ -611,11 +641,13 @@ public class KeyguardIndicationController {
+@@ -610,11 +640,13 @@ public class KeyguardIndicationController {
                                          .setTextColor(getInitialTextColorState())
                                          .build(),
                                  /* updateImmediately */ false);
@@ -15188,7 +15205,7 @@ index 803f13c..37632bd 100644
          }
      }
  
-@@ -667,8 +699,10 @@ public class KeyguardIndicationController {
+@@ -666,8 +698,10 @@ public class KeyguardIndicationController {
                                      .setTextColor(getInitialTextColorState())
                                      .build(),
                              false);
@@ -15199,7 +15216,7 @@ index 803f13c..37632bd 100644
                  }
              });
          });
-@@ -785,9 +819,11 @@ public class KeyguardIndicationController {
+@@ -784,9 +818,11 @@ public class KeyguardIndicationController {
                              .build(),
                      true
              );
@@ -15211,7 +15228,7 @@ index 803f13c..37632bd 100644
          }
          if (!TextUtils.isEmpty(mBiometricMessageFollowUp)) {
              mRotateTextViewController.updateIndication(
-@@ -814,8 +850,10 @@ public class KeyguardIndicationController {
+@@ -813,8 +849,10 @@ public class KeyguardIndicationController {
  
          if (!TextUtils.isEmpty(mTransientIndication)) {
              mRotateTextViewController.showTransient(mTransientIndication);
@@ -15222,7 +15239,7 @@ index 803f13c..37632bd 100644
          }
      }
  
-@@ -830,6 +868,7 @@ public class KeyguardIndicationController {
+@@ -829,6 +867,7 @@ public class KeyguardIndicationController {
                              .setTextColor(getInitialTextColorState())
                              .build(),
                      true);
@@ -15230,7 +15247,7 @@ index 803f13c..37632bd 100644
              hideBiometricMessage();
          } else if (!TextUtils.isEmpty(trustManagedIndication)
                  && mKeyguardUpdateMonitor.getUserTrustIsManaged(userId)
-@@ -841,8 +880,10 @@ public class KeyguardIndicationController {
+@@ -840,8 +879,10 @@ public class KeyguardIndicationController {
                              .setTextColor(getInitialTextColorState())
                              .build(),
                      false);
@@ -15241,7 +15258,7 @@ index 803f13c..37632bd 100644
          }
      }
  
-@@ -856,8 +897,10 @@ public class KeyguardIndicationController {
+@@ -855,8 +896,10 @@ public class KeyguardIndicationController {
                                      mContext.getColor(R.color.misalignment_text_color)))
                              .build(),
                      true);
@@ -15252,7 +15269,7 @@ index 803f13c..37632bd 100644
          }
      }
  
-@@ -870,8 +913,10 @@ public class KeyguardIndicationController {
+@@ -869,8 +912,10 @@ public class KeyguardIndicationController {
                              .setTextColor(getInitialTextColorState())
                              .build(),
                      true);
@@ -15263,7 +15280,7 @@ index 803f13c..37632bd 100644
          }
      }
  
-@@ -983,6 +1028,19 @@ public class KeyguardIndicationController {
+@@ -982,6 +1027,19 @@ public class KeyguardIndicationController {
          return UserHandle.USER_NULL;
      }
  
@@ -15284,10 +15301,10 @@ index 803f13c..37632bd 100644
       * Sets the visibility of keyguard bottom area, and if the indications are updatable.
       *
 diff --git a/packages/SystemUI/src/com/android/systemui/statusbar/phone/KeyguardIndicationTextView.java b/packages/SystemUI/src/com/android/systemui/statusbar/phone/KeyguardIndicationTextView.java
-index 84591df..f4c034d 100644
+index 6702f58..5c4c48e 100644
 --- a/packages/SystemUI/src/com/android/systemui/statusbar/phone/KeyguardIndicationTextView.java
 +++ b/packages/SystemUI/src/com/android/systemui/statusbar/phone/KeyguardIndicationTextView.java
-@@ -55,11 +55,28 @@ public class KeyguardIndicationTextView extends DoubleShadowTextView {
+@@ -54,11 +54,28 @@ public class KeyguardIndicationTextView extends DoubleShadowTextView {
      private static int sButtonStyleId = R.style.TextAppearance_Keyguard_BottomArea_Button;
  
      private boolean mAnimationsEnabled = true;
@@ -15317,11 +15334,11 @@ index 84591df..f4c034d 100644
          super(context);
      }
 diff --git a/packages/SystemUI/src/com/android/systemui/statusbar/phone/KeyguardStatusBarView.java b/packages/SystemUI/src/com/android/systemui/statusbar/phone/KeyguardStatusBarView.java
-index 13cfa80..1f6fb54 100644
+index 3fb2fdb..e79e234 100644
 --- a/packages/SystemUI/src/com/android/systemui/statusbar/phone/KeyguardStatusBarView.java
 +++ b/packages/SystemUI/src/com/android/systemui/statusbar/phone/KeyguardStatusBarView.java
-@@ -205,6 +205,11 @@ public class KeyguardStatusBarView extends RelativeLayout {
-         mCarrierLabel.setLayoutParams(lp);
+@@ -251,6 +251,11 @@ public class KeyguardStatusBarView extends RelativeLayout {
+         firstStartSideItem.setLayoutParams(lp);
      }
  
 +    int getCarrierLabelEndPx() {
@@ -15333,7 +15350,7 @@ index 13cfa80..1f6fb54 100644
          Resources res = getResources();
          mSystemIconsSwitcherHiddenExpandedMargin = res.getDimensionPixelSize(
 diff --git a/packages/SystemUI/src/com/android/systemui/statusbar/phone/KeyguardStatusBarViewController.java b/packages/SystemUI/src/com/android/systemui/statusbar/phone/KeyguardStatusBarViewController.java
-index b95e542..66ebe58 100644
+index 22f7d94..164842a 100644
 --- a/packages/SystemUI/src/com/android/systemui/statusbar/phone/KeyguardStatusBarViewController.java
 +++ b/packages/SystemUI/src/com/android/systemui/statusbar/phone/KeyguardStatusBarViewController.java
 @@ -89,6 +89,7 @@ import com.android.systemui.statusbar.pipeline.battery.ui.viewmodel.BatteryViewM
@@ -15344,7 +15361,7 @@ index b95e542..66ebe58 100644
  import com.android.systemui.statusbar.policy.UserInfoController;
  import com.android.systemui.statusbar.systemstatusicons.SystemStatusIconsInCompose;
  import com.android.systemui.user.ui.viewmodel.StatusBarUserChipViewModel;
-@@ -158,6 +159,7 @@ public class KeyguardStatusBarViewController extends ViewController<KeyguardStat
+@@ -160,6 +161,7 @@ public class KeyguardStatusBarViewController extends ViewController<KeyguardStat
      private final OccludedToLockscreenTransitionViewModel mOccludedToLockscreenTransitionViewModel;
      private final DreamViewModel mDreamViewModel;
      private final KeyguardInteractor mKeyguardInteractor;
@@ -15352,7 +15369,7 @@ index b95e542..66ebe58 100644
  
      @Nullable private ComposeView mBatteryComposeView;
      private ViewGroup mSystemIconsContainer;
-@@ -377,7 +379,8 @@ public class KeyguardStatusBarViewController extends ViewController<KeyguardStat
+@@ -382,7 +384,8 @@ public class KeyguardStatusBarViewController extends ViewController<KeyguardStat
              GoneToGlanceableHubTransitionViewModel goneToGlanceableHubTransitionViewModel,
              OccludedToLockscreenTransitionViewModel occludedToLockscreenTransitionViewModel,
              DreamViewModel dreamViewModel,
@@ -15362,7 +15379,7 @@ index b95e542..66ebe58 100644
          super(view);
          mCoroutineDispatcher = dispatcher;
          mContext = context;
-@@ -408,6 +411,7 @@ public class KeyguardStatusBarViewController extends ViewController<KeyguardStat
+@@ -413,6 +416,7 @@ public class KeyguardStatusBarViewController extends ViewController<KeyguardStat
          mOccludedToLockscreenTransitionViewModel = occludedToLockscreenTransitionViewModel;
          mDreamViewModel = dreamViewModel;
          mKeyguardInteractor = keyguardInteractor;
@@ -15370,9 +15387,9 @@ index b95e542..66ebe58 100644
  
          mFirstBypassAttempt = mKeyguardBypassController.getBypassEnabled();
          if (!SceneContainerFlag.isEnabled()) {
-@@ -518,6 +522,18 @@ public class KeyguardStatusBarViewController extends ViewController<KeyguardStat
-         if (Flags.bouncerUiRevamp()) {
-             collectFlow(mView, mKeyguardInteractor.primaryBouncerShowing, x -> updateViewState());
+@@ -532,6 +536,18 @@ public class KeyguardStatusBarViewController extends ViewController<KeyguardStat
+                     collectFlow(mView, mKeyguardInteractor.primaryBouncerShowing,
+                             x -> updateViewState()));
          }
 +        android.widget.TextView carrierLabel = mView.findViewById(R.id.keyguard_carrier_text);
 +        if (carrierLabel != null) {
@@ -15390,43 +15407,43 @@ index b95e542..66ebe58 100644
              if (!SceneContainerFlag.isEnabled()) {
                  mBatteryComposeView = createAndBindComposeBattery();
 diff --git a/packages/SystemUI/src/com/android/systemui/statusbar/pipeline/shared/ui/composable/StatusBarRoot.kt b/packages/SystemUI/src/com/android/systemui/statusbar/pipeline/shared/ui/composable/StatusBarRoot.kt
-index 013eae5..512d3ea 100644
+index 73919f6..875d351 100644
 --- a/packages/SystemUI/src/com/android/systemui/statusbar/pipeline/shared/ui/composable/StatusBarRoot.kt
 +++ b/packages/SystemUI/src/com/android/systemui/statusbar/pipeline/shared/ui/composable/StatusBarRoot.kt
-@@ -39,6 +39,7 @@ import androidx.compose.foundation.layout.wrapContentWidth
- import androidx.compose.runtime.Composable
+@@ -52,6 +52,7 @@ import androidx.compose.runtime.CompositionLocalProvider
  import androidx.compose.runtime.DisposableEffect
  import androidx.compose.runtime.MutableIntState
+ import androidx.compose.runtime.SideEffect
 +import androidx.compose.runtime.collectAsState
  import androidx.compose.runtime.getValue
+ import androidx.compose.runtime.mutableFloatStateOf
  import androidx.compose.runtime.mutableIntStateOf
- import androidx.compose.runtime.mutableStateOf
-@@ -92,6 +93,8 @@ import com.android.systemui.res.R
+@@ -122,6 +123,8 @@ import com.android.systemui.plugins.DarkIconDispatcher
+ import com.android.systemui.res.R
  import com.android.systemui.scene.ui.view.WindowRootView
- import com.android.systemui.shade.ui.composable.VariableDayDate
- import com.android.systemui.statusbar.StatusBarAlwaysUseRegionSampling
+ import com.android.systemui.shade.TouchLogger
 +import com.android.systemui.axdynamicbar.ui.AxDynamicBarChipViewModel
 +import com.android.systemui.axdynamicbar.ui.compose.AxDynamicBarChip
  import com.android.systemui.statusbar.chips.ui.compose.OngoingActivityChips
  import com.android.systemui.statusbar.core.NewStatusBarIcons
  import com.android.systemui.statusbar.core.StatusBarEventForwardingModernization
-@@ -149,6 +152,7 @@ constructor(
-     @DisplayAware private val headlineViewModelFactory: HeadlineViewModel.Factory,
+@@ -191,6 +194,7 @@ constructor(
      private val statusBarRegionSamplingViewModelFactory: StatusBarRegionSamplingViewModel.Factory,
+     @DisplayAware private val statusBarContentInsetsViewModel: StatusBarContentInsetsViewModel,
      private val shadeWindowRootView: WindowRootView,
 +    private val axDynamicBarChipViewModel: AxDynamicBarChipViewModel,
  ) {
      fun create(root: ViewGroup, andThen: (ViewGroup) -> Unit): ComposeView {
          val composeView = ComposeView(root.context)
-@@ -172,6 +176,7 @@ constructor(
-                         eventAnimationInteractor = eventAnimationInteractor,
-                         statusBarRegionSamplingViewModelFactory =
-                             statusBarRegionSamplingViewModelFactory,
-+                        axDynamicBarChipViewModel = axDynamicBarChipViewModel,
-                         onViewCreated = andThen,
-                         modifier = Modifier.sysUiResTagContainer(),
-                     )
-@@ -210,6 +215,7 @@ fun StatusBarRoot(
+@@ -234,6 +238,7 @@ constructor(
+                                 eventAnimationInteractor = eventAnimationInteractor,
+                                 statusBarRegionSamplingViewModelFactory =
+                                     statusBarRegionSamplingViewModelFactory,
++                                axDynamicBarChipViewModel = axDynamicBarChipViewModel,
+                                 onViewCreated = andThen,
+                                 modifier = Modifier.sysUiResTagContainer(),
+                             )
+@@ -287,6 +292,7 @@ fun StatusBarRoot(
      darkIconDispatcher: DarkIconDispatcher,
      eventAnimationInteractor: SystemStatusEventAnimationInteractor,
      statusBarRegionSamplingViewModelFactory: StatusBarRegionSamplingViewModel.Factory,
@@ -15434,36 +15451,38 @@ index 013eae5..512d3ea 100644
      onViewCreated: (ViewGroup) -> Unit,
      modifier: Modifier = Modifier,
  ) {
-@@ -268,6 +274,7 @@ fun StatusBarRoot(
-                     statusBarViewModel = statusBarViewModel,
-                     iconViewStore = iconViewStore,
-                     appHandlesViewModel = appHandlesViewModel,
+@@ -390,6 +396,7 @@ fun StatusBarRoot(
+                     headlineComposer = headlineComposer,
+                     headlineViewModel = headlineViewModel,
+                     agentIconViewModel = agentIconViewModel,
 +                    axDynamicBarChipViewModel = axDynamicBarChipViewModel,
-                     context = context,
                  )
  
-@@ -396,6 +403,7 @@ private fun addStartSideComposable(
-     statusBarViewModel: HomeStatusBarViewModel,
-     iconViewStore: NotificationIconContainerViewBinder.IconViewStore?,
-     appHandlesViewModel: AppHandlesViewModel,
+                 touchableExclusionRegionDisposableHandle =
+@@ -578,6 +585,7 @@ private fun addStartSideComposable(
+     headlineComposer: Headline,
+     headlineViewModel: HeadlineViewModel?,
+     agentIconViewModel: AgentIconViewModel?,
 +    axDynamicBarChipViewModel: AxDynamicBarChipViewModel,
-     context: Context,
  ) {
      val startSideExceptHeadsUp =
-@@ -509,6 +517,13 @@ private fun addStartSideComposable(
-                         )
-                     }
+         phoneStatusBarView.requireViewById<LinearLayout>(R.id.status_bar_start_side_except_heads_up)
+@@ -637,6 +645,15 @@ private fun addStartSideComposable(
+                                 )
+                             }
  
-+                val axEnabled by axDynamicBarChipViewModel.interactor.settings.isEnabled.collectAsState()
-+                if (axEnabled) {
-+                    AxDynamicBarChip(
-+                        viewModel = axDynamicBarChipViewModel,
-+                        modifier = Modifier.widthIn(max = chipsMaxWidth),
-+                    )
-+                }
-                 val chipsVisibilityModel = statusBarViewModel.ongoingActivityChips
-                 if (chipsVisibilityModel.areChipsAllowed) {
-                     OngoingActivityChips(
++                        val axEnabled by
++                            axDynamicBarChipViewModel.interactor.settings.isEnabled
++                                .collectAsState()
++                        if (axEnabled) {
++                            AxDynamicBarChip(
++                                viewModel = axDynamicBarChipViewModel,
++                                modifier = Modifier.widthIn(max = chipsMaxWidth),
++                            )
++                        }
+                         val chipsVisibilityModel = statusBarViewModel.ongoingActivityChips
+                         if (chipsVisibilityModel.areChipsAllowed) {
+                             AnimatedVisibility(
 -- 
 2.56.1.windows.2
 

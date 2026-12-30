@@ -3,19 +3,22 @@ From: arisvia <160387885+arisvia@users.noreply.github.com>
 Date: Sat, 5 Dec 2026 14:11:51 +0800
 Subject: [PATCH] ui: forward SOONG_GOGC and SOONG_GOMEMLIMIT to soong_build
 
+Rebased onto PixelOS seventeen-qpr2 (where GOMEMLIMIT is already read from
+config.Environment(); keep forwarding SOONG_GOGC and SOONG_GOMEMLIMIT overrides).
+
 Change-Id: I8d4dec8d98b2dbc33520166d4bf2cfc29bf855ce
 ---
- ui/build/soong.go | 6 ++++++
+ ui/build/soong.go |    6 ++++++
  1 file changed, 6 insertions(+)
 
 diff --git a/ui/build/soong.go b/ui/build/soong.go
-index 4521b4a..8964c7f 100644
+index d35badc..a20c5ad 100644
 --- a/ui/build/soong.go
 +++ b/ui/build/soong.go
-@@ -215,6 +215,12 @@ func (pb PrimaryBuilderFactory) primaryBuilderInvocation(config Config) bootstra
- 
- 	commonArgs = append(commonArgs, "-l", filepath.Join(pb.config.FileListDir(), "Android.bp.list"))
- 	invocationEnv := make(map[string]string)
+@@ -328,6 +328,12 @@ func (pb PrimaryBuilderFactory) primaryBuilderInvocation(config Config) bootstra
+ 	if limit := config.Environment().GetWithDefault("GOMEMLIMIT", ""); limit != "" {
+ 		invocationEnv["GOMEMLIMIT"] = limit
+ 	}
 +	if gogc := os.Getenv("SOONG_GOGC"); gogc != "" {
 +		invocationEnv["GOGC"] = gogc
 +	}
@@ -27,4 +30,3 @@ index 4521b4a..8964c7f 100644
  		commonArgs = append(commonArgs, "--delve_listen", pb.debugPort,
 -- 
 2.53.0
-

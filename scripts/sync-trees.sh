@@ -16,7 +16,7 @@ Synchronize polaris & sdm845-common device trees between builder/trees/ and AOSP
 Uses rsync instead of symlinks so Soong/nsjail never rejects out-of-tree paths.
 
 Options:
-  --aosp-dir <path>   Path to PixelOS seventeen source root (default: $AOSP_DIR or ../pixelos)
+  --aosp-dir <path>   Path to PixelOS seventeen-qpr2 source root (default: $AOSP_DIR or ../pixelos)
   --reverse           Sync edits from AOSP_DIR/device/xiaomi/* back to builder/trees/
   -h, --help          Show this help
 EOF
