@@ -26,7 +26,7 @@ index cc0fef5..759f1fd 100644
          "true": ["-DUSE_OLD_RMNET_DATA"],
          default: [],
 +    }) + select(soong_config_variable("rmnetctl", "legacy_ul_agg_abi"), {
-+        "true": ["-DRMNETCTL_LEGACY_UL_AGG_ABI"],
++        true: ["-DRMNETCTL_LEGACY_UL_AGG_ABI"],
 +        default: [],
      }),
      header_libs: ["librmnetctl_headers"],
