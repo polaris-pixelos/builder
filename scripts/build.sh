@@ -141,6 +141,7 @@ if [[ -n "${KEYS_DIR}" ]]; then
   for ext in pk8 x509.pem; do
     if [[ ! -e "${KEYS_DIR}/testkey.${ext}" ]]; then
       ln -sfn "releasekey.${ext}" "${KEYS_DIR}/testkey.${ext}"
+      touch -h -r "${KEYS_DIR}/releasekey.${ext}" "${KEYS_DIR}/testkey.${ext}" 2>/dev/null || true
       echo "[*] Aliased ${KEYS_DIR}/testkey.${ext} -> releasekey.${ext}"
     fi
   done
@@ -164,12 +165,14 @@ if [[ -n "${KEYS_DIR}" ]]; then
 PRODUCT_DEFAULT_DEV_CERTIFICATE := vendor/lineage-priv/keys/releasekey
 PRODUCT_EXTRA_RECOVERY_KEYS += vendor/lineage-priv/keys/releasekey
 EOF
+    touch -r "${KEYS_DIR}/releasekey.x509.pem" "${KEYS_DIR}/keys.mk" 2>/dev/null || true
     echo "[*] Generated ${KEYS_DIR}/keys.mk"
   fi
   mkdir -p "${AOSP_DIR}/vendor/lineage-priv"
   PRIV_KEYS_LINK="${AOSP_DIR}/vendor/lineage-priv/keys"
   if [[ -L "${PRIV_KEYS_LINK}" || ! -e "${PRIV_KEYS_LINK}" ]]; then
     ln -sfn "${KEYS_DIR}" "${PRIV_KEYS_LINK}"
+    touch -h -r "${KEYS_DIR}/releasekey.x509.pem" "${PRIV_KEYS_LINK}" 2>/dev/null || true
     echo "[*] Linked release signing keys into vendor/lineage-priv/keys (${KEYS_DIR})"
   elif [[ "$(cd "${PRIV_KEYS_LINK}" && pwd)" != "${KEYS_DIR}" ]]; then
     echo "[!] Warning: ${PRIV_KEYS_LINK} is an existing directory different from ${KEYS_DIR}; keeping existing keys."

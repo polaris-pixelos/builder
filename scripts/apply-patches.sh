@@ -8,16 +8,18 @@ PATCHES_DIR="${ROM_BUILDER_DIR}/patches"
 
 AOSP_DIR="${AOSP_DIR:-}"
 MODE="apply"
+FILTER_REPOS=()
 
 usage() {
   cat <<'EOF'
-Usage: apply-patches.sh [--aosp-dir <path>] [--apply | --check | --revert]
+Usage: apply-patches.sh [--aosp-dir <path>] [--repo <path>]... [--apply | --check | --revert]
 
 Apply, dry-run check, or revert 4.19 / Android 17 compatibility patches stored in patches/.
 Directory layout under patches/<repo_rel_path>/*.patch maps directly to AOSP_DIR/<repo_rel_path>.
 
 Options:
   --aosp-dir <path>   Path to PixelOS seventeen-qpr2 source root (default: $AOSP_DIR or ../pixelos)
+  --repo <path>       Restrict --apply/--check/--revert to specific repo path(s) (repeatable)
   --apply             Apply patches idempotently using git am --3way (default)
   --check             Dry-run check whether patches apply cleanly or are already applied
   --revert            Reset patched repositories back to their repo manifest revision
@@ -28,6 +30,7 @@ EOF
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --aosp-dir) AOSP_DIR="$2"; shift 2 ;;
+    --repo) FILTER_REPOS+=("${2%/}"); shift 2 ;;
     --apply) MODE="apply"; shift ;;
     --check) MODE="check"; shift ;;
     --revert) MODE="revert"; shift ;;
@@ -52,22 +55,33 @@ fi
 
 mapfile -t PATCH_FILES < <(find "${PATCHES_DIR}" -type f -name '*.patch' | sort)
 
-if [[ ${#PATCH_FILES[@]} -eq 0 ]]; then
+if [[ ${#PATCH_FILES[@]} -eq 0 && ${#FILTER_REPOS[@]} -eq 0 ]]; then
   echo "[*] No .patch files found under ${PATCHES_DIR}."
   exit 0
+fi
+
+declare -A FILTER_MAP=()
+if [[ ${#FILTER_REPOS[@]} -gt 0 ]]; then
+  for fr in "${FILTER_REPOS[@]}"; do
+    FILTER_MAP["${fr}"]=1
+  done
 fi
 
 # Collect unique target repositories
 declare -A SEEN_REPOS=()
 TARGET_REPOS=()
-for pf in "${PATCH_FILES[@]}"; do
-  rel="${pf#${PATCHES_DIR}/}"
-  repo_rel="$(dirname "${rel}")"
-  if [[ -z "${SEEN_REPOS[${repo_rel}]+x}" ]]; then
-    SEEN_REPOS["${repo_rel}"]=1
-    TARGET_REPOS+=("${repo_rel}")
-  fi
-done
+if [[ "${MODE}" == "revert" && ${#FILTER_REPOS[@]} -gt 0 ]]; then
+  TARGET_REPOS=("${FILTER_REPOS[@]}")
+else
+  for pf in "${PATCH_FILES[@]}"; do
+    rel="${pf#${PATCHES_DIR}/}"
+    repo_rel="$(dirname "${rel}")"
+    if [[ -z "${SEEN_REPOS[${repo_rel}]+x}" ]]; then
+      SEEN_REPOS["${repo_rel}"]=1
+      TARGET_REPOS+=("${repo_rel}")
+    fi
+  done
+fi
 
 if [[ "${MODE}" == "revert" ]]; then
   AOSP_REAL="$(cd "${AOSP_DIR}" && pwd -P)"
@@ -90,6 +104,7 @@ if [[ "${MODE}" == "revert" ]]; then
     REVERTED_ROOTS["${git_rel}"]=1
     echo "[*] Reverting ${git_rel}..."
     git -C "${git_root}" am --abort >/dev/null 2>&1 || true
+    git -C "${git_root}" update-index -q --refresh || true
     git -C "${git_root}" reset --hard
     git -C "${git_root}" clean -fdx
     if command -v repo >/dev/null 2>&1; then
@@ -104,6 +119,9 @@ FAILED=0
 for pf in "${PATCH_FILES[@]}"; do
   rel="${pf#${PATCHES_DIR}/}"
   repo_rel="$(dirname "${rel}")"
+  if [[ ${#FILTER_REPOS[@]} -gt 0 && -z "${FILTER_MAP[${repo_rel}]+x}" ]]; then
+    continue
+  fi
   repo_dir="${AOSP_DIR}/${repo_rel}"
 
   if [[ ! -d "${repo_dir}" ]]; then

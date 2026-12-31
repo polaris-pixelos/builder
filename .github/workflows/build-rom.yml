@@ -446,7 +446,6 @@ jobs:
           BRANCH_STAMP="${AOSP_DIR}/.polaris-manifest-branch"
           NEED_SYNC="${{ github.event.inputs.sync_source }}"
           BRANCH_SWITCHED="false"
-          NEED_REVERT="false"
 
           if [ ! -d "${AOSP_DIR}/.repo" ]; then
             if [ "${{ inputs.runner_target }}" != "local-self-hosted" ]; then
@@ -472,25 +471,131 @@ jobs:
           fi
 
           PATCHES_STAMP="${AOSP_DIR}/.polaris-patches.sha256"
+          PATCHES_REPO_STAMP="${AOSP_DIR}/.polaris-patches-repos.sha256"
+          CUR_REPO_HASHES="$RUNNER_TEMP/polaris-patches-repos.sha256"
           PATCHES_HASH="$(find patches -type f -name '*.patch' | sort | xargs -r sha256sum | sha256sum | awk '{print $1}')"
           PREV_PATCHES_HASH="$(cat "$PATCHES_STAMP" 2>/dev/null || true)"
+          python3 - "patches" "$CUR_REPO_HASHES" <<'PY'
+          import hashlib
+          import os
+          import sys
+
+          patches_root = sys.argv[1]
+          out_path = sys.argv[2]
+          by_repo = {}
+          for cur, dirs, files in os.walk(patches_root):
+              dirs.sort()
+              for fn in sorted(files):
+                  if not fn.endswith(".patch"):
+                      continue
+                  fp = os.path.join(cur, fn)
+                  rel = os.path.relpath(fp, patches_root).replace(os.sep, "/")
+                  repo_rel = os.path.dirname(rel)
+                  by_repo.setdefault(repo_rel, []).append((rel, fp))
+
+          with open(out_path, "w", encoding="utf-8", newline="\n") as out:
+              for repo_rel in sorted(by_repo):
+                  h = hashlib.sha256()
+                  for rel, fp in sorted(by_repo[repo_rel]):
+                      h.update(rel.encode("utf-8"))
+                      h.update(b"\0")
+                      with open(fp, "rb") as pf:
+                          h.update(pf.read())
+                      h.update(b"\0")
+                  out.write(f"{repo_rel} {h.hexdigest()}\n")
+          PY
+
+          REVERT_ALL="false"
+          REVERT_REPOS=()
+          REMOVED_REPOS=()
           if [ "$BRANCH_SWITCHED" = "true" ]; then
-            NEED_REVERT="false"
+            echo "[*] Skipping pre-sync patch revert (BRANCH_SWITCHED=true)."
           elif [ "$NEED_SYNC" = "true" ]; then
-            NEED_REVERT="true"
-          elif [ -n "$PREV_PATCHES_HASH" ] && [ "$PREV_PATCHES_HASH" != "$PATCHES_HASH" ]; then
-            echo "[*] Patch set changed (${PREV_PATCHES_HASH} -> ${PATCHES_HASH}); reverting patched repos before re-applying."
-            NEED_REVERT="true"
-          elif [ -z "$PREV_PATCHES_HASH" ]; then
-            if ! ./scripts/apply-patches.sh --aosp-dir "$AOSP_DIR" --check; then
-              echo "[*] Existing source tree has conflicting patches without stamp; reverting patched repos before re-applying."
-              NEED_REVERT="true"
+            REVERT_ALL="true"
+            if [ -f "$PATCHES_REPO_STAMP" ]; then
+              mapfile -t REMOVED_REPOS < <(python3 - "$PATCHES_REPO_STAMP" "$CUR_REPO_HASHES" <<'PY'
+          import sys
+
+          def load(path):
+              d = {}
+              with open(path, "r", encoding="utf-8") as f:
+                  for line in f:
+                      line = line.strip()
+                      if not line:
+                          continue
+                      repo_rel, digest = line.split(None, 1)
+                      d[repo_rel] = digest
+              return d
+
+          old = load(sys.argv[1])
+          cur = load(sys.argv[2])
+          for r in sorted(set(old) - set(cur)):
+              print(r)
+          PY
+              )
+            fi
+          else
+            if [ -f "$PATCHES_REPO_STAMP" ]; then
+              mapfile -t REVERT_REPOS < <(python3 - "$PATCHES_REPO_STAMP" "$CUR_REPO_HASHES" <<'PY'
+          import sys
+
+          def load(path):
+              d = {}
+              with open(path, "r", encoding="utf-8") as f:
+                  for line in f:
+                      line = line.strip()
+                      if not line:
+                          continue
+                      repo_rel, digest = line.split(None, 1)
+                      d[repo_rel] = digest
+              return d
+
+          old = load(sys.argv[1])
+          cur = load(sys.argv[2])
+          for r in sorted(set(old) | set(cur)):
+              if old.get(r) != cur.get(r):
+                  print(r)
+          PY
+              )
+              if [ ${#REVERT_REPOS[@]} -gt 0 ]; then
+                echo "[*] Patch set changed for repo(s): ${REVERT_REPOS[*]}"
+              fi
+            elif [ -n "$PREV_PATCHES_HASH" ] && [ "$PREV_PATCHES_HASH" = "$PATCHES_HASH" ]; then
+              echo "[*] Legacy patch stamp matches current patch set; skipping revert."
+            else
+              mapfile -t CUR_REPOS < <(awk '{print $1}' "$CUR_REPO_HASHES")
+              for r in "${CUR_REPOS[@]}"; do
+                if ! ./scripts/apply-patches.sh --aosp-dir "$AOSP_DIR" --check --repo "$r"; then
+                  REVERT_REPOS+=("$r")
+                fi
+              done
+              if [ ${#REVERT_REPOS[@]} -eq 0 ] && [ -n "$PREV_PATCHES_HASH" ] && [ "$PREV_PATCHES_HASH" != "$PATCHES_HASH" ]; then
+                echo "[*] Legacy patch hash changed with no failing repo check (likely patch removal); reverting all patched repos."
+                REVERT_ALL="true"
+              elif [ ${#REVERT_REPOS[@]} -gt 0 ]; then
+                echo "[*] Legacy source tree patch check flagged repo(s) for revert: ${REVERT_REPOS[*]}"
+              fi
             fi
           fi
 
-          if [ "$NEED_REVERT" = "true" ]; then
+          if [ "$REVERT_ALL" = "true" ]; then
             echo "[+] Reverting previously applied patches before syncing trees/patches..."
             ./scripts/apply-patches.sh --aosp-dir "$AOSP_DIR" --revert || true
+            if [ ${#REMOVED_REPOS[@]} -gt 0 ]; then
+              REMOVED_ARGS=(--aosp-dir "$AOSP_DIR" --revert)
+              for r in "${REMOVED_REPOS[@]}"; do
+                REMOVED_ARGS+=(--repo "$r")
+              done
+              echo "[+] Reverting removed-patch repo(s): ${REMOVED_REPOS[*]}"
+              ./scripts/apply-patches.sh "${REMOVED_ARGS[@]}" || true
+            fi
+          elif [ ${#REVERT_REPOS[@]} -gt 0 ]; then
+            REVERT_ARGS=(--aosp-dir "$AOSP_DIR" --revert)
+            for r in "${REVERT_REPOS[@]}"; do
+              REVERT_ARGS+=(--repo "$r")
+            done
+            echo "[+] Selectively reverting patched repo(s): ${REVERT_REPOS[*]}"
+            ./scripts/apply-patches.sh "${REVERT_ARGS[@]}" || true
           else
             echo "[*] Skipping pre-sync patch revert (BRANCH_SWITCHED=${BRANCH_SWITCHED}, sync_source=${NEED_SYNC})."
           fi
@@ -600,6 +705,8 @@ jobs:
 
           ./scripts/sync-trees.sh --aosp-dir "$AOSP_DIR"
           ./scripts/apply-patches.sh --aosp-dir "$AOSP_DIR" --apply
+          cp -f "$CUR_REPO_HASHES" "$PATCHES_REPO_STAMP"
+          rm -f "$CUR_REPO_HASHES"
           printf '%s\n' "$PATCHES_HASH" > "$PATCHES_STAMP"
           printf '%s\n' "$MANIFEST_BRANCH" > "$BRANCH_STAMP"
 
@@ -1059,7 +1166,7 @@ jobs:
           if [ -d "${AOSP_DIR}/.repo" ] && { [ "${SYNC_PERFORMED:-false}" = "true" ] || [ "${CACHE_SRC_RESTORED:-false}" != "true" ]; }; then
             T0="$(date +%s)"
             echo "[+] Streaming source archive -> ${SRC_OBJ}..."
-            tar -cf - -C "$BUILD_PARENT" \
+            tar --format=posix --pax-option=delete=atime,delete=ctime -cf - -C "$BUILD_PARENT" \
               --exclude="${AOSP_BASENAME}/out" \
               --exclude="${AOSP_BASENAME}/vendor/lineage-priv/keys" \
               "$AOSP_BASENAME" \
@@ -1074,7 +1181,7 @@ jobs:
             T1="$(date +%s)"
             printf '%s\n' "$MANIFEST_BRANCH" > "${AOSP_DIR}/out/.polaris-manifest-branch"
             echo "[+] Streaming variant out archive (${{ inputs.variant }}) -> ${OUT_OBJ}..."
-            tar -cf - -C "$BUILD_PARENT" \
+            tar --format=posix --pax-option=delete=atime,delete=ctime -cf - -C "$BUILD_PARENT" \
               --exclude="${AOSP_BASENAME}/out/.path_interposer_log" \
               --exclude="${AOSP_BASENAME}/out/target/product/polaris/PixelOS_*.zip*" \
               --exclude="${AOSP_BASENAME}/out/target/product/polaris/obj/PACKAGING/target_files_intermediates" \
@@ -1092,7 +1199,7 @@ jobs:
             T2="$(date +%s)"
             CCACHE_PARENT="$(dirname "$CCACHE_DIR")"
             echo "[+] Streaming shared ccache archive -> ${CCACHE_OBJ}..."
-            tar -cf - -C "$CCACHE_PARENT" "$(basename "$CCACHE_DIR")" \
+            tar --format=posix --pax-option=delete=atime,delete=ctime -cf - -C "$CCACHE_PARENT" "$(basename "$CCACHE_DIR")" \
               | zstd -T0 -1 -q \
               | gcloud storage cp - "$CCACHE_OBJ"
             echo "[+] Shared ccache uploaded in $(( $(date +%s) - T2 ))s."
