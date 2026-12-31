@@ -65,6 +65,14 @@ blob_fixups: blob_fixups_user_type = {
         .add_needed('libgui_shim.so'),
     'vendor/bin/pm-service': blob_fixup()
         .add_needed('libutils-v33.so'),
+    'vendor/etc/data/netmgr_config.xml': blob_fixup()
+        .regex_replace(
+            r'(?s)(<listitem name = "SDM845">.*?'
+            r'<data name="phys_net_dev" type="string"> rmnet_ipa0 </data>)'
+            r'(?!\n      <data name="rtm_rmnet_data_enabled")',
+            r'\1\n      <data name="rtm_rmnet_data_enabled" type="int"> 1 </data>'
+            r'\n      <data name="rtnetlink_tc_enabled" type="int"> 1 </data>',
+        ),
     ('vendor/lib64/libwvhidl.so', 'vendor/lib64/mediadrm/libwvdrmengine.so'): blob_fixup()
         .add_needed('libcrypto_shim.so'),
 }  # fmt: skip

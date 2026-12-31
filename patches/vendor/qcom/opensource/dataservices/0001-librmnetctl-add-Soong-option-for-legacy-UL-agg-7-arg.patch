@@ -1,0 +1,120 @@
+From bb73afc4276ecb546c06f6ca3ffbbf7688b62f1b Mon Sep 17 00:00:00 2001
+From: arisvia <160387885+arisvia@users.noreply.github.com>
+Date: Thu, 31 Dec 2026 14:57:13 +0800
+Subject: [PATCH] librmnetctl: add Soong option for legacy 7-arg UL agg ABI
+
+Prebuilt MIUI Q netmgrd calls the pre-a0c4bfb0 7-argument
+rtrmnet_set_uplink_aggregation_params() signature (without uint8_t
+features), passing &error_code in x6 and garbage in x7. Under the
+8-argument signature netmgrd SIGSEGVs on startup inside rmnet_get_ack().
+
+Add rmnetctl:legacy_ul_agg_abi Soong config flag (-DRMNETCTL_LEGACY_UL_AGG_ABI)
+to keep the 7-argument ABI with features=0 when enabled.
+---
+ rmnetctl/Android.bp        |  3 +++
+ rmnetctl/cli/rmnetcli.c    |  7 +++++++
+ rmnetctl/inc/librmnetctl.h | 10 ++++++++++
+ rmnetctl/src/librmnetctl.c | 13 +++++++++++++
+ 4 files changed, 33 insertions(+)
+
+diff --git a/rmnetctl/Android.bp b/rmnetctl/Android.bp
+index cc0fef5..759f1fd 100644
+--- a/rmnetctl/Android.bp
++++ b/rmnetctl/Android.bp
+@@ -12,6 +12,9 @@ cc_defaults {
+     ] + select(soong_config_variable("rmnetctl", "old_rmnet_data"), {
+         "true": ["-DUSE_OLD_RMNET_DATA"],
+         default: [],
++    }) + select(soong_config_variable("rmnetctl", "legacy_ul_agg_abi"), {
++        "true": ["-DRMNETCTL_LEGACY_UL_AGG_ABI"],
++        default: [],
+     }),
+     header_libs: ["librmnetctl_headers"],
+     vendor: true,
+diff --git a/rmnetctl/cli/rmnetcli.c b/rmnetctl/cli/rmnetcli.c
+index 284d36b..b025f25 100644
+--- a/rmnetctl/cli/rmnetcli.c
++++ b/rmnetctl/cli/rmnetcli.c
+@@ -352,12 +352,19 @@ static int rmnet_api_call(int argc, char *argv[])
+ 			_RMNETCLI_CHECKNULL(argv[3]);
+ 			_RMNETCLI_CHECKNULL(argv[4]);
+ 			_RMNETCLI_CHECKNULL(argv[5]);
++#ifdef RMNETCTL_LEGACY_UL_AGG_ABI
++			return_code = rtrmnet_set_uplink_aggregation_params(
++				handle, argv[1], argv[2], _STRTOUI8(argv[3]),
++				_STRTOUI16(argv[4]), _STRTOUI32(argv[5]),
++				&error_number);
++#else
+ 			_RMNETCLI_CHECKNULL(argv[6]);
+ 
+ 			return_code = rtrmnet_set_uplink_aggregation_params(
+ 				handle, argv[1], argv[2], _STRTOUI8(argv[3]),
+ 				_STRTOUI16(argv[4]), _STRTOUI32(argv[5]),
+ 				_STRTOUI8(argv[6]), &error_number);
++#endif
+ 		} else if (!strcmp(*argv, "lluplinkparam")) {
+ 			_RMNETCLI_CHECKNULL(argv[1]);
+ 			_RMNETCLI_CHECKNULL(argv[2]);
+diff --git a/rmnetctl/inc/librmnetctl.h b/rmnetctl/inc/librmnetctl.h
+index 8603fa5..a5d3397 100644
+--- a/rmnetctl/inc/librmnetctl.h
++++ b/rmnetctl/inc/librmnetctl.h
+@@ -673,6 +673,15 @@ int rtrmnet_ctl_bridgevnd(rmnetctl_hndl_t *hndl, char *devname, char *vndname,
+  * Check error_code
+  * @return RMNETCTL_INVALID_ARG if invalid arguments were passed to the API
+  */
++#ifdef RMNETCTL_LEGACY_UL_AGG_ABI
++int rtrmnet_set_uplink_aggregation_params(rmnetctl_hndl_t *hndl,
++					  char *devname,
++					  char *vndname,
++					  uint8_t packet_count,
++					  uint16_t byte_count,
++					  uint32_t time_limit,
++					  uint16_t *error_code);
++#else
+ int rtrmnet_set_uplink_aggregation_params(rmnetctl_hndl_t *hndl,
+ 					  char *devname,
+ 					  char *vndname,
+@@ -681,6 +690,7 @@ int rtrmnet_set_uplink_aggregation_params(rmnetctl_hndl_t *hndl,
+ 					  uint32_t time_limit,
+ 					  uint8_t features,
+ 					  uint16_t *error_code);
++#endif
+ 
+ /* @brief Public API to configure the uplink aggregation parameters
+  * used by the RmNet driver for the Low Latency channel
+diff --git a/rmnetctl/src/librmnetctl.c b/rmnetctl/src/librmnetctl.c
+index 44d3635..d777e59 100644
+--- a/rmnetctl/src/librmnetctl.c
++++ b/rmnetctl/src/librmnetctl.c
+@@ -1833,6 +1833,15 @@ int rtrmnet_ctl_bridgevnd(rmnetctl_hndl_t *hndl, char *devname, char *vndname,
+ 	return rmnet_get_ack(hndl, error_code);
+ }
+ 
++#ifdef RMNETCTL_LEGACY_UL_AGG_ABI
++int rtrmnet_set_uplink_aggregation_params(rmnetctl_hndl_t *hndl,
++					  char *devname,
++					  char *vndname,
++					  uint8_t packet_count,
++					  uint16_t byte_count,
++					  uint32_t time_limit,
++					  uint16_t *error_code)
++#else
+ int rtrmnet_set_uplink_aggregation_params(rmnetctl_hndl_t *hndl,
+ 					  char *devname,
+ 					  char *vndname,
+@@ -1841,7 +1850,11 @@ int rtrmnet_set_uplink_aggregation_params(rmnetctl_hndl_t *hndl,
+ 					  uint32_t time_limit,
+ 					  uint8_t features,
+ 					  uint16_t *error_code)
++#endif
+ {
++#ifdef RMNETCTL_LEGACY_UL_AGG_ABI
++	uint8_t features = 0;
++#endif
+ 	struct nlmsg req;
+ 	unsigned int devindex = 0;
+ 	size_t reqsize;
+-- 
+2.56.1.windows.2
+

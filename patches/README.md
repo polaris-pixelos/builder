@@ -1,8 +1,8 @@
 # Android 17 QPR2 (`PixelOS seventeen-qpr2` / 17.2) + Linux 4.19 补丁说明
 
-本目录按 AOSP 相对路径组织（共 **15** 枚：13 枚基础兼容/汉化与原生 UI 补丁 + 2 枚可选体验增强补丁），由 [`scripts/apply-patches.sh`](../scripts/apply-patches.sh) 自动幂等合入。
+本目录按 AOSP 相对路径组织（共 **16** 枚：14 枚基础兼容/汉化与原生 UI 补丁 + 2 枚可选体验增强补丁），由 [`scripts/apply-patches.sh`](../scripts/apply-patches.sh) 自动幂等合入。
 
-## 基础兼容与本地化补丁（13 枚）
+## 基础兼容与本地化补丁（14 枚）
 
 | 目标仓库 | 补丁文件 | 上游来源 | 原因与作用 |
 | :--- | :--- | :--- | :--- |
@@ -15,6 +15,7 @@
 | `external/libbpf` | `0001-libbpf-probe-BPF_PROG_LOAD-func_info-support-separat.patch` | 本地 (`polaris-pixelos`) | 分离探测 `BPF_PROG_LOAD` 的 `FEAT_PROG_BTF_INFO`，避免 `4.19.325` 内核在带新 BTF 字段时触发 `-E2BIG`。 |
 | `packages/modules/Connectivity` | `0001-bpf-adapt-Connectivity-25Q2-26Q2-loading-for-Linux-4.patch` | 本地 (`polaris-pixelos`) | 针对 `seventeen-qpr2` 变基：将 `NetBpfLoad` 的 `25Q2` / `25Q4` / `26Q3` / `27Q2` 与 `BpfHandler` 门槛统一放宽至 `4.19`，并适配 `bpf_helpers.h` / `netd.c` 中已回移植 `BPF_MAP_TYPE_RINGBUF` 的 `4.19.325` 分支。 |
 | `system/media/audio_route` | `0001-libaudioroute-add-Soong-option-for-legacy-struct-ctl.patch` | 本地 (`polaris-pixelos`) | 新增 `libaudioroute:legacy_ctl_values` Soong 开关保留旧版 `struct ctl_values` ABI，兼容预编译 `libaudioroute_ext.so`。 |
+| `vendor/qcom/opensource/dataservices` | `0001-librmnetctl-add-Soong-option-for-legacy-UL-agg-7-arg.patch` | 本地 (`polaris-pixelos`) | 新增 `rmnetctl:legacy_ul_agg_abi` Soong 开关保留 `rtrmnet_set_uplink_aggregation_params` 旧版 7 参数 ABI（`features = 0`），兼容预编译 MIUI Q `netmgrd` 并避免启机 `SIGSEGV`。 |
 | `frameworks/base` | `0001-SystemUI-display-NetworkTraffic-in-clean-single-line.patch` | 本地 (`polaris-pixelos`) | 适配 `seventeen-qpr2` 新架构（`NetworkTrafficBindableIcon.kt` + `network_traffic_dimens.xml` + `SystemStatusIcons.kt`），改为 12sp 单行等宽数字（`tnum`）与自适应宽度。 |
 | `packages/apps/Settings` | `0001-ChargingControl-add-bypass-charging-toggle.patch` | 本地 (`polaris-pixelos`) | 适配 `seventeen-qpr2` Pixel 风格 `ChargingControlSettings`，以独立 M3 `UntitledPreferenceCategory` 卡片集成与 `HealthInterface` 互斥的旁路供电开关。 |
 | `packages/apps/Settings` | `0002-Settings-add-Simplified-Chinese-translations-for-cus.patch` | 本地 (`polaris-pixelos`) | 同步 `seventeen-qpr2` 全部 358 项可翻译 `custom_strings.xml`（移除已废弃 `icon_manager` 与旧版网速词条，新增 `status_bar_icon_*`、`cert_overlay_*`、`charging_optimization_*` 与新版 `network_traffic_*`）及 `custom_plurals.xml`。 |

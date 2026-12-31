@@ -253,6 +253,9 @@ $(call soong_config_set_bool,libaudioroute,legacy_ctl_values,true)
 # libui: allow Gralloc 2/3 mapper when BOARD_API_LEVEL >= 36 (Android 17)
 $(call soong_config_set_bool,libui,legacy_gralloc,true)
 
+# librmnetctl: keep 7-arg rtrmnet_set_uplink_aggregation_params ABI (no features arg) for prebuilt netmgrd
+$(call soong_config_set_bool,rmnetctl,legacy_ul_agg_abi,true)
+
 # Recovery
 PRODUCT_PACKAGES += \
     librecovery_updater_xiaomi
