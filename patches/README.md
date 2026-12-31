@@ -25,7 +25,7 @@
 | 目标仓库 | 补丁文件 | 上游来源 | 原因与作用 |
 | :--- | :--- | :--- | :--- |
 | `frameworks/base` | `0002-SystemUI-add-EdgeLight-notification-edge-glow.patch` | `AxionAOSP` 移植适配 | 针对 `seventeen-qpr2` 变基（`ids.xml`）：新增息屏通知边缘流光（EdgeLight），支持颜色模式、自定义色、扩散与亮度调节。 |
-| `frameworks/base` | `0003-SystemUI-add-Axion-Dynamic-Bar.patch` | `AxionAOSP` 移植适配 | 针对 `seventeen-qpr2` 变基（`strings.xml`、`fileprovider.xml`、`SystemUICoreStartableModule.kt`、`KeyguardStatusBarView*.java`、`StatusBarRoot.kt`）并完成 API 适配（`SystemUIDialog`、`MediaOutputDialogManager.createAndShow()`、`FlashlightListener`、`Expandable.fromSources()`）：新增状态栏/锁屏动态胶囊（Dynamic Bar）。 |
+| `frameworks/base` | `0003-SystemUI-add-Axion-Dynamic-Bar.patch` | `AxionAOSP` 移植适配 | 针对 `seventeen-qpr2` 变基（`strings.xml`、`fileprovider.xml`、`SystemUICoreStartableModule.kt`、`KeyguardStatusBarView*.java`、`StatusBarRoot.kt`）并完成 API 适配（`SystemUIDialog`、`MediaOutputDialogManager.createAndShow()`、`FlashlightListener`、`Expandable.fromSources()`、`ShadeInteractor.qsExpansionFlow`、`OngoingActivityChipModel` 的 `ClickBehavior` / `ChipIcon.AppIcon`）：新增状态栏/锁屏动态胶囊（Dynamic Bar）。 |
 
 ## 升级至 `seventeen-qpr2` 时已移除的 3 枚上游合入补丁
 

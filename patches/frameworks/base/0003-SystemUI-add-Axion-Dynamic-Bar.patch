@@ -1,4 +1,4 @@
-From 10c926aab1966d08bd0ed3a0ec1da3cae4ffd87c Mon Sep 17 00:00:00 2001
+From c2dd441e6ec4f79783fb0cd2ee9dd214212aa9a3 Mon Sep 17 00:00:00 2001
 From: arisvia <160387885+arisvia@users.noreply.github.com>
 Date: Sat, 12 Dec 2026 12:00:00 +0800
 Subject: [PATCH] SystemUI: add Axion Dynamic Bar
@@ -10,7 +10,10 @@ Adapted for PixelOS seventeen-qpr2 SystemUI APIs:
 - Replace removed ComponentSystemUIDialog with SystemUIDialog
 - Update MediaOutputDialogManager.createAndShow() to pass userHandle, dialogContext, and token (drop aboveStatusBar)
 - Remove non-existent FlashlightListener.onFlashlightStrengthChanged() override
-- Use Expandable.fromSources(setOf(...)) instead of Expandable(source)
+- Use Expandable.fromSources(setOf(...)) instead of Expandable(source) in AxDynamicBarTransitionAnchor and AxDynamicBarChip
+- Use ShadeInteractor.qsExpansionFlow for StateFlow<Float> in AxDynamicBarInteractor
+- Pass expandable to ClickBehavior.{Show,Hide}HeadsUpNotification.onClick()
+- Handle OngoingActivityChipModel.ChipIcon.AppIcon in PillIslandContent
 ---
  .../values-zh-rCN/ax_dynamic_bar_strings.xml  |   97 +
  packages/SystemUI/res/values/ids.xml          |    1 +
@@ -40,7 +43,7 @@ Adapted for PixelOS seventeen-qpr2 SystemUI APIs:
  .../ui/AxDynamicBarKeyguardExpansion.kt       |  105 ++
  .../axdynamicbar/ui/AxDynamicBarManager.kt    |   20 +
  .../ui/AxDynamicBarStatusBarExpansion.kt      |   94 +
- .../ui/compose/AxDynamicBarChip.kt            |  599 +++++++
+ .../ui/compose/AxDynamicBarChip.kt            |  599 ++++++
  .../ui/compose/AxDynamicBarKeyguardChip.kt    | 1162 ++++++++++++
  .../ui/compose/AxDynamicBarNowBar.kt          |  423 +++++
  .../compose/AxDynamicBarTransitionAnchor.kt   |  128 ++
@@ -59,7 +62,7 @@ Adapted for PixelOS seventeen-qpr2 SystemUI APIs:
  .../ui/compose/ExpandedTorchContent.kt        |  138 ++
  .../ui/compose/KeyguardExpandedContent.kt     |  823 +++++++++
  .../ui/compose/MagneticSwipeToDismiss.kt      |  185 ++
- .../ui/compose/PillIslandContent.kt           | 1594 +++++++++++++++++
+ .../ui/compose/PillIslandContent.kt           | 1601 +++++++++++++++++
  .../dagger/SystemUICoreStartableModule.kt     |   17 +
  .../blueprints/DefaultKeyguardBlueprint.kt    |    3 +
  .../blueprints/SplitShadeKeyguardBlueprint.kt |    3 +
@@ -69,7 +72,7 @@ Adapted for PixelOS seventeen-qpr2 SystemUI APIs:
  .../phone/KeyguardStatusBarView.java          |    5 +
  .../KeyguardStatusBarViewController.java      |   18 +-
  .../shared/ui/composable/StatusBarRoot.kt     |   17 +
- 57 files changed, 14769 insertions(+), 1 deletion(-)
+ 57 files changed, 14776 insertions(+), 1 deletion(-)
  create mode 100644 packages/SystemUI/res/values-zh-rCN/ax_dynamic_bar_strings.xml
  create mode 100644 packages/SystemUI/src/com/android/systemui/axdynamicbar/data/IslandEventRepository.kt
  create mode 100644 packages/SystemUI/src/com/android/systemui/axdynamicbar/data/source/AospChipIslandManager.kt
@@ -3240,7 +3243,7 @@ index 0000000..c8d1bbd
 +}
 diff --git a/packages/SystemUI/src/com/android/systemui/axdynamicbar/domain/AxDynamicBarInteractor.kt b/packages/SystemUI/src/com/android/systemui/axdynamicbar/domain/AxDynamicBarInteractor.kt
 new file mode 100644
-index 0000000..4162069
+index 0000000..88bef5d
 --- /dev/null
 +++ b/packages/SystemUI/src/com/android/systemui/axdynamicbar/domain/AxDynamicBarInteractor.kt
 @@ -0,0 +1,479 @@
@@ -3312,7 +3315,7 @@ index 0000000..4162069
 +    
 +    val isPanelExpanded: StateFlow<Boolean> = _isPanelExpanded.asStateFlow()
 +    
-+    val qsExpansion: StateFlow<Float> = shadeInteractor.qsExpansion
++    val qsExpansion: StateFlow<Float> = shadeInteractor.qsExpansionFlow
 +    
 +    val legacyShadeExpansion: StateFlow<Float> = shadeRepository.legacyShadeExpansion
 +    private val _isOnKeyguard = MutableStateFlow(false)
@@ -5195,7 +5198,7 @@ index 0000000..2aa7300
 +}
 diff --git a/packages/SystemUI/src/com/android/systemui/axdynamicbar/ui/AxDynamicBarChipViewModel.kt b/packages/SystemUI/src/com/android/systemui/axdynamicbar/ui/AxDynamicBarChipViewModel.kt
 new file mode 100644
-index 0000000..5d5fbf0
+index 0000000..a103267
 --- /dev/null
 +++ b/packages/SystemUI/src/com/android/systemui/axdynamicbar/ui/AxDynamicBarChipViewModel.kt
 @@ -0,0 +1,229 @@
@@ -5404,11 +5407,11 @@ index 0000000..5d5fbf0
 +        val active = event.active
 +        return when (val behavior = active.clickBehavior) {
 +            is OngoingActivityChipModel.ClickBehavior.ShowHeadsUpNotification -> {
-+                behavior.onClick()
++                behavior.onClick(expandable)
 +                true
 +            }
 +            is OngoingActivityChipModel.ClickBehavior.HideHeadsUpNotification -> {
-+                behavior.onClick()
++                behavior.onClick(expandable)
 +                true
 +            }
 +            is OngoingActivityChipModel.ClickBehavior.ExpandAction -> {
@@ -6158,7 +6161,7 @@ index 0000000..796b187
 +}
 diff --git a/packages/SystemUI/src/com/android/systemui/axdynamicbar/ui/compose/AxDynamicBarChip.kt b/packages/SystemUI/src/com/android/systemui/axdynamicbar/ui/compose/AxDynamicBarChip.kt
 new file mode 100644
-index 0000000..672853b
+index 0000000..986445d
 --- /dev/null
 +++ b/packages/SystemUI/src/com/android/systemui/axdynamicbar/ui/compose/AxDynamicBarChip.kt
 @@ -0,0 +1,599 @@
@@ -6327,7 +6330,7 @@ index 0000000..672853b
 +                                change.consume()
 +                                val current = state?.event
 +                                if (current is IslandEvent.AospChip) {
-+                                    if (!viewModel.handleAospChipTap(current, SystemUiExpandable(expandableController.transitionSource))) {
++                                    if (!viewModel.handleAospChipTap(current, SystemUiExpandable.fromSources(setOf(expandableController.transitionSource)))) {
 +                                        viewModel.statusBarExpansion.toggle(boundsExpandable)
 +                                    }
 +                                } else {
@@ -13172,10 +13175,10 @@ index 0000000..02046d1
 +
 diff --git a/packages/SystemUI/src/com/android/systemui/axdynamicbar/ui/compose/PillIslandContent.kt b/packages/SystemUI/src/com/android/systemui/axdynamicbar/ui/compose/PillIslandContent.kt
 new file mode 100644
-index 0000000..a495ea6
+index 0000000..c2319dc
 --- /dev/null
 +++ b/packages/SystemUI/src/com/android/systemui/axdynamicbar/ui/compose/PillIslandContent.kt
-@@ -0,0 +1,1594 @@
+@@ -0,0 +1,1601 @@
 +package com.android.systemui.axdynamicbar.ui.compose
 +
 +import android.graphics.drawable.Drawable
@@ -13392,6 +13395,13 @@ index 0000000..a495ea6
 +                        modifier = Modifier.size(SizeBadge),
 +                    )
 +                }
++            }
++            is OngoingActivityChipModel.ChipIcon.AppIcon -> {
++                Image(
++                    bitmap = renderIcon.drawable.toScaledBitmap(SizeBadge),
++                    contentDescription = null,
++                    modifier = Modifier.size(SizeBadge),
++                )
 +            }
 +        }
 +    }
