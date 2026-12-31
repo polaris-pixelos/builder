@@ -115,41 +115,101 @@ if [[ "${MODE}" == "revert" ]]; then
   exit 0
 fi
 
+TMP_INDEX_DIR="$(mktemp -d)"
+trap 'rm -rf "${TMP_INDEX_DIR:-}"' EXIT
+
 FAILED=0
-for pf in "${PATCH_FILES[@]}"; do
-  rel="${pf#${PATCHES_DIR}/}"
-  repo_rel="$(dirname "${rel}")"
+for repo_rel in "${TARGET_REPOS[@]}"; do
   if [[ ${#FILTER_REPOS[@]} -gt 0 && -z "${FILTER_MAP[${repo_rel}]+x}" ]]; then
     continue
   fi
-  repo_dir="${AOSP_DIR}/${repo_rel}"
 
+  repo_patches=()
+  for pf in "${PATCH_FILES[@]}"; do
+    rel="${pf#${PATCHES_DIR}/}"
+    if [[ "$(dirname "${rel}")" == "${repo_rel}" ]]; then
+      repo_patches+=("${pf}")
+    fi
+  done
+
+  if [[ ${#repo_patches[@]} -eq 0 ]]; then
+    continue
+  fi
+
+  repo_dir="${AOSP_DIR}/${repo_rel}"
   if [[ ! -d "${repo_dir}" ]]; then
     echo "[!] Missing target directory: ${repo_dir}" >&2
     FAILED=1
     continue
   fi
 
-  if git -C "${repo_dir}" apply --reverse --check "${pf}" >/dev/null 2>&1; then
-    echo "[=] Already applied: ${rel}"
-    continue
+  git_top="$(git -C "${repo_dir}" rev-parse --show-toplevel 2>/dev/null || true)"
+  git_dir="$(git -C "${repo_dir}" rev-parse --absolute-git-dir 2>/dev/null || true)"
+
+  unset ALREADY_APPLIED
+  declare -A ALREADY_APPLIED=()
+  if [[ -n "${git_top}" && -n "${git_dir}" && -f "${git_dir}/index" ]]; then
+    rev_idx="${TMP_INDEX_DIR}/rev.index"
+    cp "${git_dir}/index" "${rev_idx}"
+    for ((i = ${#repo_patches[@]} - 1; i >= 0; i--)); do
+      pf="${repo_patches[${i}]}"
+      if GIT_INDEX_FILE="${rev_idx}" git -C "${git_top}" apply --cached --reverse "${pf}" >/dev/null 2>&1; then
+        ALREADY_APPLIED["${i}"]=1
+      fi
+    done
+    rm -f "${rev_idx}"
+  else
+    for ((i = 0; i < ${#repo_patches[@]}; i++)); do
+      pf="${repo_patches[${i}]}"
+      if git -C "${repo_dir}" apply --reverse --check "${pf}" >/dev/null 2>&1; then
+        ALREADY_APPLIED["${i}"]=1
+      fi
+    done
   fi
 
-  if [[ "${MODE}" == "check" ]]; then
-    if git -C "${repo_dir}" apply --check "${pf}" >/dev/null 2>&1; then
-      echo "[OK] Applies cleanly: ${rel}"
-    else
-      echo "[ERR] Conflict detected: ${rel}" >&2
-      FAILED=1
-    fi
-  else
-    echo "[*] Applying: ${rel} -> ${repo_rel}"
-    if ! git -C "${repo_dir}" am --3way "${pf}"; then
-      echo "[ERR] Failed applying ${rel}; aborting git am in ${repo_rel}" >&2
-      git -C "${repo_dir}" am --abort >/dev/null 2>&1 || true
-      FAILED=1
-    fi
+  use_fwd_idx=0
+  fwd_idx="${TMP_INDEX_DIR}/fwd.index"
+  if [[ "${MODE}" == "check" && -n "${git_top}" && -n "${git_dir}" && -f "${git_dir}/index" ]]; then
+    cp "${git_dir}/index" "${fwd_idx}"
+    use_fwd_idx=1
   fi
+
+  for ((i = 0; i < ${#repo_patches[@]}; i++)); do
+    pf="${repo_patches[${i}]}"
+    rel="${pf#${PATCHES_DIR}/}"
+
+    if [[ -n "${ALREADY_APPLIED[${i}]+x}" ]]; then
+      echo "[=] Already applied: ${rel}"
+      continue
+    fi
+
+    if [[ "${MODE}" == "check" ]]; then
+      if [[ ${use_fwd_idx} -eq 1 ]]; then
+        if GIT_INDEX_FILE="${fwd_idx}" git -C "${git_top}" apply --cached "${pf}" >/dev/null 2>&1; then
+          echo "[OK] Applies cleanly: ${rel}"
+        else
+          echo "[ERR] Conflict detected: ${rel}" >&2
+          FAILED=1
+        fi
+      else
+        if git -C "${repo_dir}" apply --check "${pf}" >/dev/null 2>&1; then
+          echo "[OK] Applies cleanly: ${rel}"
+        else
+          echo "[ERR] Conflict detected: ${rel}" >&2
+          FAILED=1
+        fi
+      fi
+    else
+      echo "[*] Applying: ${rel} -> ${repo_rel}"
+      if ! git -C "${repo_dir}" am --3way "${pf}"; then
+        echo "[ERR] Failed applying ${rel}; aborting git am in ${repo_rel}" >&2
+        git -C "${repo_dir}" am --abort >/dev/null 2>&1 || true
+        FAILED=1
+      fi
+    fi
+  done
+
+  rm -f "${fwd_idx}"
 done
 
 if [[ ${FAILED} -ne 0 ]]; then

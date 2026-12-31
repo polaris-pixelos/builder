@@ -506,6 +506,7 @@ jobs:
           PY
 
           REVERT_ALL="false"
+          SELECTIVE_APPLY="false"
           REVERT_REPOS=()
           REMOVED_REPOS=()
           if [ "$BRANCH_SWITCHED" = "true" ]; then
@@ -536,6 +537,7 @@ jobs:
             fi
           else
             if [ -f "$PATCHES_REPO_STAMP" ]; then
+              SELECTIVE_APPLY="true"
               mapfile -t REVERT_REPOS < <(python3 - "$PATCHES_REPO_STAMP" "$CUR_REPO_HASHES" <<'PY'
           import sys
 
@@ -704,7 +706,24 @@ jobs:
           fi
 
           ./scripts/sync-trees.sh --aosp-dir "$AOSP_DIR"
-          ./scripts/apply-patches.sh --aosp-dir "$AOSP_DIR" --apply
+          if [ "$SELECTIVE_APPLY" = "true" ]; then
+            APPLY_ARGS=(--aosp-dir "$AOSP_DIR" --apply)
+            APPLY_REPOS=()
+            for r in "${REVERT_REPOS[@]}"; do
+              if awk -v target="$r" '$1 == target { found = 1; exit } END { exit !found }' "$CUR_REPO_HASHES"; then
+                APPLY_REPOS+=("$r")
+                APPLY_ARGS+=(--repo "$r")
+              fi
+            done
+            if [ ${#APPLY_REPOS[@]} -gt 0 ]; then
+              echo "[+] Selectively applying patches for changed repo(s): ${APPLY_REPOS[*]}"
+              ./scripts/apply-patches.sh "${APPLY_ARGS[@]}"
+            else
+              echo "[*] All patched repos match patch stamp; skipping patch apply."
+            fi
+          else
+            ./scripts/apply-patches.sh --aosp-dir "$AOSP_DIR" --apply
+          fi
           cp -f "$CUR_REPO_HASHES" "$PATCHES_REPO_STAMP"
           rm -f "$CUR_REPO_HASHES"
           printf '%s\n' "$PATCHES_HASH" > "$PATCHES_STAMP"
