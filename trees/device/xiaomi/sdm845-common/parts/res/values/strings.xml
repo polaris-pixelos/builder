@@ -157,9 +157,17 @@
     <string name="dynamic_bar_summary">Live status bar &amp; lock screen pill</string>
     <string name="dynamic_bar_enable_title">Enable Dynamic Bar</string>
     <string name="dynamic_bar_enable_summary">Show live ongoing activities as an interactive pill</string>
+    <string name="dynamic_bar_appearance_category">Appearance</string>
+    <string name="dynamic_bar_layout_mode_title">Status bar layout</string>
+    <string name="dynamic_bar_layout_mode_center">Centered Dynamic Island</string>
+    <string name="dynamic_bar_layout_mode_left">Left status bar pill</string>
     <string name="dynamic_bar_lockscreen_category">Lock screen</string>
     <string name="dynamic_bar_keyguard_enable_title">Show on lock screen</string>
     <string name="dynamic_bar_keyguard_enable_summary">Display the interactive activity pill on the lock screen</string>
+    <string name="dynamic_bar_battery_chip_mode_title">Lock screen battery pill</string>
+    <string name="dynamic_bar_battery_chip_mode_off">Off</string>
+    <string name="dynamic_bar_battery_chip_mode_charging">While charging</string>
+    <string name="dynamic_bar_battery_chip_mode_always">Always show</string>
     <string name="dynamic_bar_keyguard_hide_media_title">Hide lock screen media player</string>
     <string name="dynamic_bar_keyguard_hide_media_summary">Use Dynamic Bar instead of the default lock screen media card</string>
     <string name="dynamic_bar_events_category">Live activities</string>
@@ -176,6 +184,7 @@
     <string name="dynamic_bar_event_clipboard">Clipboard</string>
     <string name="dynamic_bar_event_torch">Flashlight</string>
     <string name="dynamic_bar_event_ongoing">Promoted ongoing notifications</string>
+    <string name="dynamic_bar_event_notification">Notifications &amp; OTP codes</string>
     <string name="dynamic_bar_event_sports">Sports scores</string>
     <string name="dynamic_bar_event_app_switch">Recent app switch</string>
     <string name="dynamic_bar_event_biometric">Biometric unlock</string>

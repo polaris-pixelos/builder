@@ -5,6 +5,7 @@
      SPDX-License-Identifier: Apache-2.0
 -->
 <PreferenceScreen xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
     android:title="@string/dynamic_bar_title">
 
     <com.android.settingslib.widget.TopIntroPreference
@@ -17,6 +18,21 @@
         android:defaultValue="false" />
 
     <PreferenceCategory
+        android:key="dynamic_bar_appearance_category"
+        android:title="@string/dynamic_bar_appearance_category">
+
+        <ListPreference
+            android:key="ax_dynamic_bar_layout_mode"
+            android:title="@string/dynamic_bar_layout_mode_title"
+            android:entries="@array/dynamic_bar_layout_mode_entries"
+            android:entryValues="@array/dynamic_bar_layout_mode_values"
+            android:defaultValue="1"
+            android:persistent="false"
+            app:useSimpleSummaryProvider="true" />
+
+    </PreferenceCategory>
+
+    <PreferenceCategory
         android:key="dynamic_bar_lockscreen_category"
         android:title="@string/dynamic_bar_lockscreen_category">
 
@@ -25,6 +41,15 @@
             android:title="@string/dynamic_bar_keyguard_enable_title"
             android:summary="@string/dynamic_bar_keyguard_enable_summary"
             android:defaultValue="true" />
+
+        <ListPreference
+            android:key="ax_dynamic_bar_keyguard_battery_chip_mode"
+            android:title="@string/dynamic_bar_battery_chip_mode_title"
+            android:entries="@array/dynamic_bar_battery_chip_mode_entries"
+            android:entryValues="@array/dynamic_bar_battery_chip_mode_values"
+            android:defaultValue="1"
+            android:persistent="false"
+            app:useSimpleSummaryProvider="true" />
 
         <SwitchPreferenceCompat
             android:key="ax_dynamic_bar_keyguard_hide_media_player"
@@ -113,6 +138,11 @@
         <SwitchPreferenceCompat
             android:key="dynamic_bar_event_promoted_ongoing"
             android:title="@string/dynamic_bar_event_ongoing"
+            android:defaultValue="true" />
+
+        <SwitchPreferenceCompat
+            android:key="dynamic_bar_event_notification"
+            android:title="@string/dynamic_bar_event_notification"
             android:defaultValue="true" />
 
         <SwitchPreferenceCompat

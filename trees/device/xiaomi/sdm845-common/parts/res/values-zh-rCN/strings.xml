@@ -147,9 +147,17 @@
     <string name="dynamic_bar_summary">状态栏与锁屏实时胶囊</string>
     <string name="dynamic_bar_enable_title">启用灵动胶囊</string>
     <string name="dynamic_bar_enable_summary">将实时活动、媒体与系统状态聚合为顶部交互胶囊</string>
+    <string name="dynamic_bar_appearance_category">外观与布局</string>
+    <string name="dynamic_bar_layout_mode_title">状态栏形态</string>
+    <string name="dynamic_bar_layout_mode_center">顶部居中灵动岛（含双活动分裂岛）</string>
+    <string name="dynamic_bar_layout_mode_left">左上角融合胶囊</string>
     <string name="dynamic_bar_lockscreen_category">锁屏显示</string>
     <string name="dynamic_bar_keyguard_enable_title">在锁屏显示</string>
     <string name="dynamic_bar_keyguard_enable_summary">在锁屏界面展示实时活动胶囊并支持点击展开</string>
+    <string name="dynamic_bar_battery_chip_mode_title">锁屏电量胶囊</string>
+    <string name="dynamic_bar_battery_chip_mode_off">关闭</string>
+    <string name="dynamic_bar_battery_chip_mode_charging">仅充电时显示</string>
+    <string name="dynamic_bar_battery_chip_mode_always">常驻显示</string>
     <string name="dynamic_bar_keyguard_hide_media_title">隐藏锁屏原生媒体卡片</string>
     <string name="dynamic_bar_keyguard_hide_media_summary">由灵动胶囊接管锁屏媒体控制，避免重复显示</string>
     <string name="dynamic_bar_events_category">实时活动类型</string>
@@ -166,6 +174,7 @@
     <string name="dynamic_bar_event_clipboard">剪贴板预览</string>
     <string name="dynamic_bar_event_torch">手电筒</string>
     <string name="dynamic_bar_event_ongoing">系统实时活动通知</string>
+    <string name="dynamic_bar_event_notification">通知气泡与验证码快捷复制</string>
     <string name="dynamic_bar_event_sports">体育赛事比分</string>
     <string name="dynamic_bar_event_app_switch">近期应用切换</string>
     <string name="dynamic_bar_event_biometric">生物识别解锁提示</string>

@@ -12,6 +12,7 @@ import android.os.UserHandle;
 import android.provider.Settings;
 import android.widget.CompoundButton;
 
+import androidx.preference.ListPreference;
 import androidx.preference.Preference;
 import androidx.preference.SwitchPreferenceCompat;
 
@@ -28,7 +29,9 @@ public class DynamicBarFragment extends PartsBasePreferenceFragment
         implements Preference.OnPreferenceChangeListener, CompoundButton.OnCheckedChangeListener {
 
     private static final String KEY_ENABLED = "ax_dynamic_bar_enabled";
+    private static final String KEY_LAYOUT_MODE = "ax_dynamic_bar_layout_mode";
     private static final String KEY_KEYGUARD_ENABLED = "ax_dynamic_bar_keyguard_enabled";
+    private static final String KEY_KEYGUARD_BATTERY_MODE = "ax_dynamic_bar_keyguard_battery_chip_mode";
     private static final String KEY_KEYGUARD_HIDE_MEDIA = "ax_dynamic_bar_keyguard_hide_media_player";
     private static final String KEY_EVENTS = "ax_dynamic_bar_events";
 
@@ -48,13 +51,16 @@ public class DynamicBarFragment extends PartsBasePreferenceFragment
         "clipboard",
         "torch",
         "promoted_ongoing",
+        "notification",
         "sports",
         "app_switch",
         "biometric_unlock",
     };
 
     private MainSwitchPreference mMasterSwitch;
+    private ListPreference mLayoutModePref;
     private SwitchPreferenceCompat mKeyguardSwitch;
+    private ListPreference mBatteryChipModePref;
     private SwitchPreferenceCompat mHideMediaSwitch;
 
     @Override
@@ -64,8 +70,12 @@ public class DynamicBarFragment extends PartsBasePreferenceFragment
         ContentResolver resolver = requireContext().getContentResolver();
         boolean enabled = Settings.Secure.getIntForUser(
                 resolver, KEY_ENABLED, 0, UserHandle.USER_CURRENT) == 1;
+        int layoutMode = Settings.Secure.getIntForUser(
+                resolver, KEY_LAYOUT_MODE, 1, UserHandle.USER_CURRENT);
         boolean keyguardEnabled = Settings.Secure.getIntForUser(
                 resolver, KEY_KEYGUARD_ENABLED, 1, UserHandle.USER_CURRENT) == 1;
+        int batteryChipMode = Settings.Secure.getIntForUser(
+                resolver, KEY_KEYGUARD_BATTERY_MODE, 1, UserHandle.USER_CURRENT);
         boolean hideMedia = Settings.Secure.getIntForUser(
                 resolver, KEY_KEYGUARD_HIDE_MEDIA, 0, UserHandle.USER_CURRENT) == 1;
 
@@ -75,11 +85,25 @@ public class DynamicBarFragment extends PartsBasePreferenceFragment
             mMasterSwitch.setChecked(enabled);
         }
 
+        mLayoutModePref = findPreference(KEY_LAYOUT_MODE);
+        if (mLayoutModePref != null) {
+            mLayoutModePref.setValue(String.valueOf(layoutMode));
+            mLayoutModePref.setEnabled(enabled);
+            mLayoutModePref.setOnPreferenceChangeListener(this);
+        }
+
         mKeyguardSwitch = findPreference(KEY_KEYGUARD_ENABLED);
         if (mKeyguardSwitch != null) {
             mKeyguardSwitch.setChecked(keyguardEnabled);
             mKeyguardSwitch.setEnabled(enabled);
             mKeyguardSwitch.setOnPreferenceChangeListener(this);
+        }
+
+        mBatteryChipModePref = findPreference(KEY_KEYGUARD_BATTERY_MODE);
+        if (mBatteryChipModePref != null) {
+            mBatteryChipModePref.setValue(String.valueOf(batteryChipMode));
+            mBatteryChipModePref.setEnabled(enabled && keyguardEnabled);
+            mBatteryChipModePref.setOnPreferenceChangeListener(this);
         }
 
         mHideMediaSwitch = findPreference(KEY_KEYGUARD_HIDE_MEDIA);
@@ -112,15 +136,33 @@ public class DynamicBarFragment extends PartsBasePreferenceFragment
     @Override
     public boolean onPreferenceChange(Preference preference, Object newValue) {
         ContentResolver resolver = requireContext().getContentResolver();
-        boolean checked = Boolean.TRUE.equals(newValue);
         String key = preference.getKey();
+
+        if (KEY_LAYOUT_MODE.equals(key)) {
+            int mode = parseIntValue(newValue, 1);
+            Settings.Secure.putIntForUser(
+                    resolver, KEY_LAYOUT_MODE, mode, UserHandle.USER_CURRENT);
+            return true;
+        }
+        if (KEY_KEYGUARD_BATTERY_MODE.equals(key)) {
+            int mode = parseIntValue(newValue, 1);
+            Settings.Secure.putIntForUser(
+                    resolver, KEY_KEYGUARD_BATTERY_MODE, mode, UserHandle.USER_CURRENT);
+            return true;
+        }
+
+        boolean checked = Boolean.TRUE.equals(newValue);
 
         if (KEY_KEYGUARD_ENABLED.equals(key)) {
             Settings.Secure.putIntForUser(
                     resolver, KEY_KEYGUARD_ENABLED, checked ? 1 : 0, UserHandle.USER_CURRENT);
+            boolean dependentEnabled =
+                    mMasterSwitch != null && mMasterSwitch.isChecked() && checked;
+            if (mBatteryChipModePref != null) {
+                mBatteryChipModePref.setEnabled(dependentEnabled);
+            }
             if (mHideMediaSwitch != null) {
-                mHideMediaSwitch.setEnabled(
-                        mMasterSwitch != null && mMasterSwitch.isChecked() && checked);
+                mHideMediaSwitch.setEnabled(dependentEnabled);
             }
             return true;
         }
@@ -144,8 +186,14 @@ public class DynamicBarFragment extends PartsBasePreferenceFragment
     }
 
     private void updateDependentState(boolean masterEnabled, boolean keyguardEnabled) {
+        if (mLayoutModePref != null) {
+            mLayoutModePref.setEnabled(masterEnabled);
+        }
         if (mKeyguardSwitch != null) {
             mKeyguardSwitch.setEnabled(masterEnabled);
+        }
+        if (mBatteryChipModePref != null) {
+            mBatteryChipModePref.setEnabled(masterEnabled && keyguardEnabled);
         }
         if (mHideMediaSwitch != null) {
             mHideMediaSwitch.setEnabled(masterEnabled && keyguardEnabled);
@@ -155,6 +203,17 @@ public class DynamicBarFragment extends PartsBasePreferenceFragment
             if (pref != null) {
                 pref.setEnabled(masterEnabled);
             }
+        }
+    }
+
+    private static int parseIntValue(Object value, int fallback) {
+        if (value == null) {
+            return fallback;
+        }
+        try {
+            return Integer.parseInt(String.valueOf(value));
+        } catch (NumberFormatException ignored) {
+            return fallback;
         }
     }
 

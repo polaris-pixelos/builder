@@ -1,4 +1,4 @@
-From c2dd441e6ec4f79783fb0cd2ee9dd214212aa9a3 Mon Sep 17 00:00:00 2001
+From df5db3fa723982c438b1c8405fd90710e55bd1c0 Mon Sep 17 00:00:00 2001
 From: arisvia <160387885+arisvia@users.noreply.github.com>
 Date: Sat, 12 Dec 2026 12:00:00 +0800
 Subject: [PATCH] SystemUI: add Axion Dynamic Bar
@@ -15,46 +15,46 @@ Adapted for PixelOS seventeen-qpr2 SystemUI APIs:
 - Pass expandable to ClickBehavior.{Show,Hide}HeadsUpNotification.onClick()
 - Handle OngoingActivityChipModel.ChipIcon.AppIcon in PillIslandContent
 ---
- .../values-zh-rCN/ax_dynamic_bar_strings.xml  |   97 +
+ .../values-zh-rCN/ax_dynamic_bar_strings.xml  |  100 +
  packages/SystemUI/res/values/ids.xml          |    1 +
- packages/SystemUI/res/values/strings.xml      |   94 +
+ packages/SystemUI/res/values/strings.xml      |   97 +
  packages/SystemUI/res/xml/fileprovider.xml    |    1 +
  .../data/IslandEventRepository.kt             |  212 +++
- .../data/source/AospChipIslandManager.kt      |   45 +
+ .../data/source/AospChipIslandManager.kt      |   47 +
  .../data/source/AppTrackingIslandManager.kt   |  215 +++
  .../data/source/BiometricIslandManager.kt     |   64 +
  .../data/source/ConnectivityIslandManager.kt  |  218 +++
- .../data/source/MediaIslandManager.kt         |  328 ++++
- .../data/source/NotificationIslandManager.kt  | 1023 +++++++++++
+ .../data/source/MediaIslandManager.kt         |  364 ++++
+ .../data/source/NotificationIslandManager.kt  | 1174 ++++++++++++
  .../data/source/SystemIslandManager.kt        |  513 ++++++
  .../data/source/TorchIslandManager.kt         |  172 ++
- .../domain/AxDynamicBarChipsRefiner.kt        |   43 +
- .../domain/AxDynamicBarInteractor.kt          |  479 +++++
- .../domain/AxDynamicBarSettings.kt            |  127 ++
- .../axdynamicbar/model/IslandEvent.kt         |  312 ++++
+ .../domain/AxDynamicBarChipsRefiner.kt        |   57 +
+ .../domain/AxDynamicBarInteractor.kt          |  487 +++++
+ .../domain/AxDynamicBarSettings.kt            |  141 ++
+ .../axdynamicbar/model/IslandEvent.kt         |  321 ++++
  .../axdynamicbar/model/IslandUiState.kt       |   22 +
  .../axdynamicbar/shared/IslandActions.kt      |   53 +
- .../shared/IslandContentTokens.kt             |  571 ++++++
+ .../shared/IslandContentTokens.kt             |  588 ++++++
  .../axdynamicbar/shared/IslandEventMapper.kt  |  186 ++
  .../shared/IslandEventVisibility.kt           |   64 +
  .../shared/NotificationActionType.kt          |   87 +
- .../ui/AxDynamicBarChipViewModel.kt           |  229 +++
- .../ui/AxDynamicBarExpandedPanel.kt           |  485 +++++
+ .../ui/AxDynamicBarChipViewModel.kt           |  232 +++
+ .../ui/AxDynamicBarExpandedPanel.kt           |  514 ++++++
  .../ui/AxDynamicBarKeyguardExpansion.kt       |  105 ++
  .../axdynamicbar/ui/AxDynamicBarManager.kt    |   20 +
  .../ui/AxDynamicBarStatusBarExpansion.kt      |   94 +
- .../ui/compose/AxDynamicBarChip.kt            |  599 ++++++
+ .../ui/compose/AxDynamicBarChip.kt            |  745 ++++++++
  .../ui/compose/AxDynamicBarKeyguardChip.kt    | 1162 ++++++++++++
  .../ui/compose/AxDynamicBarNowBar.kt          |  423 +++++
  .../compose/AxDynamicBarTransitionAnchor.kt   |  128 ++
  .../ui/compose/ExpandedAlertContent.kt        |  108 ++
  .../ui/compose/ExpandedAppHistoryContent.kt   |  140 ++
  .../ui/compose/ExpandedClipboardContent.kt    |  294 +++
- .../ui/compose/ExpandedIslandContent.kt       |  437 +++++
+ .../ui/compose/ExpandedIslandContent.kt       |  466 +++++
  .../ui/compose/ExpandedMediaContent.kt        |  356 ++++
- .../ui/compose/ExpandedNotificationContent.kt |  571 ++++++
+ .../ui/compose/ExpandedNotificationContent.kt |  635 +++++++
  .../ui/compose/ExpandedNowPlayingContent.kt   |  102 ++
- .../ui/compose/ExpandedOngoingContent.kt      |  265 +++
+ .../ui/compose/ExpandedOngoingContent.kt      |  396 ++++
  .../ui/compose/ExpandedRecordingContent.kt    |  198 ++
  .../ui/compose/ExpandedSportsContent.kt       |  284 +++
  .../ui/compose/ExpandedSystemContent.kt       |  376 ++++
@@ -62,17 +62,18 @@ Adapted for PixelOS seventeen-qpr2 SystemUI APIs:
  .../ui/compose/ExpandedTorchContent.kt        |  138 ++
  .../ui/compose/KeyguardExpandedContent.kt     |  823 +++++++++
  .../ui/compose/MagneticSwipeToDismiss.kt      |  185 ++
- .../ui/compose/PillIslandContent.kt           | 1601 +++++++++++++++++
+ .../ui/compose/PillIslandContent.kt           | 1607 +++++++++++++++++
  .../dagger/SystemUICoreStartableModule.kt     |   17 +
  .../blueprints/DefaultKeyguardBlueprint.kt    |    3 +
  .../blueprints/SplitShadeKeyguardBlueprint.kt |    3 +
  .../AxDynamicBarKeyguardChipSection.kt        |  278 +++
+ .../ui/controller/KeyguardMediaController.kt  |   22 +-
  .../KeyguardIndicationController.java         |   58 +
  .../phone/KeyguardIndicationTextView.java     |   17 +
  .../phone/KeyguardStatusBarView.java          |    5 +
  .../KeyguardStatusBarViewController.java      |   18 +-
- .../shared/ui/composable/StatusBarRoot.kt     |   17 +
- 57 files changed, 14776 insertions(+), 1 deletion(-)
+ .../shared/ui/composable/StatusBarRoot.kt     |   29 +
+ 58 files changed, 15474 insertions(+), 2 deletions(-)
  create mode 100644 packages/SystemUI/res/values-zh-rCN/ax_dynamic_bar_strings.xml
  create mode 100644 packages/SystemUI/src/com/android/systemui/axdynamicbar/data/IslandEventRepository.kt
  create mode 100644 packages/SystemUI/src/com/android/systemui/axdynamicbar/data/source/AospChipIslandManager.kt
@@ -122,10 +123,10 @@ Adapted for PixelOS seventeen-qpr2 SystemUI APIs:
 
 diff --git a/packages/SystemUI/res/values-zh-rCN/ax_dynamic_bar_strings.xml b/packages/SystemUI/res/values-zh-rCN/ax_dynamic_bar_strings.xml
 new file mode 100644
-index 0000000..a68b83b
+index 00000000..a5456c51
 --- /dev/null
 +++ b/packages/SystemUI/res/values-zh-rCN/ax_dynamic_bar_strings.xml
-@@ -0,0 +1,97 @@
+@@ -0,0 +1,100 @@
 +<?xml version="1.0" encoding="utf-8"?>
 +<resources xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
 +    <!-- AxDynamicBar Simplified Chinese strings -->
@@ -222,9 +223,12 @@ index 0000000..a68b83b
 +    <string name="ax_dynamic_bar_sports_final">已结束</string>
 +    <string name="ax_dynamic_bar_sports_halftime">中场休息</string>
 +    <string name="ax_dynamic_bar_sports_upcoming">即将开始</string>
++    <string name="ax_dynamic_bar_otp_chip">验证码 <xliff:g id="code" example="123456">%1$s</xliff:g></string>
++    <string name="ax_dynamic_bar_copy_otp">复制验证码</string>
++    <string name="ax_dynamic_bar_otp_copied">验证码已复制</string>
 +</resources>
 diff --git a/packages/SystemUI/res/values/ids.xml b/packages/SystemUI/res/values/ids.xml
-index 9abd1f7..a69c3c4 100644
+index 9abd1f7f..a69c3c4d 100644
 --- a/packages/SystemUI/res/values/ids.xml
 +++ b/packages/SystemUI/res/values/ids.xml
 @@ -229,6 +229,7 @@
@@ -236,10 +240,10 @@ index 9abd1f7..a69c3c4 100644
      <item type="id" name="nssl_guideline" />
      <item type="id" name="nssl_placeholder" />
 diff --git a/packages/SystemUI/res/values/strings.xml b/packages/SystemUI/res/values/strings.xml
-index f8eb8b1..684ee2c 100644
+index f8eb8b19..f9294aee 100644
 --- a/packages/SystemUI/res/values/strings.xml
 +++ b/packages/SystemUI/res/values/strings.xml
-@@ -5468,4 +5468,98 @@
+@@ -5468,4 +5468,101 @@
      <string name="personal_context_feedback_dont_send">Don\'t send</string>
      <!-- END PERSONAL CONTEXT FEEDBACK CONFIRMATION DIALOG -->
  
@@ -337,9 +341,12 @@ index f8eb8b1..684ee2c 100644
 +    <string name="ax_dynamic_bar_sports_final">Final</string>
 +    <string name="ax_dynamic_bar_sports_halftime">Halftime</string>
 +    <string name="ax_dynamic_bar_sports_upcoming">Upcoming</string>
++    <string name="ax_dynamic_bar_otp_chip">OTP <xliff:g id="code" example="123456">%1$s</xliff:g></string>
++    <string name="ax_dynamic_bar_copy_otp">Copy code</string>
++    <string name="ax_dynamic_bar_otp_copied">Code copied</string>
  </resources>
 diff --git a/packages/SystemUI/res/xml/fileprovider.xml b/packages/SystemUI/res/xml/fileprovider.xml
-index 33a9ba2..08dfd81 100644
+index 33a9ba2b..08dfd819 100644
 --- a/packages/SystemUI/res/xml/fileprovider.xml
 +++ b/packages/SystemUI/res/xml/fileprovider.xml
 @@ -20,4 +20,5 @@
@@ -350,7 +357,7 @@ index 33a9ba2..08dfd81 100644
  </paths>
 diff --git a/packages/SystemUI/src/com/android/systemui/axdynamicbar/data/IslandEventRepository.kt b/packages/SystemUI/src/com/android/systemui/axdynamicbar/data/IslandEventRepository.kt
 new file mode 100644
-index 0000000..768cd4b
+index 00000000..768cd4bf
 --- /dev/null
 +++ b/packages/SystemUI/src/com/android/systemui/axdynamicbar/data/IslandEventRepository.kt
 @@ -0,0 +1,212 @@
@@ -568,10 +575,10 @@ index 0000000..768cd4b
 +}
 diff --git a/packages/SystemUI/src/com/android/systemui/axdynamicbar/data/source/AospChipIslandManager.kt b/packages/SystemUI/src/com/android/systemui/axdynamicbar/data/source/AospChipIslandManager.kt
 new file mode 100644
-index 0000000..74730ce
+index 00000000..abce6a21
 --- /dev/null
 +++ b/packages/SystemUI/src/com/android/systemui/axdynamicbar/data/source/AospChipIslandManager.kt
-@@ -0,0 +1,45 @@
+@@ -0,0 +1,47 @@
 +/*
 + * Copyright 2025-2026 AxionOS
 + *
@@ -609,17 +616,19 @@ index 0000000..74730ce
 +                .map { IslandEvent.AospChip(active = it) }
 +        }
 +
-+    private fun isAbsorbed(chip: OngoingActivityChipModel.Active): Boolean {
-+        val key = chip.key
-+        return key.startsWith("callChip-") ||
-+            key == "ShareToApp" ||
-+            key == "ScreenRecord" ||
-+            key == "CastToOtherDevice"
++    companion object {
++        internal fun isAbsorbed(chip: OngoingActivityChipModel.Active): Boolean {
++            val key = chip.key
++            return key.startsWith("callChip-") ||
++                key == "ShareToApp" ||
++                key == "ScreenRecord" ||
++                key == "CastToOtherDevice"
++        }
 +    }
 +}
 diff --git a/packages/SystemUI/src/com/android/systemui/axdynamicbar/data/source/AppTrackingIslandManager.kt b/packages/SystemUI/src/com/android/systemui/axdynamicbar/data/source/AppTrackingIslandManager.kt
 new file mode 100644
-index 0000000..f48b910
+index 00000000..f48b9103
 --- /dev/null
 +++ b/packages/SystemUI/src/com/android/systemui/axdynamicbar/data/source/AppTrackingIslandManager.kt
 @@ -0,0 +1,215 @@
@@ -840,7 +849,7 @@ index 0000000..f48b910
 +}
 diff --git a/packages/SystemUI/src/com/android/systemui/axdynamicbar/data/source/BiometricIslandManager.kt b/packages/SystemUI/src/com/android/systemui/axdynamicbar/data/source/BiometricIslandManager.kt
 new file mode 100644
-index 0000000..e3226d7
+index 00000000..e3226d74
 --- /dev/null
 +++ b/packages/SystemUI/src/com/android/systemui/axdynamicbar/data/source/BiometricIslandManager.kt
 @@ -0,0 +1,64 @@
@@ -910,7 +919,7 @@ index 0000000..e3226d7
 +
 diff --git a/packages/SystemUI/src/com/android/systemui/axdynamicbar/data/source/ConnectivityIslandManager.kt b/packages/SystemUI/src/com/android/systemui/axdynamicbar/data/source/ConnectivityIslandManager.kt
 new file mode 100644
-index 0000000..5889f4d
+index 00000000..5889f4d9
 --- /dev/null
 +++ b/packages/SystemUI/src/com/android/systemui/axdynamicbar/data/source/ConnectivityIslandManager.kt
 @@ -0,0 +1,218 @@
@@ -1134,10 +1143,10 @@ index 0000000..5889f4d
 +
 diff --git a/packages/SystemUI/src/com/android/systemui/axdynamicbar/data/source/MediaIslandManager.kt b/packages/SystemUI/src/com/android/systemui/axdynamicbar/data/source/MediaIslandManager.kt
 new file mode 100644
-index 0000000..4ca3070
+index 00000000..733b1d51
 --- /dev/null
 +++ b/packages/SystemUI/src/com/android/systemui/axdynamicbar/data/source/MediaIslandManager.kt
-@@ -0,0 +1,328 @@
+@@ -0,0 +1,364 @@
 +package com.android.systemui.axdynamicbar.data.source
 +
 +import android.content.Context
@@ -1149,6 +1158,7 @@ index 0000000..4ca3070
 +import android.media.AudioManager
 +import android.media.MediaMetadata
 +import android.media.session.MediaController
++import android.media.session.MediaSession
 +import android.media.session.MediaSessionManager
 +import android.media.session.PlaybackState
 +import android.os.Handler
@@ -1199,6 +1209,7 @@ index 0000000..4ca3070
 +    private val pauseDismissJob = AtomicReference<Job?>(null)
 +    private val sessionLostListener = AtomicReference<(() -> Unit)?>(null)
 +    private val activeControllerRef = AtomicReference<MediaController?>(null)
++    @Volatile private var dismissedPausedSignature: Pair<MediaSession.Token, Long>? = null
 +
 +    val activeMediaPackage: String?
 +        get() = activeControllerRef.get()?.packageName
@@ -1267,7 +1278,11 @@ index 0000000..4ca3070
 +    private fun selectController(controllers: List<MediaController>) {
 +        val chosen =
 +            controllers.firstOrNull { isPlayingState(it.playbackState) }
-+                ?: controllers.firstOrNull { it.metadata != null }
++                ?: controllers.firstOrNull {
++                    isActiveOrPausedState(it.playbackState) &&
++                        it.metadata != null &&
++                        !isAlreadyDismissedPaused(it)
++                }
 +
 +        val prev = activeControllerRef.get()
 +        if (prev?.sessionToken != chosen?.sessionToken) {
@@ -1295,11 +1310,38 @@ index 0000000..4ca3070
 +        return s == PlaybackState.STATE_PLAYING || s == PlaybackState.STATE_BUFFERING
 +    }
 +
++    private fun isActiveOrPausedState(state: PlaybackState?): Boolean {
++        val s = state?.state ?: return false
++        return when (s) {
++            PlaybackState.STATE_PLAYING,
++            PlaybackState.STATE_BUFFERING,
++            PlaybackState.STATE_FAST_FORWARDING,
++            PlaybackState.STATE_REWINDING,
++            PlaybackState.STATE_SKIPPING_TO_NEXT,
++            PlaybackState.STATE_SKIPPING_TO_PREVIOUS,
++            PlaybackState.STATE_PAUSED -> true
++            else -> false
++        }
++    }
++
++    private fun isAlreadyDismissedPaused(controller: MediaController): Boolean {
++        val sig = dismissedPausedSignature ?: return false
++        val updateTime = controller.playbackState?.lastPositionUpdateTime ?: 0L
++        return sig.first == controller.sessionToken && sig.second == updateTime
++    }
++
 +    private fun updateFromController(controller: MediaController?) {
 +        pauseDismissJob.getAndSet(null)?.cancel()
-+        if (controller == null) {
++        if (controller == null || !isActiveOrPausedState(controller.playbackState)) {
 +            _mediaEvent.value = null
 +            sessionLostListener.get()?.invoke()
++            return
++        }
++        val playing = isPlayingState(controller.playbackState)
++        if (playing) {
++            dismissedPausedSignature = null
++        } else if (isAlreadyDismissedPaused(controller)) {
++            _mediaEvent.value = null
 +            return
 +        }
 +        val media = mapControllerToIslandMedia(controller)
@@ -1309,9 +1351,12 @@ index 0000000..4ca3070
 +        }
 +        _mediaEvent.value = media
 +        if (!media.isPlaying) {
++            val token = controller.sessionToken
++            val updateTime = controller.playbackState?.lastPositionUpdateTime ?: 0L
 +            val job =
 +                applicationScope.launch {
 +                    delay(PAUSE_DISMISS_TIMEOUT_MS)
++                    dismissedPausedSignature = token to updateTime
 +                    _mediaEvent.value = null
 +                }
 +            pauseDismissJob.set(job)
@@ -1468,10 +1513,10 @@ index 0000000..4ca3070
 +}
 diff --git a/packages/SystemUI/src/com/android/systemui/axdynamicbar/data/source/NotificationIslandManager.kt b/packages/SystemUI/src/com/android/systemui/axdynamicbar/data/source/NotificationIslandManager.kt
 new file mode 100644
-index 0000000..a5b6594
+index 00000000..77fe4777
 --- /dev/null
 +++ b/packages/SystemUI/src/com/android/systemui/axdynamicbar/data/source/NotificationIslandManager.kt
-@@ -0,0 +1,1023 @@
+@@ -0,0 +1,1174 @@
 +package com.android.systemui.axdynamicbar.data.source
 +
 +import android.app.Notification
@@ -1554,6 +1599,35 @@ index 0000000..a5b6594
 +            addAll(ALARM_PACKAGES)
 +            addAll(RECORDER_PACKAGES)
 +        }
++
++        private val DOMESTIC_LIVE_ACTIVITY_PACKAGES = setOf(
++            "com.autonavi.minimap",
++            "com.baidu.BaiduMap",
++            "com.tencent.map",
++            "com.sdu.didi.psnger",
++            "com.sankuai.meituan",
++            "com.sankuai.meituan.takeoutnew",
++            "me.ele",
++            "com.jingdong.app.mall",
++            "com.umetrip.android.msky.app",
++            "com.MobileTicket",
++            "com.cainiao.wireless",
++        )
++
++        private val DOMESTIC_SHORT_STATUS_REGEX =
++            Regex("""\d+\s*(?:分钟|分|小时|米|公里|km|m|站)|配送中|已接单|骑手已取餐|正在前往|候车|登机""", RegexOption.IGNORE_CASE)
++
++        private val OTP_KEYWORD_REGEX =
++            Regex("""验证码|校验码|动态码|动态密码|安全码|确认码|verification\s*code|one-time|passcode|\botp\b""", RegexOption.IGNORE_CASE)
++
++        private val OTP_AFTER_KEYWORD_REGEX =
++            Regex("""(?:验证码|校验码|动态码|动态密码|安全码|确认码|verification\s*code|one-time(?:\s+password|\s+code)?|passcode|\botp\b)[^\d]{0,12}(?<!\d)(\d{4,8})(?!\d)""", RegexOption.IGNORE_CASE)
++
++        private val OTP_BEFORE_KEYWORD_REGEX =
++            Regex("""(?<!\d)(\d{4,8})(?!\d)[^\d]{0,8}(?:is\s+your\s+|为|是).{0,10}(?:验证码|校验码|动态码|code|otp)""", RegexOption.IGNORE_CASE)
++
++        private val OTP_FALLBACK_DIGITS_REGEX = Regex("""(?<!\d)(\d{4,8})(?!\d)""")
++        private val YEAR_REGEX = Regex("""^20\d{2}$""")
 +    }
 +
 +    private val _timerEvent = MutableStateFlow<IslandEvent.Timer?>(null)
@@ -1962,6 +2036,7 @@ index 0000000..a5b6594
 +                        isProgressIndeterminate = indeterminate,
 +                        actions = actions,
 +                        groupKey = groupKey,
++                        otpCode = extractOtpCode(title, text),
 +                    )
 +                applicationScope.launch { notificationFlow.emit(event) }
 +                onNotificationPosted?.invoke(event)
@@ -2280,20 +2355,64 @@ index 0000000..a5b6594
 +        return false
 +    }
 +
++    fun isNotificationHandled(key: String): Boolean {
++        if (key == timerNotificationKey || key == stopwatchNotificationKey || key == recorderNotifKey) {
++            return true
++        }
++        if (_promotedOngoingEvents.value.any { it.sbn.key == key }) return true
++        if (_sportsEvents.value.any { it.key == key }) return true
++        if (_nowPlayingEvent.value?.key == key) return true
++        return false
++    }
++
++    private fun extractOtpCode(title: String?, text: String?): String? {
++        val combined = buildString {
++            if (!title.isNullOrBlank()) append(title)
++            if (!text.isNullOrBlank()) {
++                if (isNotEmpty()) append(' ')
++                append(text)
++            }
++        }
++        if (combined.isEmpty() || !OTP_KEYWORD_REGEX.containsMatchIn(combined)) return null
++        OTP_AFTER_KEYWORD_REGEX.find(combined)?.groupValues?.getOrNull(1)?.let { code ->
++            if (!YEAR_REGEX.matches(code)) return code
++        }
++        OTP_BEFORE_KEYWORD_REGEX.find(combined)?.groupValues?.getOrNull(1)?.let { code ->
++            if (!YEAR_REGEX.matches(code)) return code
++        }
++        return OTP_FALLBACK_DIGITS_REGEX
++            .findAll(combined)
++            .map { it.groupValues[1] }
++            .firstOrNull { !YEAR_REGEX.matches(it) }
++    }
++
 +    private fun isPromotable(sbn: StatusBarNotification, extras: Bundle): Boolean {
 +        if (isMediaNotification(sbn)) return false
 +        val notification = sbn.notification ?: return false
 +
 +        if (notification.flags and Notification.FLAG_PROMOTED_ONGOING != 0) return true
++        if (notification.hasPromotableCharacteristics()) return true
++        if (notification.isStyle(Notification.ProgressStyle::class.java)) return true
++        if (notification.isStyle(Notification.MetricStyle::class.java)) return true
 +
-+        return notification.hasPromotableCharacteristics()
++        val title = extras.getString("android.title")
++        val text = extras.getString("android.text")
++        if (sbn.packageName in DOMESTIC_LIVE_ACTIVITY_PACKAGES &&
++            sbn.isOngoing &&
++            (!title.isNullOrBlank() || !text.isNullOrBlank())
++        ) {
++            return true
++        }
++
++        return false
 +    }
 +
 +    private fun handlePromotedOngoing(sbn: StatusBarNotification, extras: Bundle, pkg: String) {
 +        if (isMediaNotification(sbn)) return
-+        val shortCritical =
++        val notification = sbn.notification
++        var shortCritical =
 +            try {
-+                sbn.notification?.shortCriticalText?.toString() ?: ""
++                notification?.shortCriticalText?.toString() ?: ""
 +            } catch (_: Exception) {
 +                extras.getString("android.shortCriticalText") ?: ""
 +            }
@@ -2301,12 +2420,85 @@ index 0000000..a5b6594
 +        val text = extras.getString("android.text") ?: ""
 +        val appName = resolveAppName(pkg)
 +        val icon = loadNotificationIcon(sbn, pkg)
-+
 +        val actions = extractNotificationActions(sbn)
 +
-+        val progressRaw = extras.getInt("android.progress", -1)
-+        val progressMax = extras.getInt("android.progressMax", 0)
-+        val indeterminate = extras.getBoolean("android.progressIndeterminate", false)
++        var progressRaw = extras.getInt("android.progress", -1)
++        var progressMax = extras.getInt("android.progressMax", 0)
++        var indeterminate = extras.getBoolean("android.progressIndeterminate", false)
++        var progressSegments = emptyList<IslandEvent.ProgressSegmentData>()
++        var progressPoints = emptyList<IslandEvent.ProgressPointData>()
++        var trackerIcon: Drawable? = null
++        var metricText = ""
++
++        val style =
++            if (notification != null) {
++                try {
++                    Notification.Builder.recoverBuilder(context, notification).style
++                } catch (_: Exception) {
++                    null
++                }
++            } else {
++                null
++            }
++
++        when (style) {
++            is Notification.ProgressStyle -> {
++                progressSegments =
++                    style.progressSegments.map { seg ->
++                        IslandEvent.ProgressSegmentData(length = seg.length, color = seg.color)
++                    }
++                progressPoints =
++                    style.progressPoints.map { pt ->
++                        IslandEvent.ProgressPointData(position = pt.position, color = pt.color)
++                    }
++                val styleMax = style.progressMax
++                if (styleMax > 0) {
++                    progressRaw = style.progress
++                    progressMax = styleMax
++                }
++                indeterminate = style.isProgressIndeterminate
++                trackerIcon =
++                    try {
++                        style.progressTrackerIcon?.loadDrawable(context)
++                    } catch (_: Exception) {
++                        null
++                    }
++            }
++            is Notification.MetricStyle -> {
++                val metric =
++                    try {
++                        style.criticalMetric ?: style.metrics.firstOrNull()
++                    } catch (_: Exception) {
++                        null
++                    }
++                if (metric != null) {
++                    val valueStr =
++                        try {
++                            metric.value.toValueString(context).textVariants().firstOrNull().orEmpty()
++                        } catch (_: Exception) {
++                            ""
++                        }
++                    val labelStr = metric.label?.toString().orEmpty()
++                    metricText =
++                        when {
++                            valueStr.isNotEmpty() && labelStr.isNotEmpty() -> "$valueStr $labelStr"
++                            valueStr.isNotEmpty() -> valueStr
++                            else -> labelStr
++                        }
++                }
++            }
++        }
++
++        if (shortCritical.isBlank()) {
++            shortCritical =
++                when {
++                    metricText.isNotEmpty() -> metricText
++                    pkg in DOMESTIC_LIVE_ACTIVITY_PACKAGES ->
++                        DOMESTIC_SHORT_STATUS_REGEX.find("$title $text")?.value ?: ""
++                    else -> ""
++                }
++        }
++
 +        val progress =
 +            if (progressRaw >= 0 && progressMax > 0)
 +                (progressRaw.toFloat() / progressMax.toFloat()).coerceIn(0f, 1f)
@@ -2323,6 +2515,10 @@ index 0000000..a5b6594
 +                actions = actions,
 +                progress = progress,
 +                isIndeterminate = indeterminate,
++                progressSegments = progressSegments,
++                progressPoints = progressPoints,
++                trackerIcon = trackerIcon,
++                metricText = metricText,
 +            )
 +
 +        val current = _promotedOngoingEvents.value.toMutableList()
@@ -2497,7 +2693,7 @@ index 0000000..a5b6594
 +
 diff --git a/packages/SystemUI/src/com/android/systemui/axdynamicbar/data/source/SystemIslandManager.kt b/packages/SystemUI/src/com/android/systemui/axdynamicbar/data/source/SystemIslandManager.kt
 new file mode 100644
-index 0000000..290659f
+index 00000000..290659fc
 --- /dev/null
 +++ b/packages/SystemUI/src/com/android/systemui/axdynamicbar/data/source/SystemIslandManager.kt
 @@ -0,0 +1,513 @@
@@ -3016,7 +3212,7 @@ index 0000000..290659f
 +}
 diff --git a/packages/SystemUI/src/com/android/systemui/axdynamicbar/data/source/TorchIslandManager.kt b/packages/SystemUI/src/com/android/systemui/axdynamicbar/data/source/TorchIslandManager.kt
 new file mode 100644
-index 0000000..f61e3fc
+index 00000000..f61e3fca
 --- /dev/null
 +++ b/packages/SystemUI/src/com/android/systemui/axdynamicbar/data/source/TorchIslandManager.kt
 @@ -0,0 +1,172 @@
@@ -3194,10 +3390,10 @@ index 0000000..f61e3fc
 +}
 diff --git a/packages/SystemUI/src/com/android/systemui/axdynamicbar/domain/AxDynamicBarChipsRefiner.kt b/packages/SystemUI/src/com/android/systemui/axdynamicbar/domain/AxDynamicBarChipsRefiner.kt
 new file mode 100644
-index 0000000..c8d1bbd
+index 00000000..ffc0b888
 --- /dev/null
 +++ b/packages/SystemUI/src/com/android/systemui/axdynamicbar/domain/AxDynamicBarChipsRefiner.kt
-@@ -0,0 +1,43 @@
+@@ -0,0 +1,57 @@
 +/*
 + * Copyright 2025-2026 AxionOS
 + *
@@ -3216,6 +3412,8 @@ index 0000000..c8d1bbd
 +
 +package com.android.systemui.axdynamicbar.domain
 +
++import com.android.systemui.axdynamicbar.data.source.AospChipIslandManager
++import com.android.systemui.axdynamicbar.data.source.NotificationIslandManager
 +import com.android.systemui.dagger.SysUISingleton
 +import com.android.systemui.statusbar.chips.ui.model.MultipleOngoingActivityChipsModel
 +import com.android.systemui.statusbar.chips.ui.viewmodel.OngoingActivityChipsRefiner
@@ -3227,6 +3425,7 @@ index 0000000..c8d1bbd
 +@SysUISingleton
 +class AxDynamicBarChipsRefiner @Inject constructor(
 +    private val settings: AxDynamicBarSettings,
++    private val notificationIslandManager: NotificationIslandManager,
 +) : OngoingActivityChipsRefiner {
 +
 +    private val _chipsFlow = MutableStateFlow(MultipleOngoingActivityChipsModel())
@@ -3237,16 +3436,27 @@ index 0000000..c8d1bbd
 +        if (!settings.isEnabled.value) return input
 +
 +        return input.copy(
-+            active = input.active.map { chip -> chip.copy(isHidden = true) },
++            active = input.active.map { chip ->
++                val handledByNotif =
++                    chip.key.startsWith("Notif:") &&
++                        notificationIslandManager.isNotificationHandled(
++                            chip.key.removePrefix("Notif:")
++                        )
++                if (AospChipIslandManager.isAbsorbed(chip) || handledByNotif) {
++                    chip.copy(isHidden = true)
++                } else {
++                    chip
++                }
++            },
 +        )
 +    }
 +}
 diff --git a/packages/SystemUI/src/com/android/systemui/axdynamicbar/domain/AxDynamicBarInteractor.kt b/packages/SystemUI/src/com/android/systemui/axdynamicbar/domain/AxDynamicBarInteractor.kt
 new file mode 100644
-index 0000000..88bef5d
+index 00000000..d08aa533
 --- /dev/null
 +++ b/packages/SystemUI/src/com/android/systemui/axdynamicbar/domain/AxDynamicBarInteractor.kt
-@@ -0,0 +1,479 @@
+@@ -0,0 +1,487 @@
 +package com.android.systemui.axdynamicbar.domain
 +
 +import android.net.Uri
@@ -3553,6 +3763,14 @@ index 0000000..88bef5d
 +        _uiState.value = current.copy(pinnedEventIndex = index)
 +    }
 +
++    fun pinEvent(event: IslandEvent) {
++        val current = _uiState.value
++        val idx = current.events.indexOfFirst { it.id == event.id }
++        if (idx >= 0) {
++            _uiState.value = current.copy(pinnedEventIndex = idx, manuallyHidden = false)
++        }
++    }
++
 +    override fun dismissEvent(event: IslandEvent) {
 +        autoDismissJobs[event.id]?.cancel()
 +        autoDismissJobs.remove(event.id)
@@ -3728,10 +3946,10 @@ index 0000000..88bef5d
 +}
 diff --git a/packages/SystemUI/src/com/android/systemui/axdynamicbar/domain/AxDynamicBarSettings.kt b/packages/SystemUI/src/com/android/systemui/axdynamicbar/domain/AxDynamicBarSettings.kt
 new file mode 100644
-index 0000000..6302dee
+index 00000000..7c07d1a4
 --- /dev/null
 +++ b/packages/SystemUI/src/com/android/systemui/axdynamicbar/domain/AxDynamicBarSettings.kt
-@@ -0,0 +1,127 @@
+@@ -0,0 +1,141 @@
 +package com.android.systemui.axdynamicbar.domain
 +
 +import android.database.ContentObserver
@@ -3759,6 +3977,9 @@ index 0000000..6302dee
 +        const val KEY_KEYGUARD_ENABLED = "ax_dynamic_bar_keyguard_enabled"
 +        const val KEY_KEYGUARD_BATTERY_CHIP_MODE = "ax_dynamic_bar_keyguard_battery_chip_mode"
 +        const val KEY_KEYGUARD_HIDE_MEDIA_PLAYER = "ax_dynamic_bar_keyguard_hide_media_player"
++        const val KEY_LAYOUT_MODE = "ax_dynamic_bar_layout_mode"
++        const val LAYOUT_MODE_LEFT = 0
++        const val LAYOUT_MODE_CENTER = 1
 +    }
 +
 +    private val _isEnabled = MutableStateFlow(false)
@@ -3772,6 +3993,9 @@ index 0000000..6302dee
 +
 +    private val _isKeyguardHideMediaPlayer = MutableStateFlow(false)
 +    val isKeyguardHideMediaPlayer: StateFlow<Boolean> = _isKeyguardHideMediaPlayer.asStateFlow()
++
++    private val _layoutMode = MutableStateFlow(LAYOUT_MODE_CENTER)
++    val layoutMode: StateFlow<Int> = _layoutMode.asStateFlow()
 +
 +    private val _disabledEventTypes = MutableStateFlow<Set<String>>(emptySet())
 +    val disabledEventTypes: StateFlow<Set<String>> = _disabledEventTypes.asStateFlow()
@@ -3823,6 +4047,12 @@ index 0000000..6302dee
 +            settingsObserver,
 +            UserHandle.USER_ALL,
 +        )
++        secureSettings.registerContentObserverForUserSync(
++            KEY_LAYOUT_MODE,
++            false,
++            settingsObserver,
++            UserHandle.USER_ALL,
++        )
 +    }
 +
 +    fun destroy() {
@@ -3840,6 +4070,8 @@ index 0000000..6302dee
 +            secureSettings.getIntForUser(KEY_KEYGUARD_BATTERY_CHIP_MODE, 1, UserHandle.USER_CURRENT)
 +        _isKeyguardHideMediaPlayer.value =
 +            secureSettings.getIntForUser(KEY_KEYGUARD_HIDE_MEDIA_PLAYER, 0, UserHandle.USER_CURRENT) == 1
++        _layoutMode.value =
++            secureSettings.getIntForUser(KEY_LAYOUT_MODE, LAYOUT_MODE_CENTER, UserHandle.USER_CURRENT)
 +
 +        val json = secureSettings.getStringForUser(KEY_EVENTS, UserHandle.USER_CURRENT) ?: ""
 +        _disabledEventTypes.value =
@@ -3861,10 +4093,10 @@ index 0000000..6302dee
 +}
 diff --git a/packages/SystemUI/src/com/android/systemui/axdynamicbar/model/IslandEvent.kt b/packages/SystemUI/src/com/android/systemui/axdynamicbar/model/IslandEvent.kt
 new file mode 100644
-index 0000000..0567552
+index 00000000..0c22c209
 --- /dev/null
 +++ b/packages/SystemUI/src/com/android/systemui/axdynamicbar/model/IslandEvent.kt
-@@ -0,0 +1,312 @@
+@@ -0,0 +1,321 @@
 +package com.android.systemui.axdynamicbar.model
 +
 +import android.app.Notification
@@ -3991,6 +4223,10 @@ index 0000000..0567552
 +        val items: List<ClipboardItem> = emptyList(),
 +    ) : IslandEvent(priority = 25, id = "clipboard")
 +
++    data class ProgressSegmentData(val length: Int, val color: Int)
++
++    data class ProgressPointData(val position: Int, val color: Int)
++
 +    data class PromotedOngoing(
 +        val shortText: String = "",
 +        val title: String = "",
@@ -4001,8 +4237,12 @@ index 0000000..0567552
 +        val actions: List<NotificationAction> = emptyList(),
 +        val progress: Float = -1f,
 +        val isIndeterminate: Boolean = false,
++        val progressSegments: List<ProgressSegmentData> = emptyList(),
++        val progressPoints: List<ProgressPointData> = emptyList(),
++        val trackerIcon: Drawable? = null,
++        val metricText: String = "",
 +    ) : IslandEvent(priority = 72, id = "promoted_${sbn.key}") {
-+        override fun withoutDrawables() = copy(appIcon = null)
++        override fun withoutDrawables() = copy(appIcon = null, trackerIcon = null)
 +    }
 +
 +    data class Sports(
@@ -4134,6 +4374,7 @@ index 0000000..0567552
 +        val groupKey: String? = null,
 +        val isGroupSummary: Boolean = false,
 +        val createdAt: Long = System.currentTimeMillis(),
++        val otpCode: String? = null,
 +    ) : IslandEvent(priority = NOTIFICATION_STALE_PRIORITY, id = "notification_${sbn.key}") {
 +        override val behavior = EventBehavior(autoDismissMs = null)
 +        override val priority: Int
@@ -4179,7 +4420,7 @@ index 0000000..0567552
 +
 diff --git a/packages/SystemUI/src/com/android/systemui/axdynamicbar/model/IslandUiState.kt b/packages/SystemUI/src/com/android/systemui/axdynamicbar/model/IslandUiState.kt
 new file mode 100644
-index 0000000..66648ba
+index 00000000..66648ba9
 --- /dev/null
 +++ b/packages/SystemUI/src/com/android/systemui/axdynamicbar/model/IslandUiState.kt
 @@ -0,0 +1,22 @@
@@ -4207,7 +4448,7 @@ index 0000000..66648ba
 +}
 diff --git a/packages/SystemUI/src/com/android/systemui/axdynamicbar/shared/IslandActions.kt b/packages/SystemUI/src/com/android/systemui/axdynamicbar/shared/IslandActions.kt
 new file mode 100644
-index 0000000..74a039a
+index 00000000..74a039a3
 --- /dev/null
 +++ b/packages/SystemUI/src/com/android/systemui/axdynamicbar/shared/IslandActions.kt
 @@ -0,0 +1,53 @@
@@ -4266,10 +4507,10 @@ index 0000000..74a039a
 +}
 diff --git a/packages/SystemUI/src/com/android/systemui/axdynamicbar/shared/IslandContentTokens.kt b/packages/SystemUI/src/com/android/systemui/axdynamicbar/shared/IslandContentTokens.kt
 new file mode 100644
-index 0000000..f69cb99
+index 00000000..971d040f
 --- /dev/null
 +++ b/packages/SystemUI/src/com/android/systemui/axdynamicbar/shared/IslandContentTokens.kt
-@@ -0,0 +1,571 @@
+@@ -0,0 +1,588 @@
 +@file:OptIn(ExperimentalMaterial3ExpressiveApi::class)
 +
 +package com.android.systemui.axdynamicbar.shared
@@ -4280,6 +4521,8 @@ index 0000000..f69cb99
 +import android.content.Context
 +import android.content.Intent
 +import android.graphics.drawable.Drawable
++import android.provider.Settings
++import android.view.WindowManager
 +import androidx.core.graphics.ColorUtils
 +import androidx.compose.foundation.background
 +import androidx.compose.foundation.isSystemInDarkTheme
@@ -4400,6 +4643,21 @@ index 0000000..f69cb99
 +internal val PausedGray = Color(0xFF8E8E93)
 +
 +internal val ExpandedMaxWidth = 420.dp
++
++@Composable
++internal fun isFrostedGlassActive(): Boolean {
++    val context = LocalContext.current
++    return remember(context) {
++        val disabled =
++            Settings.Global.getInt(
++                context.contentResolver,
++                Settings.Global.DISABLE_WINDOW_BLURS,
++                0,
++            ) == 1
++        !disabled &&
++            context.getSystemService(WindowManager::class.java)?.isCrossWindowBlurEnabled == true
++    }
++}
 +
 +internal val SubtleGray: Color
 +    @Composable get() = MaterialTheme.colorScheme.onSurfaceVariant
@@ -4843,7 +5101,7 @@ index 0000000..f69cb99
 +}
 diff --git a/packages/SystemUI/src/com/android/systemui/axdynamicbar/shared/IslandEventMapper.kt b/packages/SystemUI/src/com/android/systemui/axdynamicbar/shared/IslandEventMapper.kt
 new file mode 100644
-index 0000000..d7a74ff
+index 00000000..2984e1c8
 --- /dev/null
 +++ b/packages/SystemUI/src/com/android/systemui/axdynamicbar/shared/IslandEventMapper.kt
 @@ -0,0 +1,186 @@
@@ -5004,8 +5262,8 @@ index 0000000..d7a74ff
 +        labelRes = R.string.ax_dynamic_bar_flashlight,
 +    )
 +    is IslandEvent.Notification -> EventStyle(
-+        accent = BlueAccent,
-+        icon = Icons.Filled.Notifications,
++        accent = if (event.otpCode != null) MintAccent else BlueAccent,
++        icon = if (event.otpCode != null) Icons.Filled.VpnKey else Icons.Filled.Notifications,
 +        labelRes = R.string.ax_dynamic_bar_on,
 +    )
 +    is IslandEvent.AppSwitch -> EventStyle(
@@ -5035,7 +5293,7 @@ index 0000000..d7a74ff
 +}
 diff --git a/packages/SystemUI/src/com/android/systemui/axdynamicbar/shared/IslandEventVisibility.kt b/packages/SystemUI/src/com/android/systemui/axdynamicbar/shared/IslandEventVisibility.kt
 new file mode 100644
-index 0000000..9e54757
+index 00000000..9e54757a
 --- /dev/null
 +++ b/packages/SystemUI/src/com/android/systemui/axdynamicbar/shared/IslandEventVisibility.kt
 @@ -0,0 +1,64 @@
@@ -5105,7 +5363,7 @@ index 0000000..9e54757
 +    STATUS_BAR_VISIBLE_EVENT_TYPES.any { it.isInstance(this) }
 diff --git a/packages/SystemUI/src/com/android/systemui/axdynamicbar/shared/NotificationActionType.kt b/packages/SystemUI/src/com/android/systemui/axdynamicbar/shared/NotificationActionType.kt
 new file mode 100644
-index 0000000..2aa7300
+index 00000000..2aa73009
 --- /dev/null
 +++ b/packages/SystemUI/src/com/android/systemui/axdynamicbar/shared/NotificationActionType.kt
 @@ -0,0 +1,87 @@
@@ -5198,10 +5456,10 @@ index 0000000..2aa7300
 +}
 diff --git a/packages/SystemUI/src/com/android/systemui/axdynamicbar/ui/AxDynamicBarChipViewModel.kt b/packages/SystemUI/src/com/android/systemui/axdynamicbar/ui/AxDynamicBarChipViewModel.kt
 new file mode 100644
-index 0000000..a103267
+index 00000000..06fbb70a
 --- /dev/null
 +++ b/packages/SystemUI/src/com/android/systemui/axdynamicbar/ui/AxDynamicBarChipViewModel.kt
-@@ -0,0 +1,229 @@
+@@ -0,0 +1,232 @@
 +package com.android.systemui.axdynamicbar.ui
 +
 +import com.android.systemui.animation.Expandable
@@ -5308,6 +5566,7 @@ index 0000000..a103267
 +    val isKeyguardEnabled: StateFlow<Boolean> = interactor.settings.isKeyguardEnabled
 +    val keyguardBatteryChipMode: StateFlow<Int> = interactor.settings.keyguardBatteryChipMode
 +    val isKeyguardHideMediaPlayer: StateFlow<Boolean> = interactor.settings.isKeyguardHideMediaPlayer
++    val layoutMode: StateFlow<Int> = interactor.settings.layoutMode
 +
 +    val keyguardBatteryInfo: StateFlow<KeyguardBatteryInfo> =
 +        combine(
@@ -5389,6 +5648,8 @@ index 0000000..a103267
 +
 +    fun cyclePrev() = interactor.cyclePrev()
 +
++    fun pinEvent(event: IslandEvent) = interactor.pinEvent(event)
++
 +    fun dismissEvent(event: IslandEvent) = interactor.dismissEvent(event)
 +
 +    fun togglePlayPause() = interactor.togglePlayPause()
@@ -5433,10 +5694,10 @@ index 0000000..a103267
 +}
 diff --git a/packages/SystemUI/src/com/android/systemui/axdynamicbar/ui/AxDynamicBarExpandedPanel.kt b/packages/SystemUI/src/com/android/systemui/axdynamicbar/ui/AxDynamicBarExpandedPanel.kt
 new file mode 100644
-index 0000000..ca62389
+index 00000000..53eb4aaa
 --- /dev/null
 +++ b/packages/SystemUI/src/com/android/systemui/axdynamicbar/ui/AxDynamicBarExpandedPanel.kt
-@@ -0,0 +1,485 @@
+@@ -0,0 +1,514 @@
 +package com.android.systemui.axdynamicbar.ui
 +
 +import android.content.Context
@@ -5445,6 +5706,8 @@ index 0000000..ca62389
 +import android.graphics.drawable.GradientDrawable
 +import android.os.Bundle
 +import android.os.Looper
++import android.provider.Settings
++import android.util.TypedValue
 +import android.view.Gravity
 +import android.view.MotionEvent
 +import android.view.View
@@ -5505,6 +5768,7 @@ index 0000000..ca62389
 +import java.util.concurrent.Executor
 +import javax.inject.Inject
 +import kotlin.math.abs
++import kotlin.math.roundToInt
 +import kotlinx.coroutines.CoroutineScope
 +import kotlinx.coroutines.flow.combine
 +import kotlinx.coroutines.flow.launchIn
@@ -5604,15 +5868,41 @@ index 0000000..ca62389
 +                WindowManager.LayoutParams.WRAP_CONTENT
 +        }
 +
++    private fun isWindowBlurEnabled(context: Context): Boolean {
++        val disabled =
++            Settings.Global.getInt(
++                context.contentResolver,
++                Settings.Global.DISABLE_WINDOW_BLURS,
++                0,
++            ) == 1
++        if (disabled) return false
++        return context.getSystemService(WindowManager::class.java)?.isCrossWindowBlurEnabled == true
++    }
++
 +    private fun configureDialogWindow(dialog: SystemUIDialog) {
 +        val window = dialog.window ?: return
++        val blurEnabled = isWindowBlurEnabled(dialog.context)
 +        window.setGravity(Gravity.TOP or Gravity.FILL_HORIZONTAL)
 +        window.setBackgroundDrawable(GradientDrawable().apply { setColor(TRANSPARENT) })
 +        window.decorView.background = GradientDrawable().apply { setColor(TRANSPARENT) }
-+        window.clearFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
-+        window.clearFlags(WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
 +        val attributes = window.attributes
-+        attributes.dimAmount = 0f
++        if (blurEnabled) {
++            window.addFlags(WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
++            window.addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
++            attributes.blurBehindRadius =
++                TypedValue.applyDimension(
++                        TypedValue.COMPLEX_UNIT_DIP,
++                        20f,
++                        dialog.context.resources.displayMetrics,
++                    )
++                    .roundToInt()
++            attributes.dimAmount = 0.18f
++        } else {
++            window.clearFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
++            window.clearFlags(WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
++            attributes.blurBehindRadius = 0
++            attributes.dimAmount = 0f
++        }
 +        attributes.gravity = Gravity.TOP or Gravity.FILL_HORIZONTAL
 +        attributes.layoutInDisplayCutoutMode =
 +            WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
@@ -5924,7 +6214,7 @@ index 0000000..ca62389
 +}
 diff --git a/packages/SystemUI/src/com/android/systemui/axdynamicbar/ui/AxDynamicBarKeyguardExpansion.kt b/packages/SystemUI/src/com/android/systemui/axdynamicbar/ui/AxDynamicBarKeyguardExpansion.kt
 new file mode 100644
-index 0000000..97edd7e
+index 00000000..97edd7ef
 --- /dev/null
 +++ b/packages/SystemUI/src/com/android/systemui/axdynamicbar/ui/AxDynamicBarKeyguardExpansion.kt
 @@ -0,0 +1,105 @@
@@ -6035,7 +6325,7 @@ index 0000000..97edd7e
 +}
 diff --git a/packages/SystemUI/src/com/android/systemui/axdynamicbar/ui/AxDynamicBarManager.kt b/packages/SystemUI/src/com/android/systemui/axdynamicbar/ui/AxDynamicBarManager.kt
 new file mode 100644
-index 0000000..810fe1b
+index 00000000..810fe1b3
 --- /dev/null
 +++ b/packages/SystemUI/src/com/android/systemui/axdynamicbar/ui/AxDynamicBarManager.kt
 @@ -0,0 +1,20 @@
@@ -6061,7 +6351,7 @@ index 0000000..810fe1b
 +
 diff --git a/packages/SystemUI/src/com/android/systemui/axdynamicbar/ui/AxDynamicBarStatusBarExpansion.kt b/packages/SystemUI/src/com/android/systemui/axdynamicbar/ui/AxDynamicBarStatusBarExpansion.kt
 new file mode 100644
-index 0000000..796b187
+index 00000000..796b1871
 --- /dev/null
 +++ b/packages/SystemUI/src/com/android/systemui/axdynamicbar/ui/AxDynamicBarStatusBarExpansion.kt
 @@ -0,0 +1,94 @@
@@ -6161,16 +6451,23 @@ index 0000000..796b187
 +}
 diff --git a/packages/SystemUI/src/com/android/systemui/axdynamicbar/ui/compose/AxDynamicBarChip.kt b/packages/SystemUI/src/com/android/systemui/axdynamicbar/ui/compose/AxDynamicBarChip.kt
 new file mode 100644
-index 0000000..986445d
+index 00000000..a6206f14
 --- /dev/null
 +++ b/packages/SystemUI/src/com/android/systemui/axdynamicbar/ui/compose/AxDynamicBarChip.kt
-@@ -0,0 +1,599 @@
+@@ -0,0 +1,745 @@
 +package com.android.systemui.axdynamicbar.ui.compose
 +
 +import android.graphics.Rect
 +import android.graphics.drawable.Drawable
 +import androidx.compose.animation.AnimatedVisibility
 +import androidx.compose.animation.animateColorAsState
++import androidx.compose.animation.animateContentSize
++import androidx.compose.animation.core.RepeatMode
++import androidx.compose.animation.core.animateFloat
++import androidx.compose.animation.core.infiniteRepeatable
++import androidx.compose.animation.core.rememberInfiniteTransition
++import androidx.compose.animation.core.spring
++import androidx.compose.animation.core.tween
 +import androidx.compose.animation.fadeIn
 +import androidx.compose.animation.fadeOut
 +import androidx.compose.animation.scaleIn
@@ -6178,8 +6475,11 @@ index 0000000..986445d
 +import androidx.compose.foundation.Image
 +import androidx.compose.foundation.background
 +import androidx.compose.foundation.basicMarquee
++import androidx.compose.foundation.border
++import androidx.compose.foundation.clickable
 +import androidx.compose.foundation.gestures.awaitEachGesture
 +import androidx.compose.foundation.gestures.awaitFirstDown
++import androidx.compose.foundation.layout.Arrangement
 +import androidx.compose.foundation.layout.Box
 +import androidx.compose.foundation.layout.Row
 +import androidx.compose.foundation.layout.Spacer
@@ -6204,8 +6504,10 @@ index 0000000..986445d
 +import androidx.compose.ui.Modifier
 +import androidx.compose.ui.draw.clip
 +import androidx.compose.ui.draw.drawWithContent
++import androidx.compose.ui.draw.shadow
 +import androidx.compose.ui.geometry.Offset
 +import androidx.compose.ui.geometry.Size
++import androidx.compose.ui.graphics.Brush
 +import androidx.compose.ui.graphics.Color
 +import androidx.compose.ui.graphics.graphicsLayer
 +import androidx.compose.ui.graphics.lerp
@@ -6258,15 +6560,17 @@ index 0000000..986445d
 +
 +private val ChipShape = ShapeXl
 +private val ChipHeight = 24.dp
++private val IslandObsidian = Color(0xFF0A0B0E)
 +
 +@Composable
 +fun AxDynamicBarChip(
 +    viewModel: AxDynamicBarChipViewModel,
 +    modifier: Modifier = Modifier,
 +    ignoreKeyguard: Boolean = false,
++    centered: Boolean = false,
 +) {
 +    AxDynamicBarTheme {
-+        AxDynamicBarChipContent(viewModel, modifier, ignoreKeyguard)
++        AxDynamicBarChipContent(viewModel, modifier, ignoreKeyguard, centered)
 +    }
 +}
 +
@@ -6276,6 +6580,7 @@ index 0000000..986445d
 +    viewModel: AxDynamicBarChipViewModel,
 +    modifier: Modifier,
 +    ignoreKeyguard: Boolean,
++    centered: Boolean,
 +) {
 +    val state by viewModel.chipState.collectAsStateWithLifecycle()
 +    val isOnKeyguard by viewModel.isOnKeyguard.collectAsStateWithLifecycle()
@@ -6306,61 +6611,7 @@ index 0000000..986445d
 +        visible = state != null && (ignoreKeyguard || !isOnKeyguard),
 +        enter = fadeIn(motionScheme.defaultEffectsSpec()) + scaleIn(initialScale = 0.8f, animationSpec = motionScheme.defaultSpatialSpec()),
 +        exit = fadeOut(motionScheme.fastEffectsSpec()) + scaleOut(targetScale = 0.8f, animationSpec = motionScheme.fastSpatialSpec()),
-+        modifier = modifier
-+            .pointerInput(viewModel) {
-+                awaitEachGesture {
-+                    val down = awaitFirstDown(pass = PointerEventPass.Initial)
-+                    
-+                    val startX = down.position.x
-+                    val startY = down.position.y
-+                    var dragging = false
-+                    var totalDx = 0f
-+                    var decided = false 
-+                    while (true) {
-+                        val event = awaitPointerEvent(PointerEventPass.Initial)
-+                        val change = event.changes.firstOrNull() ?: break
-+                        if (!change.pressed) {
-+                            
-+                            if (dragging) {
-+                                change.consume()
-+                                if (totalDx > 0) viewModel.cyclePrev()
-+                                else viewModel.cycleNext()
-+                            } else if (!decided) {
-+
-+                                change.consume()
-+                                val current = state?.event
-+                                if (current is IslandEvent.AospChip) {
-+                                    if (!viewModel.handleAospChipTap(current, SystemUiExpandable.fromSources(setOf(expandableController.transitionSource)))) {
-+                                        viewModel.statusBarExpansion.toggle(boundsExpandable)
-+                                    }
-+                                } else {
-+                                    viewModel.statusBarExpansion.toggle(boundsExpandable)
-+                                }
-+                            }
-+                            
-+                            break
-+                        }
-+                        val dx = change.position.x - startX
-+                        val dy = change.position.y - startY
-+                        if (!decided && (abs(dx) > touchSlop || abs(dy) > touchSlop)) {
-+                            if (abs(dx) >= abs(dy)) {
-+                                
-+                                decided = true
-+                                dragging = true
-+                                totalDx = dx
-+                                change.consume()
-+                            } else {
-+                                
-+                                decided = true
-+                                break
-+                            }
-+                        } else if (dragging) {
-+                            totalDx = dx
-+                            change.consume()
-+                        }
-+                    }
-+                }
-+            }
++        modifier = modifier,
 +    ) {
 +        state?.let { chipState ->
 +            val displayEvent = chipState.event
@@ -6384,17 +6635,52 @@ index 0000000..986445d
 +                label = "accent",
 +            )
 +            val contentColor by animateColorAsState(
-+                chipContentColorOn(rawAccent),
++                if (centered) Color.White else chipContentColorOn(rawAccent),
 +                MaterialTheme.motionScheme.fastEffectsSpec(),
 +                label = "content",
 +            )
 +            val progress = chipProgressFor(event)
++            val secondaryEvent =
++                if (centered) {
++                    chipState.allEvents.firstOrNull {
++                        it.id != event.id && it !is IslandEvent.Notification
++                    } ?: chipState.allEvents.firstOrNull { it.id != event.id }
++                } else {
++                    null
++                }
++            val pillBg = if (centered) IslandObsidian else accent
++            val maxPillWidth =
++                when {
++                    centered && secondaryEvent != null -> 160.dp
++                    centered -> 192.dp
++                    else -> 144.dp
++                }
++            val pillBorderModifier =
++                if (centered) {
++                    Modifier.border(
++                        width = 1.dp,
++                        brush =
++                            Brush.horizontalGradient(
++                                colors =
++                                    listOf(
++                                        accent.copy(alpha = 0.65f),
++                                        Color.White.copy(alpha = 0.24f),
++                                        accent.copy(alpha = 0.65f),
++                                    )
++                            ),
++                        shape = ChipShape,
++                    )
++                } else {
++                    Modifier
++                }
 +
 +            Box(
 +                modifier = Modifier.fillMaxHeight(),
 +                contentAlignment = Alignment.Center,
 +            ) {
-+                Box(
++                Row(
++                    horizontalArrangement = Arrangement.spacedBy(5.dp),
++                    verticalAlignment = Alignment.CenterVertically,
 +                    modifier =
 +                        Modifier.onGloballyPositioned { coords ->
 +                            val bounds = coords.screenBounds(anchorView)
@@ -6410,76 +6696,226 @@ index 0000000..986445d
 +                            }
 +                        },
 +                ) {
-+                    Row(
++                    Box(
 +                        modifier =
-+                            Modifier.height(ChipHeight)
-+                                .widthIn(max = 100.dp)
-+                                .then(chipVisibilityModifier)
-+                                .clip(ChipShape)
-+                                .background(accent)
-+                                .then(
-+                                    if (progress != null) {
-+                                        val trackColor = lerp(accent, contentColor, 0.2f)
-+                                        val fillColor = lerp(accent, contentColor, 0.6f)
-+                                        Modifier.drawWithContent {
-+                                            drawContent()
-+                                            val barH = 2.dp.toPx()
-+                                            val y = size.height - barH
-+                                            drawRect(
-+                                                trackColor,
-+                                                topLeft = Offset(0f, y),
-+                                                size = Size(size.width, barH),
-+                                            )
-+                                            drawRect(
-+                                                fillColor,
-+                                                topLeft = Offset(0f, y),
-+                                                size = Size(size.width * progress, barH),
-+                                            )
++                            Modifier.pointerInput(viewModel) {
++                                awaitEachGesture {
++                                    val down = awaitFirstDown(pass = PointerEventPass.Initial)
++                                    val startX = down.position.x
++                                    val startY = down.position.y
++                                    var dragging = false
++                                    var totalDx = 0f
++                                    var decided = false
++                                    while (true) {
++                                        val pointerEvent =
++                                            awaitPointerEvent(PointerEventPass.Initial)
++                                        val change = pointerEvent.changes.firstOrNull() ?: break
++                                        if (!change.pressed) {
++                                            if (dragging) {
++                                                change.consume()
++                                                if (totalDx > 0) viewModel.cyclePrev()
++                                                else viewModel.cycleNext()
++                                            } else if (!decided) {
++                                                change.consume()
++                                                val current = state?.event
++                                                if (current is IslandEvent.AospChip) {
++                                                    if (
++                                                        !viewModel.handleAospChipTap(
++                                                            current,
++                                                            SystemUiExpandable.fromSources(
++                                                                setOf(
++                                                                    expandableController
++                                                                        .transitionSource
++                                                                )
++                                                            ),
++                                                        )
++                                                    ) {
++                                                        viewModel.statusBarExpansion.toggle(
++                                                            boundsExpandable
++                                                        )
++                                                    }
++                                                } else {
++                                                    viewModel.statusBarExpansion.toggle(
++                                                        boundsExpandable
++                                                    )
++                                                }
++                                            }
++                                            break
 +                                        }
-+                                    } else Modifier
-+                                )
-+                                .padding(start = SpaceSm, end = SpaceMd),
-+                        verticalAlignment = Alignment.CenterVertically,
++                                        val dx = change.position.x - startX
++                                        val dy = change.position.y - startY
++                                        if (
++                                            !decided && (abs(dx) > touchSlop || abs(dy) > touchSlop)
++                                        ) {
++                                            if (abs(dx) >= abs(dy)) {
++                                                decided = true
++                                                dragging = true
++                                                totalDx = dx
++                                                change.consume()
++                                            } else {
++                                                decided = true
++                                                break
++                                            }
++                                        } else if (dragging) {
++                                            totalDx = dx
++                                            change.consume()
++                                        }
++                                    }
++                                }
++                            }
 +                    ) {
-+                        if (carrierName != null) {
-+                            Text(
-+                                text = carrierName,
-+                                style = MaterialTheme.typography.labelSmall,
-+                                color = contentColor.copy(alpha = AlphaSecondary),
-+                                maxLines = 1,
-+                                softWrap = false,
-+                                overflow = TextOverflow.Ellipsis,
-+                                modifier = Modifier.widthIn(max = 56.dp),
-+                            )
-+                            Text(
-+                                text = " · ",
-+                                style = MaterialTheme.typography.labelSmall,
-+                                color = contentColor.copy(alpha = AlphaTertiary),
-+                            )
-+                        }
-+                        ChipEventSceneContent(
-+                            event = event,
-+                            isAlert = isAlert,
-+                            chipState = chipState,
-+                            contentColor = contentColor,
-+                            accent = accent,
-+                            chipTextMaxWidth = chipTextMaxWidth,
-+                            modifier = Modifier.weight(1f, fill = false),
-+                        )
-+                    }
-+                    if (event is IslandEvent.AospChip) {
-+                        Expandable(
-+                            controller = expandableController,
-+                            modifier = Modifier.matchParentSize().graphicsLayer { alpha = 0f },
-+                            onClick = null,
-+                            useModifierBasedImplementation = StatusBarChipsReturnAnimations.isEnabled,
-+                            defaultMinSize = false,
++                        Row(
++                            modifier =
++                                Modifier.height(ChipHeight)
++                                    .widthIn(max = maxPillWidth)
++                                    .animateContentSize(
++                                        spring(dampingRatio = 0.72f, stiffness = 420f)
++                                    )
++                                    .then(chipVisibilityModifier)
++                                    .then(
++                                        if (centered) Modifier.shadow(4.dp, ChipShape)
++                                        else Modifier
++                                    )
++                                    .clip(ChipShape)
++                                    .background(pillBg)
++                                    .then(pillBorderModifier)
++                                    .then(
++                                        if (progress != null) {
++                                            val trackColor =
++                                                if (centered) accent.copy(alpha = 0.28f)
++                                                else lerp(accent, contentColor, 0.2f)
++                                            val fillColor =
++                                                if (centered) accent
++                                                else lerp(accent, contentColor, 0.6f)
++                                            Modifier.drawWithContent {
++                                                drawContent()
++                                                val barH = 2.dp.toPx()
++                                                val y = size.height - barH
++                                                drawRect(
++                                                    trackColor,
++                                                    topLeft = Offset(0f, y),
++                                                    size = Size(size.width, barH),
++                                                )
++                                                drawRect(
++                                                    fillColor,
++                                                    topLeft = Offset(0f, y),
++                                                    size = Size(size.width * progress, barH),
++                                                )
++                                            }
++                                        } else Modifier
++                                    )
++                                    .padding(start = SpaceSm, end = SpaceMd),
++                            verticalAlignment = Alignment.CenterVertically,
 +                        ) {
-+                            Box(Modifier.fillMaxSize())
++                            if (carrierName != null) {
++                                Text(
++                                    text = carrierName,
++                                    style = MaterialTheme.typography.labelSmall,
++                                    color = contentColor.copy(alpha = AlphaSecondary),
++                                    maxLines = 1,
++                                    softWrap = false,
++                                    overflow = TextOverflow.Ellipsis,
++                                    modifier = Modifier.widthIn(max = 56.dp),
++                                )
++                                Text(
++                                    text = " · ",
++                                    style = MaterialTheme.typography.labelSmall,
++                                    color = contentColor.copy(alpha = AlphaTertiary),
++                                )
++                            }
++                            ChipEventSceneContent(
++                                event = event,
++                                isAlert = isAlert,
++                                chipState = chipState,
++                                contentColor = contentColor,
++                                accent = accent,
++                                chipTextMaxWidth = chipTextMaxWidth,
++                                modifier = Modifier.weight(1f, fill = false),
++                            )
++                            if (event is IslandEvent.Media && event.isPlaying) {
++                                Spacer(Modifier.width(SpaceXs))
++                                MiniEqualizerBars(color = if (centered) accent else contentColor)
++                            }
++                        }
++                        if (event is IslandEvent.AospChip) {
++                            Expandable(
++                                controller = expandableController,
++                                modifier = Modifier.matchParentSize().graphicsLayer { alpha = 0f },
++                                onClick = null,
++                                useModifierBasedImplementation =
++                                    StatusBarChipsReturnAnimations.isEnabled,
++                                defaultMinSize = false,
++                            ) {
++                                Box(Modifier.fillMaxSize())
++                            }
++                        }
++                    }
++
++                    if (secondaryEvent != null) {
++                        val secondaryAccent = chipAccentColorFor(secondaryEvent)
++                        Box(
++                            contentAlignment = Alignment.Center,
++                            modifier =
++                                Modifier.size(ChipHeight)
++                                    .shadow(4.dp, CircleShape)
++                                    .clip(CircleShape)
++                                    .background(IslandObsidian)
++                                    .border(
++                                        1.dp,
++                                        secondaryAccent.copy(alpha = 0.72f),
++                                        CircleShape,
++                                    )
++                                    .clickable {
++                                        viewModel.pinEvent(secondaryEvent)
++                                        viewModel.statusBarExpansion.expand(boundsExpandable)
++                                    },
++                        ) {
++                            PillEventIcon(secondaryEvent, tint = Color.White, animated = false)
 +                        }
 +                    }
 +                }
 +            }
++        }
++    }
++}
++
++@Composable
++private fun MiniEqualizerBars(color: Color) {
++    val transition = rememberInfiniteTransition(label = "mini_eq")
++    val h1 by
++        transition.animateFloat(
++            initialValue = 0.35f,
++            targetValue = 1.0f,
++            animationSpec = infiniteRepeatable(tween(420), RepeatMode.Reverse),
++            label = "eq1",
++        )
++    val h2 by
++        transition.animateFloat(
++            initialValue = 0.9f,
++            targetValue = 0.25f,
++            animationSpec = infiniteRepeatable(tween(520), RepeatMode.Reverse),
++            label = "eq2",
++        )
++    val h3 by
++        transition.animateFloat(
++            initialValue = 0.45f,
++            targetValue = 0.95f,
++            animationSpec = infiniteRepeatable(tween(360), RepeatMode.Reverse),
++            label = "eq3",
++        )
++    Row(
++        horizontalArrangement = Arrangement.spacedBy(1.5.dp),
++        verticalAlignment = Alignment.CenterVertically,
++        modifier = Modifier.height(12.dp),
++    ) {
++        listOf(h1, h2, h3).forEach { frac ->
++            Box(
++                modifier =
++                    Modifier.width(2.dp)
++                        .height((10f * frac).dp.coerceAtLeast(3.dp))
++                        .clip(CircleShape)
++                        .background(color)
++            )
 +        }
 +    }
 +}
@@ -6766,7 +7202,7 @@ index 0000000..986445d
 +}
 diff --git a/packages/SystemUI/src/com/android/systemui/axdynamicbar/ui/compose/AxDynamicBarKeyguardChip.kt b/packages/SystemUI/src/com/android/systemui/axdynamicbar/ui/compose/AxDynamicBarKeyguardChip.kt
 new file mode 100644
-index 0000000..840e61c
+index 00000000..840e61c2
 --- /dev/null
 +++ b/packages/SystemUI/src/com/android/systemui/axdynamicbar/ui/compose/AxDynamicBarKeyguardChip.kt
 @@ -0,0 +1,1162 @@
@@ -7934,7 +8370,7 @@ index 0000000..840e61c
 +}
 diff --git a/packages/SystemUI/src/com/android/systemui/axdynamicbar/ui/compose/AxDynamicBarNowBar.kt b/packages/SystemUI/src/com/android/systemui/axdynamicbar/ui/compose/AxDynamicBarNowBar.kt
 new file mode 100644
-index 0000000..0acff1c
+index 00000000..0acff1cc
 --- /dev/null
 +++ b/packages/SystemUI/src/com/android/systemui/axdynamicbar/ui/compose/AxDynamicBarNowBar.kt
 @@ -0,0 +1,423 @@
@@ -8363,7 +8799,7 @@ index 0000000..0acff1c
 +}
 diff --git a/packages/SystemUI/src/com/android/systemui/axdynamicbar/ui/compose/AxDynamicBarTransitionAnchor.kt b/packages/SystemUI/src/com/android/systemui/axdynamicbar/ui/compose/AxDynamicBarTransitionAnchor.kt
 new file mode 100644
-index 0000000..3370671
+index 00000000..33706712
 --- /dev/null
 +++ b/packages/SystemUI/src/com/android/systemui/axdynamicbar/ui/compose/AxDynamicBarTransitionAnchor.kt
 @@ -0,0 +1,128 @@
@@ -8497,7 +8933,7 @@ index 0000000..3370671
 +}
 diff --git a/packages/SystemUI/src/com/android/systemui/axdynamicbar/ui/compose/ExpandedAlertContent.kt b/packages/SystemUI/src/com/android/systemui/axdynamicbar/ui/compose/ExpandedAlertContent.kt
 new file mode 100644
-index 0000000..323df10
+index 00000000..323df100
 --- /dev/null
 +++ b/packages/SystemUI/src/com/android/systemui/axdynamicbar/ui/compose/ExpandedAlertContent.kt
 @@ -0,0 +1,108 @@
@@ -8611,7 +9047,7 @@ index 0000000..323df10
 +}
 diff --git a/packages/SystemUI/src/com/android/systemui/axdynamicbar/ui/compose/ExpandedAppHistoryContent.kt b/packages/SystemUI/src/com/android/systemui/axdynamicbar/ui/compose/ExpandedAppHistoryContent.kt
 new file mode 100644
-index 0000000..37f0eaf
+index 00000000..37f0eaf8
 --- /dev/null
 +++ b/packages/SystemUI/src/com/android/systemui/axdynamicbar/ui/compose/ExpandedAppHistoryContent.kt
 @@ -0,0 +1,140 @@
@@ -8757,7 +9193,7 @@ index 0000000..37f0eaf
 +
 diff --git a/packages/SystemUI/src/com/android/systemui/axdynamicbar/ui/compose/ExpandedClipboardContent.kt b/packages/SystemUI/src/com/android/systemui/axdynamicbar/ui/compose/ExpandedClipboardContent.kt
 new file mode 100644
-index 0000000..6ad068c
+index 00000000..6ad068ce
 --- /dev/null
 +++ b/packages/SystemUI/src/com/android/systemui/axdynamicbar/ui/compose/ExpandedClipboardContent.kt
 @@ -0,0 +1,294 @@
@@ -9057,10 +9493,10 @@ index 0000000..6ad068c
 +}
 diff --git a/packages/SystemUI/src/com/android/systemui/axdynamicbar/ui/compose/ExpandedIslandContent.kt b/packages/SystemUI/src/com/android/systemui/axdynamicbar/ui/compose/ExpandedIslandContent.kt
 new file mode 100644
-index 0000000..209e216
+index 00000000..bac3ef11
 --- /dev/null
 +++ b/packages/SystemUI/src/com/android/systemui/axdynamicbar/ui/compose/ExpandedIslandContent.kt
-@@ -0,0 +1,437 @@
+@@ -0,0 +1,466 @@
 +package com.android.systemui.axdynamicbar.ui.compose
 +
 +import androidx.compose.animation.core.FastOutSlowInEasing
@@ -9093,6 +9529,8 @@ index 0000000..209e216
 +import androidx.compose.runtime.remember
 +import androidx.compose.ui.Modifier
 +import androidx.compose.ui.draw.clip
++import androidx.compose.ui.graphics.Brush
++import androidx.compose.ui.graphics.Color
 +import androidx.compose.ui.res.stringResource
 +import androidx.compose.ui.unit.IntOffset
 +import androidx.compose.ui.unit.dp
@@ -9480,12 +9918,39 @@ index 0000000..209e216
 +
 +@Composable
 +internal fun PrimaryCard(content: @Composable () -> Unit) {
++    val frosted = isFrostedGlassActive()
++    val cardBg =
++        if (frosted) MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.74f)
++        else MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.96f)
++    val borderBrush =
++        if (frosted) {
++            Brush.verticalGradient(
++                colors =
++                    listOf(
++                        Color.White.copy(alpha = 0.28f),
++                        MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.14f),
++                    )
++            )
++        } else {
++            CardBorderBrush
++        }
 +    Box(
 +        modifier =
 +            Modifier.fillMaxWidth()
 +                .clip(ShapeCard)
-+                .background(CardBg)
-+                .border(1.dp, CardBorderBrush, ShapeCard)
++                .background(cardBg)
++                .then(
++                    if (frosted) {
++                        Modifier.background(
++                            Brush.verticalGradient(
++                                colors = listOf(Color.White.copy(alpha = 0.12f), Color.Transparent)
++                            )
++                        )
++                    } else {
++                        Modifier
++                    }
++                )
++                .border(1.dp, borderBrush, ShapeCard)
 +                .padding(SpaceXxl)
 +    ) {
 +        content()
@@ -9500,7 +9965,7 @@ index 0000000..209e216
 +}
 diff --git a/packages/SystemUI/src/com/android/systemui/axdynamicbar/ui/compose/ExpandedMediaContent.kt b/packages/SystemUI/src/com/android/systemui/axdynamicbar/ui/compose/ExpandedMediaContent.kt
 new file mode 100644
-index 0000000..828edcf
+index 00000000..828edcf0
 --- /dev/null
 +++ b/packages/SystemUI/src/com/android/systemui/axdynamicbar/ui/compose/ExpandedMediaContent.kt
 @@ -0,0 +1,356 @@
@@ -9862,10 +10327,10 @@ index 0000000..828edcf
 +}
 diff --git a/packages/SystemUI/src/com/android/systemui/axdynamicbar/ui/compose/ExpandedNotificationContent.kt b/packages/SystemUI/src/com/android/systemui/axdynamicbar/ui/compose/ExpandedNotificationContent.kt
 new file mode 100644
-index 0000000..62de66a
+index 00000000..213c4cdc
 --- /dev/null
 +++ b/packages/SystemUI/src/com/android/systemui/axdynamicbar/ui/compose/ExpandedNotificationContent.kt
-@@ -0,0 +1,571 @@
+@@ -0,0 +1,635 @@
 +/*
 + * Copyright 2025-2026 AxionOS
 + *
@@ -9885,12 +10350,16 @@ index 0000000..62de66a
 +package com.android.systemui.axdynamicbar.ui.compose
 +
 +import android.app.Notification
++import android.content.ClipData
++import android.content.ClipboardManager
 +import android.content.Context
 +import android.service.notification.StatusBarNotification
 +import android.util.Log
 +import android.util.Size
++import android.view.HapticFeedbackConstants
 +import android.widget.FrameLayout
 +import android.widget.RemoteViews
++import android.widget.Toast
 +import androidx.compose.animation.AnimatedVisibility
 +import androidx.compose.animation.expandVertically
 +import androidx.compose.animation.fadeIn
@@ -9898,6 +10367,7 @@ index 0000000..62de66a
 +import androidx.compose.animation.shrinkVertically
 +import androidx.compose.foundation.Image
 +import androidx.compose.foundation.background
++import androidx.compose.foundation.border
 +import androidx.compose.foundation.clickable
 +import androidx.compose.foundation.layout.Arrangement
 +import androidx.compose.foundation.layout.Box
@@ -9912,9 +10382,11 @@ index 0000000..62de66a
 +import androidx.compose.foundation.layout.width
 +import androidx.compose.material.icons.Icons
 +import androidx.compose.material.icons.filled.Close
++import androidx.compose.material.icons.filled.ContentCopy
 +import androidx.compose.material.icons.filled.ExpandLess
 +import androidx.compose.material.icons.filled.ExpandMore
 +import androidx.compose.material.icons.filled.Notifications
++import androidx.compose.material.icons.filled.VpnKey
 +import androidx.compose.material3.Icon
 +import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 +import androidx.compose.material3.LinearWavyProgressIndicator
@@ -9929,10 +10401,14 @@ index 0000000..62de66a
 +import androidx.compose.ui.Modifier
 +import androidx.compose.ui.draw.clip
 +import androidx.compose.ui.platform.LocalContext
++import androidx.compose.ui.platform.LocalView
 +import androidx.compose.ui.res.stringResource
++import androidx.compose.ui.text.font.FontFamily
++import androidx.compose.ui.text.font.FontWeight
 +import androidx.compose.ui.text.style.TextOverflow
 +import androidx.compose.ui.unit.Dp
 +import androidx.compose.ui.unit.dp
++import androidx.compose.ui.unit.sp
 +import androidx.compose.ui.viewinterop.AndroidView
 +import com.android.systemui.axdynamicbar.model.IslandEvent
 +import com.android.systemui.axdynamicbar.shared.IslandActions
@@ -9945,7 +10421,9 @@ index 0000000..62de66a
 +    interactor: IslandActions,
 +) {
 +    val context = LocalContext.current
-+    val accent = BlueAccent
++    val view = LocalView.current
++    val otpCode = event.otpCode
++    val accent = if (otpCode != null) MintAccent else BlueAccent
 +    val hasProgress = event.progress >= 0 || event.isProgressIndeterminate
 +    val hasCustomContent =
 +        event.sbn.isOngoing &&
@@ -9997,6 +10475,55 @@ index 0000000..62de66a
 +                    bitmap = it.toScaledBitmap(SizeIconSm),
 +                    contentDescription = null,
 +                    modifier = Modifier.size(SizeIconSm).clip(ShapeSm),
++                )
++            }
++        }
++
++        if (otpCode != null) {
++            Row(
++                modifier = Modifier.fillMaxWidth()
++                    .clip(ShapeLg)
++                    .background(MintAccent.copy(alpha = 0.14f))
++                    .border(1.dp, MintAccent.copy(alpha = 0.45f), ShapeLg)
++                    .padding(horizontal = SpaceLg, vertical = SpaceMd),
++                verticalAlignment = Alignment.CenterVertically,
++                horizontalArrangement = Arrangement.spacedBy(SpaceMd),
++            ) {
++                Icon(
++                    Icons.Filled.VpnKey,
++                    contentDescription = null,
++                    tint = MintAccent,
++                    modifier = Modifier.size(SizeIconSm),
++                )
++                Text(
++                    text = otpCode,
++                    color = OnCardText,
++                    style = MaterialTheme.typography.headlineSmall.copy(
++                        fontFamily = FontFamily.Monospace,
++                        fontWeight = FontWeight.Bold,
++                        letterSpacing = 2.sp,
++                    ),
++                    maxLines = 1,
++                    modifier = Modifier.weight(1f),
++                )
++                ActionChip(
++                    label = stringResource(R.string.ax_dynamic_bar_copy_otp),
++                    icon = Icons.Filled.ContentCopy,
++                    color = ChipContentDark,
++                    bg = MintAccent,
++                    onClick = {
++                        context.getSystemService(ClipboardManager::class.java)
++                            ?.setPrimaryClip(ClipData.newPlainText("OTP", otpCode))
++                        view.performHapticFeedback(HapticFeedbackConstants.CONFIRM)
++                        Toast.makeText(
++                            context,
++                            R.string.ax_dynamic_bar_otp_copied,
++                            Toast.LENGTH_SHORT,
++                        ).show()
++                        interactor.onNotificationInteraction(event.id)
++                        interactor.dismissEvent(event)
++                        interactor.collapseIsland()
++                    },
 +                )
 +            }
 +        }
@@ -10293,7 +10820,9 @@ index 0000000..62de66a
 +    onDismiss: () -> Unit,
 +) {
 +    val context = LocalContext.current
-+    val accent = BlueAccent
++    val view = LocalView.current
++    val otpCode = event.otpCode
++    val accent = if (otpCode != null) MintAccent else BlueAccent
 +    var childExpanded by remember { mutableStateOf(false) }
 +
 +    MagneticSwipeToDismiss(onDismiss = onDismiss) {
@@ -10439,7 +10968,7 @@ index 0000000..62de66a
 +}
 diff --git a/packages/SystemUI/src/com/android/systemui/axdynamicbar/ui/compose/ExpandedNowPlayingContent.kt b/packages/SystemUI/src/com/android/systemui/axdynamicbar/ui/compose/ExpandedNowPlayingContent.kt
 new file mode 100644
-index 0000000..28f4ad5
+index 00000000..28f4ad5a
 --- /dev/null
 +++ b/packages/SystemUI/src/com/android/systemui/axdynamicbar/ui/compose/ExpandedNowPlayingContent.kt
 @@ -0,0 +1,102 @@
@@ -10547,32 +11076,39 @@ index 0000000..28f4ad5
 +}
 diff --git a/packages/SystemUI/src/com/android/systemui/axdynamicbar/ui/compose/ExpandedOngoingContent.kt b/packages/SystemUI/src/com/android/systemui/axdynamicbar/ui/compose/ExpandedOngoingContent.kt
 new file mode 100644
-index 0000000..645a4d4
+index 00000000..ce5e430f
 --- /dev/null
 +++ b/packages/SystemUI/src/com/android/systemui/axdynamicbar/ui/compose/ExpandedOngoingContent.kt
-@@ -0,0 +1,265 @@
+@@ -0,0 +1,396 @@
 +package com.android.systemui.axdynamicbar.ui.compose
 +
 +import android.app.Notification
 +import android.content.Context
++import android.graphics.drawable.Drawable
 +import android.service.notification.StatusBarNotification
 +import android.view.View
 +import android.view.ViewGroup
 +import android.widget.Button
 +import android.widget.FrameLayout
 +import android.widget.RemoteViews
++import androidx.compose.foundation.Canvas
 +import androidx.compose.foundation.Image
 +import androidx.compose.foundation.background
++import androidx.compose.foundation.border
 +import androidx.compose.foundation.layout.Arrangement
 +import androidx.compose.foundation.layout.Box
++import androidx.compose.foundation.layout.BoxWithConstraints
 +import androidx.compose.foundation.layout.Column
 +import androidx.compose.foundation.layout.Row
 +import androidx.compose.foundation.layout.RowScope
 +import androidx.compose.foundation.layout.Spacer
 +import androidx.compose.foundation.layout.fillMaxWidth
++import androidx.compose.foundation.layout.height
++import androidx.compose.foundation.layout.offset
 +import androidx.compose.foundation.layout.padding
 +import androidx.compose.foundation.layout.size
 +import androidx.compose.foundation.layout.width
++import androidx.compose.foundation.shape.CircleShape
 +import androidx.compose.material.icons.Icons
 +import androidx.compose.material.icons.filled.Cast
 +import androidx.compose.material3.Icon
@@ -10589,6 +11125,9 @@ index 0000000..645a4d4
 +import androidx.compose.ui.Alignment
 +import androidx.compose.ui.Modifier
 +import androidx.compose.ui.draw.clip
++import androidx.compose.ui.geometry.CornerRadius
++import androidx.compose.ui.geometry.Offset
++import androidx.compose.ui.geometry.Size
 +import androidx.compose.ui.graphics.Color
 +import androidx.compose.ui.layout.ContentScale
 +import androidx.compose.ui.text.style.TextOverflow
@@ -10709,8 +11248,120 @@ index 0000000..645a4d4
 +    event: IslandEvent.PromotedOngoing,
 +    interactor: IslandActions,
 +) {
-+    val sbn = event.sbn
-+    SbnContentView(sbn, fallback = { PromotedOngoingFallback(event, interactor) })
++    val hasRichLiveData =
++        event.progressSegments.isNotEmpty() ||
++            event.trackerIcon != null ||
++            event.metricText.isNotEmpty()
++    if (hasRichLiveData) {
++        PromotedOngoingFallback(event, interactor)
++    } else {
++        SbnContentView(event.sbn, fallback = { PromotedOngoingFallback(event, interactor) })
++    }
++}
++
++@Composable
++private fun SegmentedLiveProgressBar(
++    progress: Float,
++    segments: List<IslandEvent.ProgressSegmentData>,
++    points: List<IslandEvent.ProgressPointData>,
++    trackerIcon: Drawable?,
++    accent: Color,
++) {
++    val clamped = progress.coerceIn(0f, 1f)
++    val totalLength = segments.sumOf { it.length.coerceAtLeast(1) }.coerceAtLeast(1)
++    BoxWithConstraints(
++        modifier = Modifier.fillMaxWidth().height(24.dp),
++        contentAlignment = Alignment.CenterStart,
++    ) {
++        val barWidth = maxWidth
++        Canvas(modifier = Modifier.fillMaxWidth().height(24.dp)) {
++            val trackH = 6.dp.toPx()
++            val y = (size.height - trackH) / 2f
++            val gap = 3.dp.toPx()
++            val activeX = size.width * clamped
++
++            if (segments.isEmpty()) {
++                drawRoundRect(
++                    color = accent.copy(alpha = 0.22f),
++                    topLeft = Offset(0f, y),
++                    size = Size(size.width, trackH),
++                    cornerRadius = CornerRadius(trackH / 2f, trackH / 2f),
++                )
++                drawRoundRect(
++                    color = accent,
++                    topLeft = Offset(0f, y),
++                    size = Size(activeX, trackH),
++                    cornerRadius = CornerRadius(trackH / 2f, trackH / 2f),
++                )
++            } else {
++                var cursor = 0f
++                val totalGap = gap * (segments.size - 1).coerceAtLeast(0)
++                val usableW = (size.width - totalGap).coerceAtLeast(1f)
++                segments.forEachIndexed { idx, seg ->
++                    val segW = usableW * (seg.length.coerceAtLeast(1).toFloat() / totalLength.toFloat())
++                    val segColor =
++                        if (seg.color != 0 && seg.color != android.graphics.Color.TRANSPARENT)
++                            Color(seg.color)
++                        else accent
++                    drawRoundRect(
++                        color = segColor.copy(alpha = 0.25f),
++                        topLeft = Offset(cursor, y),
++                        size = Size(segW, trackH),
++                        cornerRadius = CornerRadius(trackH / 2f, trackH / 2f),
++                    )
++                    val filled = (activeX - cursor).coerceIn(0f, segW)
++                    if (filled > 0f) {
++                        drawRoundRect(
++                            color = segColor,
++                            topLeft = Offset(cursor, y),
++                            size = Size(filled, trackH),
++                            cornerRadius = CornerRadius(trackH / 2f, trackH / 2f),
++                        )
++                    }
++                    cursor += segW + if (idx < segments.lastIndex) gap else 0f
++                }
++            }
++
++            points.forEach { pt ->
++                val frac = (pt.position.toFloat() / totalLength.toFloat()).coerceIn(0f, 1f)
++                val px = size.width * frac
++                val ptColor =
++                    if (pt.color != 0 && pt.color != android.graphics.Color.TRANSPARENT)
++                        Color(pt.color)
++                    else Color.White
++                drawCircle(
++                    color = ptColor,
++                    radius = 4.dp.toPx(),
++                    center = Offset(px, size.height / 2f),
++                )
++            }
++        }
++
++        val thumbSize = 20.dp
++        val thumbOffset = ((barWidth - thumbSize) * clamped).coerceAtLeast(0.dp)
++        if (trackerIcon != null) {
++            Image(
++                bitmap = trackerIcon.toScaledBitmap(thumbSize),
++                contentDescription = null,
++                modifier = Modifier
++                    .offset(x = thumbOffset)
++                    .size(thumbSize)
++                    .clip(CircleShape)
++                    .background(Color.Black.copy(alpha = 0.7f))
++                    .border(1.5.dp, Color.White, CircleShape),
++                contentScale = ContentScale.Crop,
++            )
++        } else {
++            Box(
++                modifier = Modifier
++                    .offset(x = thumbOffset)
++                    .size(14.dp)
++                    .clip(CircleShape)
++                    .background(accent)
++                    .border(2.dp, Color.White, CircleShape),
++            )
++        }
++    }
 +}
 +
 +@OptIn(ExperimentalMaterial3ExpressiveApi::class)
@@ -10739,12 +11390,21 @@ index 0000000..645a4d4
 +            if (event.text.isNotEmpty()) {
 +                Text(event.text, color = SubtleGray, style = MaterialTheme.typography.bodySmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
 +            }
-+            if (event.shortText.isNotEmpty()) {
-+                StatusChip(event.shortText, BlueAccent)
++            val badgeText = event.shortText.ifEmpty { event.metricText }
++            if (badgeText.isNotEmpty()) {
++                StatusChip(badgeText, BlueAccent)
 +            }
 +        },
 +        actions = {
-+            if (event.progress >= 0f || event.isIndeterminate) {
++            if (event.progressSegments.isNotEmpty() || event.trackerIcon != null) {
++                SegmentedLiveProgressBar(
++                    progress = if (event.progress >= 0f) event.progress else 0f,
++                    segments = event.progressSegments,
++                    points = event.progressPoints,
++                    trackerIcon = event.trackerIcon,
++                    accent = BlueAccent,
++                )
++            } else if (event.progress >= 0f || event.isIndeterminate) {
 +                LinearWavyProgressIndicator(
 +                    progress = { if (event.isIndeterminate) 0f else event.progress },
 +                    modifier = Modifier.fillMaxWidth(),
@@ -10818,7 +11478,7 @@ index 0000000..645a4d4
 +
 diff --git a/packages/SystemUI/src/com/android/systemui/axdynamicbar/ui/compose/ExpandedRecordingContent.kt b/packages/SystemUI/src/com/android/systemui/axdynamicbar/ui/compose/ExpandedRecordingContent.kt
 new file mode 100644
-index 0000000..8f43a67
+index 00000000..8f43a67b
 --- /dev/null
 +++ b/packages/SystemUI/src/com/android/systemui/axdynamicbar/ui/compose/ExpandedRecordingContent.kt
 @@ -0,0 +1,198 @@
@@ -11022,7 +11682,7 @@ index 0000000..8f43a67
 +
 diff --git a/packages/SystemUI/src/com/android/systemui/axdynamicbar/ui/compose/ExpandedSportsContent.kt b/packages/SystemUI/src/com/android/systemui/axdynamicbar/ui/compose/ExpandedSportsContent.kt
 new file mode 100644
-index 0000000..6155a32
+index 00000000..6155a329
 --- /dev/null
 +++ b/packages/SystemUI/src/com/android/systemui/axdynamicbar/ui/compose/ExpandedSportsContent.kt
 @@ -0,0 +1,284 @@
@@ -11312,7 +11972,7 @@ index 0000000..6155a32
 +}
 diff --git a/packages/SystemUI/src/com/android/systemui/axdynamicbar/ui/compose/ExpandedSystemContent.kt b/packages/SystemUI/src/com/android/systemui/axdynamicbar/ui/compose/ExpandedSystemContent.kt
 new file mode 100644
-index 0000000..4ff95f6
+index 00000000..4ff95f6c
 --- /dev/null
 +++ b/packages/SystemUI/src/com/android/systemui/axdynamicbar/ui/compose/ExpandedSystemContent.kt
 @@ -0,0 +1,376 @@
@@ -11694,7 +12354,7 @@ index 0000000..4ff95f6
 +}
 diff --git a/packages/SystemUI/src/com/android/systemui/axdynamicbar/ui/compose/ExpandedTimerContent.kt b/packages/SystemUI/src/com/android/systemui/axdynamicbar/ui/compose/ExpandedTimerContent.kt
 new file mode 100644
-index 0000000..b494aa6
+index 00000000..b494aa6d
 --- /dev/null
 +++ b/packages/SystemUI/src/com/android/systemui/axdynamicbar/ui/compose/ExpandedTimerContent.kt
 @@ -0,0 +1,311 @@
@@ -12011,7 +12671,7 @@ index 0000000..b494aa6
 +}
 diff --git a/packages/SystemUI/src/com/android/systemui/axdynamicbar/ui/compose/ExpandedTorchContent.kt b/packages/SystemUI/src/com/android/systemui/axdynamicbar/ui/compose/ExpandedTorchContent.kt
 new file mode 100644
-index 0000000..bd0b093
+index 00000000..bd0b0937
 --- /dev/null
 +++ b/packages/SystemUI/src/com/android/systemui/axdynamicbar/ui/compose/ExpandedTorchContent.kt
 @@ -0,0 +1,138 @@
@@ -12155,7 +12815,7 @@ index 0000000..bd0b093
 +
 diff --git a/packages/SystemUI/src/com/android/systemui/axdynamicbar/ui/compose/KeyguardExpandedContent.kt b/packages/SystemUI/src/com/android/systemui/axdynamicbar/ui/compose/KeyguardExpandedContent.kt
 new file mode 100644
-index 0000000..24a340d
+index 00000000..24a340dd
 --- /dev/null
 +++ b/packages/SystemUI/src/com/android/systemui/axdynamicbar/ui/compose/KeyguardExpandedContent.kt
 @@ -0,0 +1,823 @@
@@ -12984,7 +13644,7 @@ index 0000000..24a340d
 +}
 diff --git a/packages/SystemUI/src/com/android/systemui/axdynamicbar/ui/compose/MagneticSwipeToDismiss.kt b/packages/SystemUI/src/com/android/systemui/axdynamicbar/ui/compose/MagneticSwipeToDismiss.kt
 new file mode 100644
-index 0000000..02046d1
+index 00000000..02046d1b
 --- /dev/null
 +++ b/packages/SystemUI/src/com/android/systemui/axdynamicbar/ui/compose/MagneticSwipeToDismiss.kt
 @@ -0,0 +1,185 @@
@@ -13175,10 +13835,10 @@ index 0000000..02046d1
 +
 diff --git a/packages/SystemUI/src/com/android/systemui/axdynamicbar/ui/compose/PillIslandContent.kt b/packages/SystemUI/src/com/android/systemui/axdynamicbar/ui/compose/PillIslandContent.kt
 new file mode 100644
-index 0000000..c2319dc
+index 00000000..e0a37a1b
 --- /dev/null
 +++ b/packages/SystemUI/src/com/android/systemui/axdynamicbar/ui/compose/PillIslandContent.kt
-@@ -0,0 +1,1601 @@
+@@ -0,0 +1,1607 @@
 +package com.android.systemui.axdynamicbar.ui.compose
 +
 +import android.graphics.drawable.Drawable
@@ -14038,6 +14698,7 @@ index 0000000..c2319dc
 +    val color = overrideColor ?: BlueAccent
 +    val base = when {
 +        event.shortText.isNotEmpty() -> event.shortText
++        event.metricText.isNotEmpty() -> event.metricText
 +        event.title.isNotEmpty() -> event.title
 +        event.appName.isNotEmpty() -> event.appName
 +        else -> ""
@@ -14308,11 +14969,16 @@ index 0000000..c2319dc
 +        is IslandEvent.Clipboard ->
 +            MarqueeLabel(event.preview.ifEmpty { stringResource(R.string.ax_dynamic_bar_copied) }, overrideColor ?: IndigoAccent, modifier)
 +        is IslandEvent.Notification -> {
++            val otp = event.otpCode
 +            val name = event.title
-+            if (name != null) {
-+                MarqueeLabel(name, overrideColor ?: BlueAccent, modifier)
-+            } else {
-+                NotifBellBadge(modifier, notifCount)
++            when {
++                otp != null -> MarqueeLabel(
++                    stringResource(R.string.ax_dynamic_bar_otp_chip, otp),
++                    overrideColor ?: MintAccent,
++                    modifier,
++                )
++                name != null -> MarqueeLabel(name, overrideColor ?: BlueAccent, modifier)
++                else -> NotifBellBadge(modifier, notifCount)
 +            }
 +        }
 +        is IslandEvent.AppSwitch ->
@@ -14414,7 +15080,7 @@ index 0000000..c2319dc
 +        maxLines = 1,
 +        softWrap = false,
 +        overflow = TextOverflow.Clip,
-+        modifier = modifier.basicMarquee(iterations = 1),
++        modifier = modifier.basicMarquee(iterations = Int.MAX_VALUE),
 +    )
 +}
 +
@@ -14609,7 +15275,7 @@ index 0000000..c2319dc
 +        maxLines = 1,
 +        softWrap = false,
 +        overflow = TextOverflow.Clip,
-+        modifier = modifier.basicMarquee(iterations = 1),
++        modifier = modifier.basicMarquee(iterations = Int.MAX_VALUE),
 +    )
 +}
 +
@@ -14651,7 +15317,7 @@ index 0000000..c2319dc
 +            maxLines = 1,
 +            softWrap = false,
 +            overflow = TextOverflow.Clip,
-+            modifier = modifier.basicMarquee(iterations = 1),
++            modifier = modifier.basicMarquee(iterations = Int.MAX_VALUE),
 +        )
 +    } else {
 +        MarqueeLabel(event.deviceName.take(12), color, modifier)
@@ -14781,7 +15447,7 @@ index 0000000..c2319dc
 +    }
 +}
 diff --git a/packages/SystemUI/src/com/android/systemui/dagger/SystemUICoreStartableModule.kt b/packages/SystemUI/src/com/android/systemui/dagger/SystemUICoreStartableModule.kt
-index 6d2771c..721b822 100644
+index 6d2771cd..721b8221 100644
 --- a/packages/SystemUI/src/com/android/systemui/dagger/SystemUICoreStartableModule.kt
 +++ b/packages/SystemUI/src/com/android/systemui/dagger/SystemUICoreStartableModule.kt
 @@ -18,6 +18,10 @@ package com.android.systemui.dagger
@@ -14814,7 +15480,7 @@ index 6d2771c..721b822 100644
 +    ): OngoingActivityChipsRefiner
  }
 diff --git a/packages/SystemUI/src/com/android/systemui/keyguard/ui/view/layout/blueprints/DefaultKeyguardBlueprint.kt b/packages/SystemUI/src/com/android/systemui/keyguard/ui/view/layout/blueprints/DefaultKeyguardBlueprint.kt
-index 66e7f04..a2a9936 100644
+index 66e7f044..a2a99363 100644
 --- a/packages/SystemUI/src/com/android/systemui/keyguard/ui/view/layout/blueprints/DefaultKeyguardBlueprint.kt
 +++ b/packages/SystemUI/src/com/android/systemui/keyguard/ui/view/layout/blueprints/DefaultKeyguardBlueprint.kt
 @@ -30,6 +30,7 @@ import com.android.systemui.keyguard.ui.view.layout.sections.DefaultIndicationAr
@@ -14842,7 +15508,7 @@ index 66e7f04..a2a9936 100644
              defaultAmbientIndicationAreaSection.getOrNull(),
              defaultSettingsPopupMenuSection,
 diff --git a/packages/SystemUI/src/com/android/systemui/keyguard/ui/view/layout/blueprints/SplitShadeKeyguardBlueprint.kt b/packages/SystemUI/src/com/android/systemui/keyguard/ui/view/layout/blueprints/SplitShadeKeyguardBlueprint.kt
-index 2c05ca7..a746ef1 100644
+index 2c05ca73..a746ef11 100644
 --- a/packages/SystemUI/src/com/android/systemui/keyguard/ui/view/layout/blueprints/SplitShadeKeyguardBlueprint.kt
 +++ b/packages/SystemUI/src/com/android/systemui/keyguard/ui/view/layout/blueprints/SplitShadeKeyguardBlueprint.kt
 @@ -29,6 +29,7 @@ import com.android.systemui.keyguard.ui.view.layout.sections.DefaultDeviceEntryS
@@ -14871,7 +15537,7 @@ index 2c05ca7..a746ef1 100644
              defaultSettingsPopupMenuSection,
 diff --git a/packages/SystemUI/src/com/android/systemui/keyguard/ui/view/layout/sections/AxDynamicBarKeyguardChipSection.kt b/packages/SystemUI/src/com/android/systemui/keyguard/ui/view/layout/sections/AxDynamicBarKeyguardChipSection.kt
 new file mode 100644
-index 0000000..6966405
+index 00000000..6966405e
 --- /dev/null
 +++ b/packages/SystemUI/src/com/android/systemui/keyguard/ui/view/layout/sections/AxDynamicBarKeyguardChipSection.kt
 @@ -0,0 +1,278 @@
@@ -15153,8 +15819,69 @@ index 0000000..6966405
 +        constraintLayout.removeView(chipViewId)
 +    }
 +}
+diff --git a/packages/SystemUI/src/com/android/systemui/media/controls/ui/controller/KeyguardMediaController.kt b/packages/SystemUI/src/com/android/systemui/media/controls/ui/controller/KeyguardMediaController.kt
+index 7dc8b340..db6ca422 100644
+--- a/packages/SystemUI/src/com/android/systemui/media/controls/ui/controller/KeyguardMediaController.kt
++++ b/packages/SystemUI/src/com/android/systemui/media/controls/ui/controller/KeyguardMediaController.kt
+@@ -34,6 +34,7 @@ import androidx.compose.ui.graphics.graphicsLayer
+ import androidx.compose.ui.platform.ComposeView
+ import androidx.lifecycle.Lifecycle
+ import com.android.systemui.Dumpable
++import com.android.systemui.axdynamicbar.domain.AxDynamicBarSettings
+ import com.android.systemui.classifier.Classifier
+ import com.android.systemui.dagger.SysUISingleton
+ import com.android.systemui.dagger.qualifiers.Application
+@@ -107,6 +108,7 @@ constructor(
+     private val mediaCarouselInteractor: MediaCarouselInteractor,
+     private val falsingSystem: MediaFalsingSystem,
+     private val secureSettings: SecureSettings,
++    private val axDynamicBarSettings: AxDynamicBarSettings,
+ ) : Dumpable {
+     private var lastUsedStatusBarState = -1
+ 
+@@ -129,6 +131,12 @@ constructor(
+             }
+         }
+ 
++    private val isSuppressedByDynamicBar: Boolean
++        get() =
++            axDynamicBarSettings.isEnabled.value &&
++                axDynamicBarSettings.isKeyguardEnabled.value &&
++                axDynamicBarSettings.isKeyguardHideMediaPlayer.value
++
+     private var allowMediaPlayerOnLockScreen = true
+     private val _isMediaVisibleOnLockscreen = mutableStateOf(false)
+     private var isMediaVisibleOnLockscreen: Boolean
+@@ -171,6 +179,17 @@ constructor(
+                     .collect { isMediaVisibleOnLockscreen = it }
+             }
+         }
++        applicationScope.launch {
++            combine(
++                    axDynamicBarSettings.isEnabled,
++                    axDynamicBarSettings.isKeyguardEnabled,
++                    axDynamicBarSettings.isKeyguardHideMediaPlayer,
++                ) { enabled, keyguardEnabled, hideMedia ->
++                    enabled && keyguardEnabled && hideMedia
++                }
++                .distinctUntilChanged()
++                .collect { refreshMediaPosition(reason = "AxDynamicBarSettings changed") }
++        }
+         statusBarStateController.addCallback(
+             object : StatusBarStateController.StateListener {
+                 override fun onStateChanged(newState: Int) {
+@@ -383,7 +402,8 @@ constructor(
+             isMediaHostVisible &&
+                 isBypassNotEnabled &&
+                 keyguardOrUserSwitcher &&
+-                shouldBeVisibleForSplitShade
++                shouldBeVisibleForSplitShade &&
++                !isSuppressedByDynamicBar
+         logger.logRefreshMediaPosition(
+             reason = reason,
+             visible = visible,
 diff --git a/packages/SystemUI/src/com/android/systemui/statusbar/KeyguardIndicationController.java b/packages/SystemUI/src/com/android/systemui/statusbar/KeyguardIndicationController.java
-index d1caf68..84bd297 100644
+index d1caf68f..84bd297e 100644
 --- a/packages/SystemUI/src/com/android/systemui/statusbar/KeyguardIndicationController.java
 +++ b/packages/SystemUI/src/com/android/systemui/statusbar/KeyguardIndicationController.java
 @@ -214,6 +214,7 @@ public class KeyguardIndicationController {
@@ -15311,7 +16038,7 @@ index d1caf68..84bd297 100644
       * Sets the visibility of keyguard bottom area, and if the indications are updatable.
       *
 diff --git a/packages/SystemUI/src/com/android/systemui/statusbar/phone/KeyguardIndicationTextView.java b/packages/SystemUI/src/com/android/systemui/statusbar/phone/KeyguardIndicationTextView.java
-index 6702f58..5c4c48e 100644
+index 6702f588..5c4c48ed 100644
 --- a/packages/SystemUI/src/com/android/systemui/statusbar/phone/KeyguardIndicationTextView.java
 +++ b/packages/SystemUI/src/com/android/systemui/statusbar/phone/KeyguardIndicationTextView.java
 @@ -54,11 +54,28 @@ public class KeyguardIndicationTextView extends DoubleShadowTextView {
@@ -15344,7 +16071,7 @@ index 6702f58..5c4c48e 100644
          super(context);
      }
 diff --git a/packages/SystemUI/src/com/android/systemui/statusbar/phone/KeyguardStatusBarView.java b/packages/SystemUI/src/com/android/systemui/statusbar/phone/KeyguardStatusBarView.java
-index 3fb2fdb..e79e234 100644
+index 3fb2fdb1..e79e234b 100644
 --- a/packages/SystemUI/src/com/android/systemui/statusbar/phone/KeyguardStatusBarView.java
 +++ b/packages/SystemUI/src/com/android/systemui/statusbar/phone/KeyguardStatusBarView.java
 @@ -251,6 +251,11 @@ public class KeyguardStatusBarView extends RelativeLayout {
@@ -15360,7 +16087,7 @@ index 3fb2fdb..e79e234 100644
          Resources res = getResources();
          mSystemIconsSwitcherHiddenExpandedMargin = res.getDimensionPixelSize(
 diff --git a/packages/SystemUI/src/com/android/systemui/statusbar/phone/KeyguardStatusBarViewController.java b/packages/SystemUI/src/com/android/systemui/statusbar/phone/KeyguardStatusBarViewController.java
-index 22f7d94..164842a 100644
+index 22f7d946..164842ae 100644
 --- a/packages/SystemUI/src/com/android/systemui/statusbar/phone/KeyguardStatusBarViewController.java
 +++ b/packages/SystemUI/src/com/android/systemui/statusbar/phone/KeyguardStatusBarViewController.java
 @@ -89,6 +89,7 @@ import com.android.systemui.statusbar.pipeline.battery.ui.viewmodel.BatteryViewM
@@ -15417,7 +16144,7 @@ index 22f7d94..164842a 100644
              if (!SceneContainerFlag.isEnabled()) {
                  mBatteryComposeView = createAndBindComposeBattery();
 diff --git a/packages/SystemUI/src/com/android/systemui/statusbar/pipeline/shared/ui/composable/StatusBarRoot.kt b/packages/SystemUI/src/com/android/systemui/statusbar/pipeline/shared/ui/composable/StatusBarRoot.kt
-index 73919f6..875d351 100644
+index 73919f65..453eb006 100644
 --- a/packages/SystemUI/src/com/android/systemui/statusbar/pipeline/shared/ui/composable/StatusBarRoot.kt
 +++ b/packages/SystemUI/src/com/android/systemui/statusbar/pipeline/shared/ui/composable/StatusBarRoot.kt
 @@ -52,6 +52,7 @@ import androidx.compose.runtime.CompositionLocalProvider
@@ -15428,16 +16155,17 @@ index 73919f6..875d351 100644
  import androidx.compose.runtime.getValue
  import androidx.compose.runtime.mutableFloatStateOf
  import androidx.compose.runtime.mutableIntStateOf
-@@ -122,6 +123,8 @@ import com.android.systemui.plugins.DarkIconDispatcher
+@@ -122,6 +123,9 @@ import com.android.systemui.plugins.DarkIconDispatcher
  import com.android.systemui.res.R
  import com.android.systemui.scene.ui.view.WindowRootView
  import com.android.systemui.shade.TouchLogger
++import com.android.systemui.axdynamicbar.domain.AxDynamicBarSettings
 +import com.android.systemui.axdynamicbar.ui.AxDynamicBarChipViewModel
 +import com.android.systemui.axdynamicbar.ui.compose.AxDynamicBarChip
  import com.android.systemui.statusbar.chips.ui.compose.OngoingActivityChips
  import com.android.systemui.statusbar.core.NewStatusBarIcons
  import com.android.systemui.statusbar.core.StatusBarEventForwardingModernization
-@@ -191,6 +194,7 @@ constructor(
+@@ -191,6 +195,7 @@ constructor(
      private val statusBarRegionSamplingViewModelFactory: StatusBarRegionSamplingViewModel.Factory,
      @DisplayAware private val statusBarContentInsetsViewModel: StatusBarContentInsetsViewModel,
      private val shadeWindowRootView: WindowRootView,
@@ -15445,7 +16173,7 @@ index 73919f6..875d351 100644
  ) {
      fun create(root: ViewGroup, andThen: (ViewGroup) -> Unit): ComposeView {
          val composeView = ComposeView(root.context)
-@@ -234,6 +238,7 @@ constructor(
+@@ -234,6 +239,7 @@ constructor(
                                  eventAnimationInteractor = eventAnimationInteractor,
                                  statusBarRegionSamplingViewModelFactory =
                                      statusBarRegionSamplingViewModelFactory,
@@ -15453,7 +16181,7 @@ index 73919f6..875d351 100644
                                  onViewCreated = andThen,
                                  modifier = Modifier.sysUiResTagContainer(),
                              )
-@@ -287,6 +292,7 @@ fun StatusBarRoot(
+@@ -287,6 +293,7 @@ fun StatusBarRoot(
      darkIconDispatcher: DarkIconDispatcher,
      eventAnimationInteractor: SystemStatusEventAnimationInteractor,
      statusBarRegionSamplingViewModelFactory: StatusBarRegionSamplingViewModel.Factory,
@@ -15461,7 +16189,7 @@ index 73919f6..875d351 100644
      onViewCreated: (ViewGroup) -> Unit,
      modifier: Modifier = Modifier,
  ) {
-@@ -390,6 +396,7 @@ fun StatusBarRoot(
+@@ -390,6 +397,7 @@ fun StatusBarRoot(
                      headlineComposer = headlineComposer,
                      headlineViewModel = headlineViewModel,
                      agentIconViewModel = agentIconViewModel,
@@ -15469,7 +16197,24 @@ index 73919f6..875d351 100644
                  )
  
                  touchableExclusionRegionDisposableHandle =
-@@ -578,6 +585,7 @@ private fun addStartSideComposable(
+@@ -563,6 +571,16 @@ fun StatusBarRoot(
+         if (StatusBarHeadline.isEnabled && headlineViewModel != null) {
+             CarouselHeadlineContent(headlineComposer, headlineViewModel)
+         }
++
++        val axEnabled by axDynamicBarChipViewModel.isEnabled.collectAsState()
++        val axLayoutMode by axDynamicBarChipViewModel.layoutMode.collectAsState()
++        if (axEnabled && axLayoutMode == AxDynamicBarSettings.LAYOUT_MODE_CENTER) {
++            AxDynamicBarChip(
++                viewModel = axDynamicBarChipViewModel,
++                centered = true,
++                modifier = Modifier.align(Alignment.Center).widthIn(max = 204.dp),
++            )
++        }
+     }
+ }
+ 
+@@ -578,6 +596,7 @@ private fun addStartSideComposable(
      headlineComposer: Headline,
      headlineViewModel: HeadlineViewModel?,
      agentIconViewModel: AgentIconViewModel?,
@@ -15477,14 +16222,15 @@ index 73919f6..875d351 100644
  ) {
      val startSideExceptHeadsUp =
          phoneStatusBarView.requireViewById<LinearLayout>(R.id.status_bar_start_side_except_heads_up)
-@@ -637,6 +645,15 @@ private fun addStartSideComposable(
+@@ -637,6 +656,16 @@ private fun addStartSideComposable(
                                  )
                              }
  
 +                        val axEnabled by
 +                            axDynamicBarChipViewModel.interactor.settings.isEnabled
 +                                .collectAsState()
-+                        if (axEnabled) {
++                        val axLayoutMode by axDynamicBarChipViewModel.layoutMode.collectAsState()
++                        if (axEnabled && axLayoutMode == AxDynamicBarSettings.LAYOUT_MODE_LEFT) {
 +                            AxDynamicBarChip(
 +                                viewModel = axDynamicBarChipViewModel,
 +                                modifier = Modifier.widthIn(max = chipsMaxWidth),
