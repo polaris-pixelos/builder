@@ -193,22 +193,6 @@
     <string name="dynamic_bar_events_system_category">System &amp; notifications</string>
     <string name="dynamic_bar_footer_summary">Dynamic Bar displays live activities as a compact status bar and lockscreen pill. Tap the pill to expand quick controls.</string>
 
-    <!-- Frosted glass blur -->
-    <string name="glass_blur_title">Frosted glass</string>
-    <string name="glass_blur_summary">Lightweight blur for shade and popups</string>
-    <string name="glass_blur_intro">Adds subtle hardware-accelerated frosted glass depth to system overlays while keeping native PixelOS layouts intact.</string>
-    <string name="glass_blur_enable_title">Enable frosted glass</string>
-    <string name="glass_blur_scope_category">Covered surfaces</string>
-    <string name="glass_blur_scope_shade_title">Quick Settings &amp; notifications</string>
-    <string name="glass_blur_scope_shade_summary">Translucent blur behind shade and notification panels</string>
-    <string name="glass_blur_scope_island_title">Dynamic Bar panel</string>
-    <string name="glass_blur_scope_island_summary">Soft frosted backdrop for expanded activity cards</string>
-    <string name="glass_blur_scope_dialogs_title">Volume &amp; power menus</string>
-    <string name="glass_blur_scope_dialogs_summary">System dialogs, volume popups, and media output</string>
-    <string name="glass_blur_scope_lockscreen_title">Lock screen &amp; recents</string>
-    <string name="glass_blur_scope_lockscreen_summary">Bouncer, lock screen scrim, and app switcher backdrop</string>
-    <string name="glass_blur_footer_summary">Tuned for Snapdragon 845 (20dp radius) to maintain 60 FPS. Automatically pauses during Battery Saver and skips regular scrolling lists.</string>
-
     <!-- Device diagnostics -->
     <string name="diag_title">Device diagnostics</string>
     <string name="diag_summary">Live hardware telemetry and self-tests</string>

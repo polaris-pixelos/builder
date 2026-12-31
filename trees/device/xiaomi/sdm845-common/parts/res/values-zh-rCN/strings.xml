@@ -183,22 +183,6 @@
     <string name="dynamic_bar_events_system_category">系统与通知</string>
     <string name="dynamic_bar_footer_summary">实时活动胶囊会在状态栏与锁屏以紧凑形式展示进行中的事件，点击胶囊可展开快捷控制卡片。</string>
 
-    <!-- Frosted glass blur -->
-    <string name="glass_blur_title">毛玻璃质感</string>
-    <string name="glass_blur_summary">控制中心与系统弹窗轻量磨砂</string>
-    <string name="glass_blur_intro">在保持 PixelOS 原生布局不变的前提下，为系统控制面板与弹窗开启硬件级轻量磨砂质感。</string>
-    <string name="glass_blur_enable_title">启用毛玻璃质感</string>
-    <string name="glass_blur_scope_category">覆盖界面</string>
-    <string name="glass_blur_scope_shade_title">控制中心与通知中心</string>
-    <string name="glass_blur_scope_shade_summary">下拉快捷设置与通知面板背景磨砂</string>
-    <string name="glass_blur_scope_island_title">灵动胶囊展开卡片</string>
-    <string name="glass_blur_scope_island_summary">实时活动悬浮控制卡片轻柔毛玻璃底</string>
-    <string name="glass_blur_scope_dialogs_title">音量、音频与电源菜单</string>
-    <string name="glass_blur_scope_dialogs_summary">系统弹出窗口与快捷控制浮层</string>
-    <string name="glass_blur_scope_lockscreen_title">锁屏与最近任务</string>
-    <string name="glass_blur_scope_lockscreen_summary">锁屏密码界面与多任务切换背景</string>
-    <string name="glass_blur_footer_summary">已针对骁龙 845 优化为轻量 20dp 模糊半径以保障 60 FPS 流畅度；省电模式下自动关闭，且不影响常规滚动列表与第三方应用。</string>
-
     <!-- Device diagnostics -->
     <string name="diag_title">设备诊断</string>
     <string name="diag_summary">硬件实时状态与交互式自检</string>

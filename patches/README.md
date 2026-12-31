@@ -26,7 +26,7 @@
 | 目标仓库 | 补丁文件 | 上游来源 | 原因与作用 |
 | :--- | :--- | :--- | :--- |
 | `frameworks/base` | `0002-SystemUI-add-EdgeLight-notification-edge-glow.patch` | `AxionAOSP` 移植适配 | 针对 `seventeen-qpr2` 变基（`ids.xml`）：新增息屏通知边缘流光（EdgeLight），支持颜色模式、自定义色、扩散与亮度调节。 |
-| `frameworks/base` | `0003-SystemUI-add-Axion-Dynamic-Bar.patch` | `AxionAOSP` 移植并升级 (`v2`) | 针对 `seventeen-qpr2` 变基并完成 v2 重塑：修复 `MediaIslandManager` 残留胶囊并接通 `KeyguardMediaController` 隐藏锁屏原生媒体开关；`AxDynamicBarChipsRefiner` 改为按已接管芯片选择性隐藏（保留其余 17.2 原生芯片）；对接 `Notification.ProgressStyle`（分段进度条 + 追踪图标）与 `Notification.MetricStyle`，新增高德/百度/滴滴/美团/饿了么/京东/航旅纵横/12306/菜鸟实况与验证码一键复制胶囊；展开卡片启用 SurfaceFlinger 20dp 毛玻璃与高光描边（同步 `XiaomiParts` 模糊开关）；新增 Mi MIX 2S 无挖孔屏专属顶部居中曜黑灵动岛（含双活动分裂岛、音频律动频谱及 144/192dp 自适应宽度），配合 `XiaomiParts` 设置项切换。 |
+| `frameworks/base` | `0003-SystemUI-add-Axion-Dynamic-Bar.patch` | `AxionAOSP` 移植并升级 (`v2`) | 针对 `seventeen-qpr2` 变基并完成 v2 重塑：修复 `MediaIslandManager` 残留胶囊并接通 `KeyguardMediaController` 隐藏锁屏原生媒体开关；`AxDynamicBarChipsRefiner` 改为按已接管芯片选择性隐藏（保留其余 17.2 原生芯片）；对接 `Notification.ProgressStyle`（分段进度条 + 追踪图标）与 `Notification.MetricStyle`，新增高德/百度/滴滴/美团/饿了么/京东/航旅纵横/12306/菜鸟实况与验证码一键复制胶囊；展开卡片启用 SurfaceFlinger 原生 `max_shade_window_blur_radius` (34dp) 硬件毛玻璃与高光描边（同步系统模糊开关）；新增 Mi MIX 2S 无挖孔屏专属顶部居中曜黑灵动岛（含双活动分裂岛、音频律动频谱及 144/192dp 自适应宽度），配合 `XiaomiParts` 设置项切换。 |
 
 ## 升级至 `seventeen-qpr2` 时已移除的 3 枚上游合入补丁
 
