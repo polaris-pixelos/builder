@@ -1,0 +1,639 @@
+name: Build OrangeFox Recovery
+
+on:
+  workflow_dispatch:
+    inputs:
+      fox_branch:
+        description: 'OrangeFox Manifest Branch (fox_16.0: Android 16 / R12.0 latest; fox_12.1: Android 12.1 fallback)'
+        required: true
+        type: choice
+        default: 'fox_16.0'
+        options:
+          - 'fox_16.0'
+          - 'fox_12.1'
+      runner_target:
+        description: 'Runner Target (gcp-* auto-provisions & deletes NVMe VM; local-self-hosted uses existing runner)'
+        required: true
+        type: choice
+        default: 'gcp-n2-12-ondemand'
+        options:
+          - 'gcp-n2-12-ondemand'
+          - 'gcp-c3d-30-spot'
+          - 'gcp-c3d-30-ondemand'
+          - 'gcp-n2d-16-spot'
+          - 'local-self-hosted'
+      gcp_zone:
+        description: 'Optional GCP Zone override (empty = us-central1-a)'
+        required: false
+        type: string
+        default: ''
+      release_mode:
+        description: 'Publish Mode (release: formal tagged Release / nightly: rolling prerelease / artifact: Actions artifact only)'
+        required: true
+        type: choice
+        default: 'release'
+        options:
+          - 'release'
+          - 'nightly'
+          - 'artifact'
+      sync_source:
+        description: 'Run OrangeFox source sync before building'
+        required: false
+        type: boolean
+        default: true
+      kernel_release_tag:
+        description: 'GitHub Release tag containing boot.img to extract Linux 4.19.325 Image.gz-dtb'
+        required: false
+        type: string
+        default: 'base-assets'
+
+permissions:
+  contents: write
+  id-token: write
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  provision-gcp:
+    if: ${{ inputs.runner_target != 'local-self-hosted' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    outputs:
+      instance_name: ${{ steps.create.outputs.instance_name }}
+      zone: ${{ steps.create.outputs.zone }}
+      runner_label: ${{ steps.create.outputs.runner_label }}
+    steps:
+      - name: Checkout Builder Repo
+        uses: actions/checkout@v7
+
+      - name: Validate Required GCP Configuration
+        env:
+          RUNNER_ADMIN_TOKEN: ${{ secrets.RUNNER_ADMIN_TOKEN }}
+          GCP_PROJECT_ID: ${{ vars.GCP_PROJECT_ID }}
+          GCP_WIF_PROVIDER: ${{ vars.GCP_WIF_PROVIDER }}
+          GCP_SERVICE_ACCOUNT: ${{ vars.GCP_SERVICE_ACCOUNT }}
+        run: |
+          missing=0
+          for var_name in RUNNER_ADMIN_TOKEN GCP_PROJECT_ID GCP_WIF_PROVIDER GCP_SERVICE_ACCOUNT; do
+            if [ -z "${!var_name:-}" ]; then
+              echo "[-] Missing required GitHub secret/variable: $var_name"
+              missing=1
+            fi
+          done
+          if [ "$missing" -ne 0 ]; then
+            exit 1
+          fi
+
+      - name: Authenticate to Google Cloud (WIF)
+        uses: google-github-actions/auth@v3
+        with:
+          workload_identity_provider: ${{ vars.GCP_WIF_PROVIDER }}
+          service_account: ${{ vars.GCP_SERVICE_ACCOUNT }}
+
+      - name: Set Up gcloud CLI
+        uses: google-github-actions/setup-gcloud@v3
+
+      - name: Create Ephemeral GCP Build VM
+        id: create
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RUNNER_ADMIN_TOKEN: ${{ secrets.RUNNER_ADMIN_TOKEN }}
+          GCS_CACHE_BUCKET: ${{ vars.GCS_CACHE_BUCKET }}
+          GCS_CACHE_SA: ${{ vars.GCS_CACHE_SA }}
+        run: |
+          TARGET="${{ inputs.runner_target }}"
+          ZONE="${{ inputs.gcp_zone }}"
+          MAX_RUN_DURATION="4h"
+
+          case "$TARGET" in
+            gcp-n2-12-ondemand)
+              MACHINE_TYPE="n2-custom-12-81920"
+              PROV_MODEL="STANDARD"
+              EXTRA_LSSD=2
+              DEFAULT_ZONE="us-central1-a"
+              ;;
+            gcp-c3d-30-spot)
+              MACHINE_TYPE="c3d-standard-30-lssd"
+              PROV_MODEL="SPOT"
+              EXTRA_LSSD=0
+              DEFAULT_ZONE="us-central1-a"
+              ;;
+            gcp-c3d-30-ondemand)
+              MACHINE_TYPE="c3d-standard-30-lssd"
+              PROV_MODEL="STANDARD"
+              EXTRA_LSSD=0
+              DEFAULT_ZONE="us-central1-a"
+              ;;
+            gcp-n2d-16-spot)
+              MACHINE_TYPE="n2d-standard-16"
+              PROV_MODEL="SPOT"
+              EXTRA_LSSD=2
+              DEFAULT_ZONE="us-central1-a"
+              ;;
+            *)
+              echo "[-] Unsupported runner_target: $TARGET"
+              exit 1
+              ;;
+          esac
+
+          if [ -z "$ZONE" ]; then
+            ZONE="$DEFAULT_ZONE"
+          fi
+
+          INSTANCE_NAME="polaris-ofox-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          RUNNER_LABEL="gcp-ofox-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+
+          RUNNER_VERSION="$(curl -fsSL \
+            -H "Accept: application/vnd.github+json" \
+            -H "Authorization: Bearer ${GH_TOKEN}" \
+            -H "X-GitHub-Api-Version: 2022-11-28" \
+            "https://api.github.com/repos/actions/runner/releases/latest" \
+            | jq -r '.tag_name // empty' | sed 's/^v//' | tr -d '[:space:]' || true)"
+
+          HTTP_CODE="$(curl -sS -o "$RUNNER_TEMP/reg_resp.json" -w '%{http_code}' -X POST \
+            -H "Accept: application/vnd.github+json" \
+            -H "Authorization: Bearer ${RUNNER_ADMIN_TOKEN}" \
+            -H "X-GitHub-Api-Version: 2022-11-28" \
+            "https://api.github.com/repos/${GITHUB_REPOSITORY}/actions/runners/registration-token")"
+
+          if [ "$HTTP_CODE" -lt 200 ] || [ "$HTTP_CODE" -ge 300 ]; then
+            echo "[-] Failed to obtain GitHub runner registration token (HTTP $HTTP_CODE)"
+            cat "$RUNNER_TEMP/reg_resp.json"
+            rm -f "$RUNNER_TEMP/reg_resp.json"
+            exit 1
+          fi
+
+          REG_TOKEN="$(jq -r '.token // empty' "$RUNNER_TEMP/reg_resp.json")"
+          rm -f "$RUNNER_TEMP/reg_resp.json"
+          if [ -z "$REG_TOKEN" ]; then
+            echo "[-] Runner registration token missing in GitHub API response"
+            exit 1
+          fi
+          printf '%s' "$REG_TOKEN" > "$RUNNER_TEMP/reg_token"
+          chmod 600 "$RUNNER_TEMP/reg_token"
+
+          GCLOUD_ARGS=(
+            compute instances create "$INSTANCE_NAME"
+            --project="${{ vars.GCP_PROJECT_ID }}"
+            --zone="$ZONE"
+            --machine-type="$MACHINE_TYPE"
+            --image-family=ubuntu-2404-lts-amd64
+            --image-project=ubuntu-os-cloud
+            --boot-disk-size=25GB
+            --boot-disk-type=pd-balanced
+            --network-tier=STANDARD
+            --provisioning-model="$PROV_MODEL"
+            --max-run-duration="$MAX_RUN_DURATION"
+            --instance-termination-action=DELETE
+            --metadata="^|^runner-repo=${GITHUB_REPOSITORY}|runner-name=${INSTANCE_NAME}|runner-labels=gcp-ephemeral,${RUNNER_LABEL}|runner-version=${RUNNER_VERSION}"
+            --metadata-from-file="startup-script=scripts/gcp-runner-startup.sh,runner-reg-token=${RUNNER_TEMP}/reg_token"
+            --quiet
+          )
+
+          if [ -n "${GCS_CACHE_BUCKET:-}" ] && [ -n "${GCS_CACHE_SA:-}" ]; then
+            echo "[+] Attaching least-privilege GCS cache SA (${GCS_CACHE_SA}) for gs://${GCS_CACHE_BUCKET}"
+            GCLOUD_ARGS+=(
+              --service-account="$GCS_CACHE_SA"
+              --scopes=https://www.googleapis.com/auth/devstorage.read_write
+            )
+          else
+            GCLOUD_ARGS+=(--no-service-account --no-scopes)
+          fi
+
+          for ((i=0; i<EXTRA_LSSD; i++)); do
+            GCLOUD_ARGS+=(--local-ssd=interface=NVME)
+          done
+
+          echo "[+] Creating ${MACHINE_TYPE} (${PROV_MODEL}) in ${ZONE} as ${INSTANCE_NAME}..."
+          gcloud "${GCLOUD_ARGS[@]}"
+          rm -f "$RUNNER_TEMP/reg_token"
+
+          echo "instance_name=$INSTANCE_NAME" >> "$GITHUB_OUTPUT"
+          echo "zone=$ZONE" >> "$GITHUB_OUTPUT"
+          echo "runner_label=$RUNNER_LABEL" >> "$GITHUB_OUTPUT"
+
+  build:
+    needs: [provision-gcp]
+    if: ${{ !failure() && !cancelled() && (inputs.runner_target == 'local-self-hosted' || needs.provision-gcp.result == 'success') }}
+    runs-on: ${{ inputs.runner_target != 'local-self-hosted' && fromJSON(format('["self-hosted","linux","x64","{0}"]', needs.provision-gcp.outputs.runner_label)) || fromJSON('["self-hosted","linux","x64"]') }}
+    timeout-minutes: 180
+    env:
+      FOX_BRANCH: ${{ inputs.fox_branch }}
+    steps:
+      - name: Checkout Builder Repo
+        uses: actions/checkout@v7
+
+      - name: Resolve Paths and Runner Environment
+        run: |
+          IS_GCP="false"
+          if [ "${{ inputs.runner_target }}" != "local-self-hosted" ]; then
+            IS_GCP="true"
+          fi
+
+          if [ "$IS_GCP" = "true" ]; then
+            FOX_DIR="/mnt/build/orangefox-${FOX_BRANCH}"
+            echo "SYNC_JOBS=8" >> "$GITHUB_ENV"
+          else
+            PARENT_DIR="$(dirname "$GITHUB_WORKSPACE")"
+            FOX_DIR="${PARENT_DIR}/orangefox-${FOX_BRANCH}"
+            echo "SYNC_JOBS=4" >> "$GITHUB_ENV"
+          fi
+
+          mkdir -p "$FOX_DIR"
+          RELEASE_TAG="polaris-orangefox-$(date +%Y%m%d-%H%M)"
+          echo "FOX_DIR=$FOX_DIR" >> "$GITHUB_ENV"
+          echo "RELEASE_TAG=$RELEASE_TAG" >> "$GITHUB_ENV"
+          echo "[+] FOX_BRANCH : $FOX_BRANCH"
+          echo "[+] FOX_DIR    : $FOX_DIR"
+          echo "[+] RELEASE_TAG: $RELEASE_TAG"
+          free -h
+          df -h "$FOX_DIR"
+
+      - name: Restore OrangeFox Source Cache from GCS
+        if: ${{ inputs.runner_target != 'local-self-hosted' && vars.GCS_CACHE_BUCKET != '' }}
+        env:
+          GCS_CACHE_BUCKET: ${{ vars.GCS_CACHE_BUCKET }}
+        run: |
+          set -euo pipefail
+          export PATH="$PATH:/snap/bin"
+          if ! command -v gcloud >/dev/null 2>&1; then
+            echo "[!] Warning: gcloud CLI not found on VM; skipping GCS cache restore."
+            echo "CACHE_SRC_RESTORED=false" >> "$GITHUB_ENV"
+            exit 0
+          fi
+
+          SRC_OBJ="gs://${GCS_CACHE_BUCKET}/v1/orangefox-${FOX_BRANCH}-src.tar.zst"
+          if gcloud storage ls "$SRC_OBJ" >/dev/null 2>&1; then
+            T0="$(date +%s)"
+            BUILD_PARENT="$(dirname "$FOX_DIR")"
+            echo "[+] Streaming OrangeFox cache from ${SRC_OBJ} -> ${BUILD_PARENT}..."
+            gcloud storage cat "$SRC_OBJ" \
+              | zstd -d -T0 -q \
+              | tar --format=posix -xf - -C "$BUILD_PARENT"
+            echo "CACHE_SRC_RESTORED=true" >> "$GITHUB_ENV"
+            echo "[+] Restored ${SRC_OBJ} in $(( $(date +%s) - T0 ))s."
+          else
+            echo "[*] No cached archive found at ${SRC_OBJ}; will perform fresh sync."
+            echo "CACHE_SRC_RESTORED=false" >> "$GITHUB_ENV"
+          fi
+
+      - name: Sync OrangeFox Source Tree
+        id: sync_source
+        run: |
+          set -euo pipefail
+          NEED_SYNC="false"
+          if [ "${{ inputs.sync_source }}" = "true" ] || [ ! -d "${FOX_DIR}/.repo" ]; then
+            NEED_SYNC="true"
+          fi
+
+          if [ "$NEED_SYNC" = "true" ]; then
+            if [ "$FOX_BRANCH" = "fox_16.0" ]; then
+              echo "[+] Initializing and syncing OrangeFox fox_16.0 manifest..."
+              cd "$FOX_DIR"
+              repo init --depth=1 -u https://gitlab.com/OrangeFox/Manifest.git -b fox_16.0
+              repo sync -c -j"${SYNC_JOBS}" --no-clone-bundle --no-tags --force-sync
+            elif [ "$FOX_BRANCH" = "fox_12.1" ]; then
+              echo "[+] Syncing OrangeFox fox_12.1 via OrangeFox/sync..."
+              SYNC_TOOL_DIR="$RUNNER_TEMP/ofox-sync"
+              rm -rf "$SYNC_TOOL_DIR"
+              git clone --depth=1 https://gitlab.com/OrangeFox/sync.git "$SYNC_TOOL_DIR"
+              cd "$SYNC_TOOL_DIR"
+              ./orangefox_sync.sh --branch 12.1 --path "$FOX_DIR"
+              rm -rf "$SYNC_TOOL_DIR"
+            else
+              echo "[-] Unsupported fox_branch: $FOX_BRANCH"
+              exit 1
+            fi
+            echo "SYNC_PERFORMED=true" >> "$GITHUB_ENV"
+          else
+            echo "[*] Reusing restored OrangeFox source tree (sync_source=false)."
+            echo "SYNC_PERFORMED=false" >> "$GITHUB_ENV"
+          fi
+
+      - name: Install Device Trees and Extract 4.19.325 Kernel
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          KERNEL_RELEASE_TAG: ${{ inputs.kernel_release_tag }}
+        run: |
+          set -euo pipefail
+          COMMON_DIR="${FOX_DIR}/device/xiaomi/sdm845-common"
+          DEVICE_DIR="${FOX_DIR}/device/xiaomi/polaris"
+
+          mkdir -p "${FOX_DIR}/device/xiaomi"
+          if [ -d "${COMMON_DIR}/.git" ]; then
+            echo "[+] Updating sdm845-common (${FOX_BRANCH})..."
+            git -C "$COMMON_DIR" fetch --depth=1 origin "$FOX_BRANCH"
+            git -C "$COMMON_DIR" checkout -f -B "$FOX_BRANCH" FETCH_HEAD
+            git -C "$COMMON_DIR" clean -fd
+          else
+            rm -rf "$COMMON_DIR"
+            echo "[+] Cloning OrangeFox/device/sdm845-common (${FOX_BRANCH})..."
+            git clone --depth=1 -b "$FOX_BRANCH" https://gitlab.com/OrangeFox/device/sdm845-common.git "$COMMON_DIR"
+          fi
+
+          echo "[+] Copying polaris OrangeFox device tree..."
+          rm -rf "$DEVICE_DIR"
+          mkdir -p "$DEVICE_DIR"
+          cp -a "${GITHUB_WORKSPACE}/trees/orangefox/device/xiaomi/polaris/." "$DEVICE_DIR/"
+
+          echo "[+] Downloading boot.img from release '${KERNEL_RELEASE_TAG}'..."
+          DL_DIR="$RUNNER_TEMP/kernel-boot"
+          rm -rf "$DL_DIR"
+          mkdir -p "$DL_DIR"
+          REL_JSON="$DL_DIR/release.json"
+          curl -fsSL \
+            -H "Accept: application/vnd.github+json" \
+            -H "Authorization: Bearer ${GH_TOKEN}" \
+            -H "X-GitHub-Api-Version: 2022-11-28" \
+            -o "$REL_JSON" \
+            "https://api.github.com/repos/${GITHUB_REPOSITORY}/releases/tags/${KERNEL_RELEASE_TAG}"
+          ASSET_URL="$(jq -r '.assets[] | select(.name == "boot.img") | .url' "$REL_JSON" | head -n 1)"
+          if [ -z "$ASSET_URL" ] || [ "$ASSET_URL" = "null" ]; then
+            echo "[-] Error: boot.img asset not found in release '${KERNEL_RELEASE_TAG}'" >&2
+            exit 1
+          fi
+          curl -fsSL \
+            -H "Accept: application/octet-stream" \
+            -H "Authorization: Bearer ${GH_TOKEN}" \
+            -o "$DL_DIR/boot.img" \
+            "$ASSET_URL"
+
+          mkdir -p "${DEVICE_DIR}/prebuilt/419"
+          python3 - "$DL_DIR/boot.img" "${DEVICE_DIR}/prebuilt/419/Image.gz-dtb" "${DEVICE_DIR}/prebuilt/Image.gz-dtb" <<'PY'
+          import os, struct, sys
+
+          boot_img, out_419, out_default = sys.argv[1], sys.argv[2], sys.argv[3]
+          with open(boot_img, "rb") as f:
+              data = f.read()
+
+          if data[:8] != b"ANDROID!":
+              raise SystemExit(f"Invalid Android boot image magic: {data[:8]!r}")
+
+          kernel_size = struct.unpack_from("<I", data, 8)[0]
+          page_size = struct.unpack_from("<I", data, 36)[0]
+          header_version = struct.unpack_from("<I", data, 40)[0]
+          if kernel_size == 0 or page_size == 0 or page_size + kernel_size > len(data):
+              raise SystemExit(
+                  f"Invalid boot image layout: header_v={header_version}, page_size={page_size}, kernel_size={kernel_size}, file_size={len(data)}"
+              )
+
+          kernel = data[page_size : page_size + kernel_size]
+          if kernel[:2] != b"\x1f\x8b":
+              raise SystemExit(f"Extracted kernel does not start with gzip magic: {kernel[:4]!r}")
+
+          for dst in (out_419, out_default):
+              with open(dst, "wb") as out:
+                  out.write(kernel)
+              print(f"[+] Wrote {dst} ({len(kernel)} bytes, header_v={header_version}, page_size={page_size})")
+          PY
+          rm -rf "$DL_DIR"
+
+      - name: Build OrangeFox Recovery
+        id: build_ofox
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$FOX_DIR"
+
+          export ALLOW_MISSING_DEPENDENCIES=true
+          export LC_ALL="C"
+          export FOX_BUILD_DEVICE="polaris"
+          export FOX_KERNEL="4.19"
+          export FOX_MANIFEST_BRANCH="$FOX_BRANCH"
+          export FOX_BUILD_TYPE="Unofficial"
+          export FOX_MAINTAINER="polaris-pixelos"
+          export USE_CCACHE=1
+          export CCACHE_DIR="$(dirname "$FOX_DIR")/ofox-ccache"
+          mkdir -p "$CCACHE_DIR"
+          if command -v ccache >/dev/null 2>&1; then
+            export CCACHE_EXEC="$(command -v ccache)"
+          fi
+
+          # envsetup.sh / vendorsetup.sh may reference unset vars
+          set +u
+          # shellcheck source=/dev/null
+          source build/envsetup.sh
+          # Explicitly source vendorsetup.sh since Android 14+/16 envsetup.sh does not auto-source it
+          # shellcheck source=/dev/null
+          source device/xiaomi/polaris/vendorsetup.sh polaris
+
+          LUNCH_OK=0
+          if [ "$FOX_BRANCH" = "fox_16.0" ]; then
+            for target in twrp_polaris-bp2a-eng twrp_polaris-bp4a-eng twrp_polaris-eng; do
+              echo "[*] Trying lunch ${target}..."
+              if lunch "$target"; then
+                echo "[+] Selected lunch target: ${target}"
+                LUNCH_OK=1
+                break
+              fi
+            done
+          else
+            if lunch twrp_polaris-eng; then
+              echo "[+] Selected lunch target: twrp_polaris-eng"
+              LUNCH_OK=1
+            fi
+          fi
+
+          if [ "$LUNCH_OK" -ne 1 ]; then
+            echo "[-] Error: failed to resolve a valid lunch target for ${FOX_BRANCH}." >&2
+            exit 1
+          fi
+
+          if [ "$FOX_BRANCH" = "fox_16.0" ]; then
+            mka recoveryimage
+          else
+            mka adbd recoveryimage
+          fi
+          set -u
+
+      - name: Verify and Stage Recovery Artifacts
+        run: |
+          set -euo pipefail
+          OUT_DIR="${FOX_DIR}/out/target/product/polaris"
+          REC_IMG="${OUT_DIR}/recovery.img"
+          MAX_BYTES=67108864
+
+          if [ ! -f "$REC_IMG" ]; then
+            echo "[-] Error: recovery.img not found at ${REC_IMG}" >&2
+            ls -la "$OUT_DIR" || true
+            exit 1
+          fi
+
+          REC_SIZE="$(stat -c %s "$REC_IMG")"
+          echo "[+] recovery.img size: ${REC_SIZE} bytes (limit: ${MAX_BYTES} bytes)"
+          if [ "$REC_SIZE" -gt "$MAX_BYTES" ]; then
+            echo "[-] Error: recovery.img (${REC_SIZE} bytes) exceeds 64 MiB partition limit (${MAX_BYTES} bytes)!" >&2
+            exit 1
+          fi
+
+          if [ -x "${OUT_DIR}/recovery/root/system/bin/adbd" ] || [ -x "${OUT_DIR}/recovery/root/sbin/adbd" ]; then
+            echo "[+] Verified adbd binary is present in recovery ramdisk."
+          else
+            echo "[!] Warning: adbd not found at standard recovery/root/{system/bin,sbin}/adbd; listing recovery binaries..."
+            find "${OUT_DIR}/recovery/root" -name "adbd" 2>/dev/null || true
+          fi
+
+          STAGE_DIR="$RUNNER_TEMP/ofox-stage"
+          rm -rf "$STAGE_DIR"
+          mkdir -p "$STAGE_DIR"
+
+          cp -f "$REC_IMG" "$STAGE_DIR/recovery.img"
+          FOUND_OF_IMG=0
+          shopt -s nullglob
+          for f in "${OUT_DIR}"/OrangeFox-*.img; do
+            cp -f "$f" "$STAGE_DIR/"
+            FOUND_OF_IMG=1
+          done
+          FOUND_OF_ZIP=0
+          for f in "${OUT_DIR}"/OrangeFox-*.zip; do
+            cp -f "$f" "$STAGE_DIR/"
+            FOUND_OF_ZIP=1
+          done
+          shopt -u nullglob
+
+          if [ "$FOUND_OF_IMG" -eq 0 ]; then
+            OF_IMG_NAME="OrangeFox-R12.0-Unofficial-polaris-${FOX_BRANCH}.img"
+            cp -f "$REC_IMG" "${STAGE_DIR}/${OF_IMG_NAME}"
+          else
+            OF_IMG_NAME="$(basename "$(ls -1t "${STAGE_DIR}"/OrangeFox-*.img | head -n 1)")"
+          fi
+
+          if [ "$FOUND_OF_ZIP" -eq 1 ]; then
+            OF_ZIP_NAME="$(basename "$(ls -1t "${STAGE_DIR}"/OrangeFox-*.zip | head -n 1)")"
+          else
+            OF_ZIP_NAME="none"
+          fi
+
+          (cd "$STAGE_DIR" && sha256sum * > SHA256SUMS.txt)
+          ls -lh "$STAGE_DIR"
+          cat "$STAGE_DIR/SHA256SUMS.txt"
+
+          REC_SHA256="$(sha256sum "$REC_IMG" | awk '{print $1}')"
+          {
+            echo "STAGE_DIR=$STAGE_DIR"
+            echo "OF_IMG_NAME=$OF_IMG_NAME"
+            echo "OF_ZIP_NAME=$OF_ZIP_NAME"
+            echo "REC_SIZE=$REC_SIZE"
+            echo "REC_SHA256=$REC_SHA256"
+          } >> "$GITHUB_ENV"
+
+      - name: Upload Actions Artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: OrangeFox-polaris-${{ inputs.fox_branch }}-${{ env.RELEASE_TAG }}
+          path: ${{ env.STAGE_DIR }}/*
+          retention-days: 14
+
+      - name: Publish Formal OrangeFox Release
+        if: ${{ inputs.release_mode == 'release' }}
+        uses: softprops/action-gh-release@v3
+        with:
+          tag_name: ${{ env.RELEASE_TAG }}
+          name: OrangeFox R12.0 (${{ inputs.fox_branch }}) for Xiaomi Mi MIX 2S (${{ env.RELEASE_TAG }})
+          prerelease: false
+          make_latest: false
+          body: |
+            ### OrangeFox Recovery R12.0 (`${{ inputs.fox_branch }}` / `polaris`) Unofficial Build
+
+            - **Device**: `Xiaomi Mi MIX 2S (polaris)`
+            - **Branch**: `${{ inputs.fox_branch }}`
+            - **Kernel**: Linux `4.19.325` (from `${{ inputs.kernel_release_tag }}` `boot.img`)
+            - **Recovery Image**: `${{ env.OF_IMG_NAME }}` (`${{ env.REC_SIZE }}` bytes / 67,108,864 limit)
+            - **Flashable Zip**: `${{ env.OF_ZIP_NAME }}`
+            - **SHA256 (`recovery.img`)**: `${{ env.REC_SHA256 }}`
+
+            #### 使用说明
+            - **临时启动抓日志（不覆盖分区，最安全）**：
+              ```bash
+              fastboot boot ${{ env.OF_IMG_NAME }}
+              ```
+              进入后默认开启 root `adb shell`，可直接拉取崩溃日志：
+              ```bash
+              adb shell ls -la /sys/fs/pstore/
+              adb pull /sys/fs/pstore/ ./pstore_logs/
+              adb shell "tail -n 150 /sys/fs/pstore/console-ramoops-0"
+              ```
+            - **持久刷入**：在 Recovery 中直接刷入 `.zip` 包（若本次仅产出 `.img`，可 `fastboot flash recovery ${{ env.OF_IMG_NAME }}`）。
+          files: |
+            ${{ env.STAGE_DIR }}/*
+
+      - name: Publish Rolling OrangeFox Nightly Prerelease
+        if: ${{ inputs.release_mode == 'nightly' }}
+        uses: softprops/action-gh-release@v3
+        with:
+          tag_name: orangefox-polaris
+          name: '[Nightly] OrangeFox R12.0 (${{ inputs.fox_branch }}) for Xiaomi Mi MIX 2S'
+          prerelease: true
+          make_latest: false
+          body: |
+            ### [Nightly] OrangeFox Recovery R12.0 (`${{ inputs.fox_branch }}` / `polaris`)
+
+            - **Device**: `Xiaomi Mi MIX 2S (polaris)`
+            - **Build Tag**: `${{ env.RELEASE_TAG }}`
+            - **Kernel**: Linux `4.19.325` (from `${{ inputs.kernel_release_tag }}` `boot.img`)
+            - **Recovery Image**: `${{ env.OF_IMG_NAME }}` (`${{ env.REC_SIZE }}` bytes)
+            - **Flashable Zip**: `${{ env.OF_ZIP_NAME }}`
+            - **SHA256 (`recovery.img`)**: `${{ env.REC_SHA256 }}`
+
+            #### 使用说明
+            ```bash
+            fastboot boot ${{ env.OF_IMG_NAME }}
+            ```
+          files: |
+            ${{ env.STAGE_DIR }}/*
+
+      - name: Save OrangeFox Source Cache to GCS
+        if: ${{ success() && steps.sync_source.outcome == 'success' && inputs.runner_target != 'local-self-hosted' && vars.GCS_CACHE_BUCKET != '' }}
+        env:
+          GCS_CACHE_BUCKET: ${{ vars.GCS_CACHE_BUCKET }}
+        run: |
+          set -euo pipefail
+          export PATH="$PATH:/snap/bin"
+          if ! command -v gcloud >/dev/null 2>&1; then
+            echo "[!] Warning: gcloud CLI not found on VM; skipping GCS cache upload."
+            exit 0
+          fi
+
+          if [ "${SYNC_PERFORMED:-false}" = "true" ] || [ "${CACHE_SRC_RESTORED:-false}" != "true" ]; then
+            T0="$(date +%s)"
+            BUILD_PARENT="$(dirname "$FOX_DIR")"
+            FOX_BASENAME="$(basename "$FOX_DIR")"
+            SRC_OBJ="gs://${GCS_CACHE_BUCKET}/v1/orangefox-${FOX_BRANCH}-src.tar.zst"
+            echo "[+] Streaming OrangeFox source archive -> ${SRC_OBJ}..."
+            tar --format=posix --pax-option=delete=atime,delete=ctime -cf - -C "$BUILD_PARENT" \
+              --exclude="${FOX_BASENAME}/out" \
+              --exclude="${FOX_BASENAME}/device/xiaomi/polaris/prebuilt" \
+              "$FOX_BASENAME" \
+              | zstd -T0 -1 -q \
+              | gcloud storage cp - "$SRC_OBJ"
+            echo "[+] Uploaded ${SRC_OBJ} in $(( $(date +%s) - T0 ))s."
+          else
+            echo "[*] Source cache unchanged; skipping upload."
+          fi
+
+  teardown-gcp:
+    needs: [provision-gcp, build]
+    if: ${{ always() && inputs.runner_target != 'local-self-hosted' && needs.provision-gcp.outputs.instance_name != '' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Authenticate to Google Cloud (WIF)
+        uses: google-github-actions/auth@v3
+        with:
+          workload_identity_provider: ${{ vars.GCP_WIF_PROVIDER }}
+          service_account: ${{ vars.GCP_SERVICE_ACCOUNT }}
+
+      - name: Set Up gcloud CLI
+        uses: google-github-actions/setup-gcloud@v3
+
+      - name: Delete Ephemeral GCP VM
+        run: |
+          echo "[+] Deleting ephemeral VM ${{ needs.provision-gcp.outputs.instance_name }} in ${{ needs.provision-gcp.outputs.zone }}..."
+          gcloud compute instances delete "${{ needs.provision-gcp.outputs.instance_name }}" \
+            --project="${{ vars.GCP_PROJECT_ID }}" \
+            --zone="${{ needs.provision-gcp.outputs.zone }}" \
+            --delete-disks=all \
+            --no-graceful-shutdown \
+            --quiet || true
