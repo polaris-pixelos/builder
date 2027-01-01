@@ -5,15 +5,16 @@ Subject: [PATCH] bpf: adapt Connectivity 25Q2+/26Q3+/27Q2+ loading for Linux
  4.19 with ringbuf
 
 Rebased onto PixelOS seventeen-qpr2 (including 26Q3 and 27Q2 checks in
-NetBpfLoad.cpp and updated bpf_helpers.h / netd.c context).
+NetBpfLoad.cpp, updated bpf_helpers.h / netd.c context, and guarding
+26Q4 CGROUP_SOCKOPS attach/query in BpfHandler.cpp on kernel 5.15+).
 
 Change-Id: Iab505936f69e7012478818a3bd102d7318a03224
 ---
  bpf/loader/NetBpfLoad.cpp       |   24 ++++++++++--------------
- bpf/netd/BpfHandler.cpp         |    6 +++---
+ bpf/netd/BpfHandler.cpp         |   10 +++++-----
  bpf/progs/include/bpf_helpers.h |    8 ++++----
  bpf/progs/netd.c                |   12 ++++++++++++
- 4 files changed, 29 insertions(+), 21 deletions(-)
+ 4 files changed, 31 insertions(+), 23 deletions(-)
 
 diff --git a/bpf/loader/NetBpfLoad.cpp b/bpf/loader/NetBpfLoad.cpp
 index 21c34bc..b77cd71 100644
@@ -76,6 +77,24 @@ index b85b48b..e15a06d 100644
      }
  
      unique_fd cg_fd(open(cg2_path, O_DIRECTORY | O_RDONLY | O_CLOEXEC));
+@@ -192,7 +192,7 @@ static Result<void> initPrograms(const char* cg2_path) {
+         }
+     }
+ 
+-    if (isAtLeast26Q4 || (isAtLeast26Q2 && isAtLeastKernelVersion(6, 1))) {
++    if ((isAtLeast26Q4 && isAtLeastKernelVersion(5, 15)) || (isAtLeast26Q2 && isAtLeastKernelVersion(6, 1))) {
+         RETURN_IF_NOT_OK(attachProgramToCgroup(CGROUP_SOCKOPS_PROG_PATH,
+                                     cg_fd, BPF_CGROUP_SOCK_OPS));
+     }
+@@ -234,7 +234,7 @@ static Result<void> initPrograms(const char* cg2_path) {
+         }
+     }
+ 
+-    if (isAtLeast26Q4 || (isAtLeast26Q2 && isAtLeastKernelVersion(6, 1))) {
++    if ((isAtLeast26Q4 && isAtLeastKernelVersion(5, 15)) || (isAtLeast26Q2 && isAtLeastKernelVersion(6, 1))) {
+         if (queryProgram(cg_fd, BPF_CGROUP_SOCK_OPS) <= 0) abort();
+     }
+ 
 diff --git a/bpf/progs/include/bpf_helpers.h b/bpf/progs/include/bpf_helpers.h
 index 4b80d96..eade220 100644
 --- a/bpf/progs/include/bpf_helpers.h
