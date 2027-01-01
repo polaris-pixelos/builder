@@ -1,0 +1,44 @@
+From 8cc3edeb7b0f7ed32709d91d27e1440a3a66389e Mon Sep 17 00:00:00 2001
+From: arisvia <160387885+arisvia@users.noreply.github.com>
+Date: Fri, 1 Jan 2027 11:25:37 +0000
+Subject: [PATCH] SensorService: ignore INVALID_OPERATION from
+ addFrozenStateChangeCallback
+
+Kernels without binder FREEZE_NOTIFICATION (e.g. Linux 4.19) return INVALID_OPERATION from addFrozenStateChangeCallback() and removeFrozenStateChangeCallback(). Continue sensor client listener registration with linkToDeath() instead of aborting, and silence INVALID_OPERATION on unregister.
+---
+ services/sensorservice/SensorService.cpp | 12 +++++++++---
+ 1 file changed, 9 insertions(+), 3 deletions(-)
+
+diff --git a/services/sensorservice/SensorService.cpp b/services/sensorservice/SensorService.cpp
+index ec77091..dacb590 100644
+--- a/services/sensorservice/SensorService.cpp
++++ b/services/sensorservice/SensorService.cpp
+@@ -1986,7 +1986,12 @@ status_t SensorService::registerClientListener(
+     // can happen at any time from the death notification, which could lead to a race between
+     // add/removeFrozenStateChangeCallback()
+     status_t frozenErr = binder->addFrozenStateChangeCallback(recipient);
+-    if (frozenErr != OK) {
++    if (frozenErr == INVALID_OPERATION) {
++        // Kernel binder driver does not support FREEZE_NOTIFICATION (e.g. Linux < 6.1).
++        // Proceed with death recipient registration without freeze-aware throttling.
++        ALOGV("addFrozenStateChangeCallback unsupported by kernel (pid=%d, uid=%d); continuing",
++              pid, uid);
++    } else if (frozenErr != OK) {
+         ALOGE("Failed to addFrozenStateChangeCallback (pid=%d, uid=%d), error=%d. Aborting "
+               "registration.", pid, uid, frozenErr);
+         unregisterClientListener(binder);
+@@ -2027,8 +2032,9 @@ status_t SensorService::unregisterClientListener(const sp<IBinder>& binder) {
+         // Detach from binder notifications. Do this without holding mStateLock to prevent ANR.
+         binder->unlinkToDeath(recipient);
+         status_t removeErr = binder->removeFrozenStateChangeCallback(recipient);
+-        if (removeErr != OK && removeErr != DEAD_OBJECT) {
+-            // DEAD_OBJECT is expected if the client is already gone.
++        if (removeErr != OK && removeErr != DEAD_OBJECT && removeErr != INVALID_OPERATION) {
++            // DEAD_OBJECT is expected if the client is already gone; INVALID_OPERATION if kernel
++            // lacks FREEZE_NOTIFICATION.
+             ALOGW("Failed to remove frozen state change callback, error=%d", removeErr);
+         }
+     }
+-- 
+2.56.1
+

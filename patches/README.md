@@ -1,8 +1,8 @@
 # Android 17 QPR2 (`PixelOS seventeen-qpr2` / 17.2) + Linux 4.19 补丁说明
 
-本目录按 AOSP 相对路径组织（共 **17** 枚：15 枚基础兼容/汉化与原生 UI 补丁 + 2 枚可选体验增强补丁），由 [`scripts/apply-patches.sh`](../scripts/apply-patches.sh) 自动幂等合入。
+本目录按 AOSP 相对路径组织（共 **19** 枚：17 枚基础兼容/汉化与原生 UI 补丁 + 2 枚可选体验增强补丁），由 [`scripts/apply-patches.sh`](../scripts/apply-patches.sh) 自动幂等合入。
 
-## 基础兼容与本地化补丁（15 枚）
+## 基础兼容与本地化补丁（17 枚）
 
 | 目标仓库 | 补丁文件 | 上游来源 | 原因与作用 |
 | :--- | :--- | :--- | :--- |
@@ -21,6 +21,8 @@
 | `packages/apps/Settings` | `0001-ChargingControl-add-bypass-charging-toggle.patch` | 本地 (`polaris-pixelos`) | 适配 `seventeen-qpr2` Pixel 风格 `ChargingControlSettings`，以独立 M3 `UntitledPreferenceCategory` 卡片集成与 `HealthInterface` 互斥的旁路供电开关。 |
 | `packages/apps/Settings` | `0002-Settings-add-Simplified-Chinese-translations-for-cus.patch` | 本地 (`polaris-pixelos`) | 同步 `seventeen-qpr2` 全部 358 项可翻译 `custom_strings.xml`（移除已废弃 `icon_manager` 与旧版网速词条，新增 `status_bar_icon_*`、`cert_overlay_*`、`charging_optimization_*` 与新版 `network_traffic_*`）及 `custom_plurals.xml`。 |
 | `packages/apps/Settings` | `0003-Settings-polish-M3-card-grouping-for-sound-and-spoofing.patch` | 本地 (`polaris-pixelos`) | 为「声音与振动」底部新增「音效」分类独立承载杜比全景声，并将「伪装」页底部「恢复默认设置」收入无标题独立卡片组。 |
+| `frameworks/av` | `0001-CameraService-ignore-INVALID_OPERATION-from-addFroze.patch` | 本地 (`polaris-pixelos`) | 当内核不支持 binder `FREEZE_NOTIFICATION`（Linux `<6.1` 返回 `INVALID_OPERATION/-38`）时，在 `ServiceListener::initialize()` 中清理 `mFrozenCallback` 并按 `NO_ERROR` 放行，修复 `17.2` 启用 `camera_freeze_aware` 后 `BiometricService` 导致 `system_server` 启机循环崩溃。 |
+| `frameworks/native` | `0001-SensorService-ignore-INVALID_OPERATION-from-addFroze.patch` | 本地 (`polaris-pixelos`) | 当内核不支持 binder `FREEZE_NOTIFICATION` 返回 `INVALID_OPERATION` 时，在 `SensorService::registerClientListener()` 中继续完成 `linkToDeath()` 注册，并在 `unregisterClientListener()` 静音 `INVALID_OPERATION`，避免传感器客户端监听失败。 |
 
 ## 可选体验增强补丁（2 枚，源自 AxionOS）
 
