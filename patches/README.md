@@ -1,8 +1,8 @@
 # Android 17 QPR2 (`PixelOS seventeen-qpr2` / 17.2) + Linux 4.19 补丁说明
 
-本目录按 AOSP 相对路径组织（共 **19** 枚：17 枚基础兼容/汉化与原生 UI 补丁 + 2 枚可选体验增强补丁），由 [`scripts/apply-patches.sh`](../scripts/apply-patches.sh) 自动幂等合入。
+本目录按 AOSP 相对路径组织（共 **16** 枚：14 枚基础兼容/汉化与原生 UI 补丁 + 2 枚可选体验增强补丁），由 [`scripts/apply-patches.sh`](../scripts/apply-patches.sh) 自动幂等合入。
 
-## 基础兼容与本地化补丁（17 枚）
+## 基础兼容与本地化补丁（14 枚）
 
 | 目标仓库 | 补丁文件 | 上游来源 | 原因与作用 |
 | :--- | :--- | :--- | :--- |
@@ -11,7 +11,6 @@
 | `hardware/xiaomi` | `0001-RemoteButtons-drop-Android.bp-referencing-missing-line.patch` | 本地 (`polaris-pixelos`) | 移除上游新增 ATV 遥控器模块 `packages/RemoteButtons/Android.bp`，避免在无 `device/lineage/atv` 的 PixelOS 17 源码树触发 Soong 命名空间报错。 |
 | `hardware/xiaomi` | `0002-IFAAService-drop-android-persistent-for-on-demand-la.patch` | 本地 (`polaris-pixelos`) | 移除 `IFAAService` 不必要的 `android:persistent="true"`，使其改为支付宝按需拉起，消除关闭/闲置时的常驻进程占用。 |
 | `build/soong` | `0001-ui-forward-SOONG_GOGC-and-SOONG_GOMEMLIMIT-to-soong_.patch` | 本地 (`polaris-pixelos`) | 针对 `seventeen-qpr2` 变基：上游已支持从 `config.Environment()` 透传 `GOMEMLIMIT`，本补丁继续透传 `SOONG_GOGC` / `SOONG_GOMEMLIMIT` 环境变量覆盖，配合 `scripts/build.sh` 控制内存峰值防 OOM。 |
-| `system/core` | `0001-libprocessgroup-retry-cgroup2-mount-without-memory_rec.patch` | 本地 (`polaris-pixelos`，revert `599aaf056f`) | 恢复 `libprocessgroup/setup/cgroup_map_write.cpp` 中挂载 `cgroup2` 携带 `memory_recursiveprot`（需 Linux 5.7+）失败后去掉该选项重试的回退逻辑，修复 `4.19.325` 内核在 `seventeen-qpr2` 启动阶段因 `/sys/fs/cgroup` 挂载失败导致 `apexd-bootstrap` 触发 `bootloader,bootstrap-apexd-failed` 重启进 fastboot 的问题。 |
 | `system/vold` | `0001-vold-guard-missing-metadata-fstab-entry.patch` | 本地 (`polaris-pixelos`) | 为无 `/metadata` 分区的 Oreo 出厂机型在 `is_metadata_wrapped_key_supported()` 补充空指针保护，防 `SIGSEGV`。 |
 | `external/libbpf` | `0001-libbpf-probe-BPF_PROG_LOAD-func_info-support-separat.patch` | 本地 (`polaris-pixelos`) | 分离探测 `BPF_PROG_LOAD` 的 `FEAT_PROG_BTF_INFO`，避免 `4.19.325` 内核在带新 BTF 字段时触发 `-E2BIG`。 |
 | `packages/modules/Connectivity` | `0001-bpf-adapt-Connectivity-25Q2-26Q2-loading-for-Linux-4.patch` | 本地 (`polaris-pixelos`) | 针对 `seventeen-qpr2` 变基：将 `NetBpfLoad` 的 `25Q2` / `25Q4` / `26Q3` / `27Q2` 与 `BpfHandler` 门槛统一放宽至 `4.19`，为 `BpfHandler.cpp` 中 `isAtLeast26Q4` 的 `CGROUP_SOCKOPS` attach/query 补充 `isAtLeastKernelVersion(5, 15)` 保护（防止 4.19 无 `prog_netd_sockops_prog` 触发 `netd1shot-fail` 重启），并适配 `bpf_helpers.h` / `netd.c` 中已回移植 `BPF_MAP_TYPE_RINGBUF` 的 `4.19.325` 分支。 |
@@ -21,8 +20,6 @@
 | `packages/apps/Settings` | `0001-ChargingControl-add-bypass-charging-toggle.patch` | 本地 (`polaris-pixelos`) | 适配 `seventeen-qpr2` Pixel 风格 `ChargingControlSettings`，以独立 M3 `UntitledPreferenceCategory` 卡片集成与 `HealthInterface` 互斥的旁路供电开关。 |
 | `packages/apps/Settings` | `0002-Settings-add-Simplified-Chinese-translations-for-cus.patch` | 本地 (`polaris-pixelos`) | 同步 `seventeen-qpr2` 全部 358 项可翻译 `custom_strings.xml`（移除已废弃 `icon_manager` 与旧版网速词条，新增 `status_bar_icon_*`、`cert_overlay_*`、`charging_optimization_*` 与新版 `network_traffic_*`）及 `custom_plurals.xml`。 |
 | `packages/apps/Settings` | `0003-Settings-polish-M3-card-grouping-for-sound-and-spoofing.patch` | 本地 (`polaris-pixelos`) | 为「声音与振动」底部新增「音效」分类独立承载杜比全景声，并将「伪装」页底部「恢复默认设置」收入无标题独立卡片组。 |
-| `frameworks/av` | `0001-CameraService-ignore-INVALID_OPERATION-from-addFroze.patch` | 本地 (`polaris-pixelos`) | 当内核不支持 binder `FREEZE_NOTIFICATION`（Linux `<6.1` 返回 `INVALID_OPERATION/-38`）时，在 `ServiceListener::initialize()` 中清理 `mFrozenCallback` 并按 `NO_ERROR` 放行，修复 `17.2` 启用 `camera_freeze_aware` 后 `BiometricService` 导致 `system_server` 启机循环崩溃。 |
-| `frameworks/native` | `0001-SensorService-ignore-INVALID_OPERATION-from-addFroze.patch` | 本地 (`polaris-pixelos`) | 当内核不支持 binder `FREEZE_NOTIFICATION` 返回 `INVALID_OPERATION` 时，在 `SensorService::registerClientListener()` 中继续完成 `linkToDeath()` 注册，并在 `unregisterClientListener()` 静音 `INVALID_OPERATION`，避免传感器客户端监听失败。 |
 
 ## 可选体验增强补丁（2 枚，源自 AxionOS）
 
@@ -30,6 +27,12 @@
 | :--- | :--- | :--- | :--- |
 | `frameworks/base` | `0002-SystemUI-add-EdgeLight-notification-edge-glow.patch` | `AxionAOSP` 移植适配 | 针对 `seventeen-qpr2` 变基（`ids.xml`）：新增息屏通知边缘流光（EdgeLight），支持颜色模式、自定义色、扩散与亮度调节。 |
 | `frameworks/base` | `0003-SystemUI-add-Axion-Dynamic-Bar.patch` | `AxionAOSP` 移植并升级 (`v2`) | 针对 `seventeen-qpr2` 变基并完成 v2 重塑：修复 `MediaIslandManager` 残留胶囊并接通 `KeyguardMediaController` 隐藏锁屏原生媒体开关；`AxDynamicBarChipsRefiner` 改为按已接管芯片选择性隐藏（保留其余 17.2 原生芯片）；对接 `Notification.ProgressStyle`（分段进度条 + 追踪图标）与 `Notification.MetricStyle`，新增高德/百度/滴滴/美团/饿了么/京东/航旅纵横/12306/菜鸟实况与验证码一键复制胶囊；展开卡片启用 SurfaceFlinger 原生 `max_shade_window_blur_radius` (34dp) 硬件毛玻璃与高光描边（同步系统模糊开关）；新增 Mi MIX 2S 无挖孔屏专属顶部居中曜黑灵动岛（含双活动分裂岛、音频律动频谱，单/双活动宽度收敛至 `152dp`/`128dp` 并联动 `PhoneStatusBarView` 动态撑开 `cutout_space_view` 防重叠），配合 `XiaomiParts` 设置项切换。 |
+
+## 内核现代化后已移除的 3 枚用户态兜底补丁
+
+1. **`system/core/0001-libprocessgroup-retry-cgroup2-mount-without-memory_rec.patch`**：`kernel_xiaomi_sdm845@seventeen` 已回移植 `cgroup2` `memory_recursiveprot`（`/sys/fs/cgroup` 原生携带 `memory_recursiveprot` 挂载成功），不再需要去掉选项重试的回退补丁。
+2. **`frameworks/av/0001-CameraService-ignore-INVALID_OPERATION-from-addFroze.patch`**：内核已回移植 binder `FREEZE_NOTIFICATION` 并暴露 `/dev/binderfs/features/freeze_notification`，`CameraService` 可直接原生注册冻结回调。
+3. **`frameworks/native/0001-SensorService-ignore-INVALID_OPERATION-from-addFroze.patch`**：同上，`SensorService` 已可原生注册/注销 binder 冻结回调。
 
 ## 升级至 `seventeen-qpr2` 时已移除的 3 枚上游合入补丁
 
@@ -41,4 +44,4 @@
 
 1. **eBPF 无需 `ro.bpf.kver_override`**：`kernel_xiaomi_sdm845@seventeen`（`4.19.325`）已完整回移植 `BPF_MAP_TYPE_SK_STORAGE`、`BPF_MAP_TYPE_RINGBUF`、`BPF_F_MMAPABLE` 及 `PTR_TO_MEM` verifier 支持；配合 `external/libbpf` 与 `Connectivity` 两枚最小补丁即可直接以 `bpf.progs_loaded=1` 原生通过加载。
 2. **FBE 加密**：`4.19.325` 已具备 `fs/crypto/keyring.c` 与 `FS_IOC_ADD_ENCRYPTION_KEY`，仅在无 `/metadata` 设备上需要 `system/vold` 的空指针判空修复，搭配 `fstab.qcom` 中的 `fileencryption=...:v2` 即可正常通过用户存储初始化。
-3. **`system/core` 仅保留最小回退**：当前唯一合入的 `system/core` 补丁仅精准回退 `599aaf056f` 以恢复 `<5.7` 内核的 `cgroup2` 挂载回退逻辑，不涉及旧版 `ro.bpf.kver_override` 或 FBE hack。
+3. **`system/core` 零补丁**：随着 `4.19.325` 原生支持 `cgroup2` `memory_recursiveprot`，`system/core` 已无需任何本地兜底补丁，也不涉及旧版 `ro.bpf.kver_override` 或 FBE hack。
