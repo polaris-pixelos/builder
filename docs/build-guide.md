@@ -127,11 +127,10 @@ git status
 1. **SDM845 CAF HAL 源码仓库**：`hardware/qcom-caf/sdm845/{audio,display,media}` 跟踪 `polaris-pixelos/hardware_qcom_{audio,display,media}@seventeen`（并通过 `BoardConfigCommon.mk` 固定 `QCOM_SOONG_NAMESPACE := hardware/qcom-caf/sdm845`）。
 2. **HIDL / VINTF**：`trees/device/xiaomi/sdm845-common/` 已配置 `target-level="7"` 与 `framework_compatibility_matrix.xml`，同时因非 GKI `4.19` 内核关闭了 `PRODUCT_OTA_ENFORCE_VINTF_KERNEL_REQUIREMENTS` 与 `PRODUCT_ENABLE_UFFD_GC`。
 3. **4.81 GiB Super 分区容量**：`BoardConfigCommon.mk` 已启用 **EROFS + `lz4hc`** 以容纳 PixelOS 全量 GMS；日常如需进一步释放存储/内存，参照 [optimization-and-debloat-plan.md](optimization-and-debloat-plan.md) 精简包列表。
-4. **独立内核 CI 与 `base-assets/boot.img` 维护（重要）**：
-   - [`.github/workflows/build-kernel.yml`](../.github/workflows/build-kernel.yml)（基于 [`kernel/polaris.env`](../kernel/polaris.env)）可单独构建 AnyKernel3 卡刷包与 Fastboot `boot.img`；整包构建则直接内联编译 `kernel/xiaomi/sdm845`。
-   - **不要删除 [`base-assets`](https://github.com/polaris-pixelos/builder/releases/tag/base-assets) Release 标签**（`BASE_BOOT_URL` 指向该固定下载链接，删除会导致内核 CI 下载 404 报错）。
-   - 云端 CI 发布构建（`release_mode != local_only`）会自动用本次编出的干净 `boot.img` 覆盖更新 `base-assets/boot.img`；若在**本地机**编出新版本整包，也请将 `$AOSP_DIR/out/target/product/polaris/boot.img` 手动上传替换该 Release 资产，使独立内核 CI 打包内置最新的 PixelOS 17 EROFS Ramdisk 与 cmdline。
-   - 在 `base-assets/boot.img` 完成替换前，独立内核 CI 产物**仅可使用卡刷包 `BakaSU-polaris-*.zip`**（保留手机当前 Ramdisk），切勿刷入旧底座打包的独立 `BakaSU-polaris-boot-*.img`。
+4. **独立内核 CI 与底座 `boot.img` 自动解析（已移除 `base-assets`）**：
+   - [`.github/workflows/build-kernel.yml`](../.github/workflows/build-kernel.yml)（基于 [`kernel/polaris.env`](../kernel/polaris.env)）与 [`.github/workflows/build-orangefox.yml`](../.github/workflows/build-orangefox.yml) 均通过 [`scripts/github-release-helper.sh`](../scripts/github-release-helper.sh) 自动从 ROM Release（正式版优先 `polaris-rom-*`，每夜版/工件模式取最新 `polaris-rom-*` 或 `rom-nightly-polaris`，也可手动指定 `base_boot_tag` / `kernel_release_tag`）拉取 `boot.img`；整包构建则直接内联编译 `kernel/xiaomi/sdm845`。
+   - **不再需要维护 `base-assets` 标签**：若仓库中暂不存在带 `boot.img` 的 ROM Release，`build-kernel.yml` 在 `auto` 模式下会自动跳过独立 `boot.img` 合成，仅产出卡刷包与 `Image.gz-dtb`。
+   - 若仅更换内核或尚未发布新 ROM 底座时，推荐优先使用**卡刷包 `BakaSU-polaris-*.zip`**（保留手机当前 Ramdisk），避免误刷旧底座合成的独立 `BakaSU-polaris-boot-*.img`。
 
 ---
 
@@ -154,10 +153,14 @@ git status
   - `sync_source=true` 时更新 `v1/pixelos-src.tar.zst`、`v1/polaris-out-<variant>.tar.zst` 与 `v1/polaris-ccache.tar.zst`（含 `30G ccache`，排除临时签名软链与成品 `PixelOS_*.zip*`）；`sync_source=false` 时跳过源码重传、仅回传 `out` 与 `ccache`，并通过 `sync-trees.sh` 按校验和同步设备树，避免误刷时间戳触发全量重编。
   - 若后期包体稳定不再需要保留缓存，删除 Bucket 内的 `v1/` 归档（或清掉 `GCS_CACHE_BUCKET` 变量）即可无缝回落到每周无缓存全量构建。
 
-### 7.3 发布模式（`release_mode`）
+### 7.3 发布模式（`release_mode`）与触发渠道
 
-- **`nightly`（滚动测试版）**：固定发布到 GitHub Prerelease `rom-nightly-polaris`，>2 GiB 自动按 `1900 MiB` 分卷并生成 `SHA256SUMS.txt`，同时自动更新 `base-assets/boot.img`。
-- **`release`（正式版，默认开启 `upload_hf=true`）**：通过 `huggingface_hub` 直传完整未分片 ROM 包到 Hugging Face Dataset（`HF_REPO`）并清理超出 `HF_KEEP_BUILDS` 的旧目录；GitHub Release 仅保留 `boot.img`、`SHA256SUMS.txt`、`polaris.json` 与直链说明，配合 `update_ota=true` 自动回写 `ota/polaris.json` 供系统 Updater 在线拉取。
+- **`push`（仅免费 GitHub Runner，即 `build-kernel.yml`）**：自动进入 `artifact` 模式，按单文件分开上传 Actions Artifacts，不创建 Release。
+- **`schedule`（每夜定时，`build-kernel.yml`）**：自动进入 `nightly` 模式，滚动覆写 `nightly-polaris` Prerelease。
+- **`workflow_dispatch`（手动触发，三条工作流统一默认 `release`）**：
+  - **`release`（正式版，默认）**：`build-rom.yml` 默认开启 `upload_hf=true` 直传未分片 ROM 到 Hugging Face Dataset（`HF_REPO`），GitHub Release 仅保留 `boot.img`、`SHA256SUMS.txt`、`polaris.json` 与直链说明并标为 `Latest`（`build-kernel.yml` / `build-orangefox.yml` 固定 `make_latest: false`）。
+  - **`nightly`（滚动测试版）**：固定覆写对应 Prerelease（`rom-nightly-polaris` / `nightly-polaris` / `orangefox-polaris`），ROM >2 GiB 自动按 `1900 MiB` 分卷。
+  - **`artifact`（仅 Actions 工件）**：不创建 Release、不做 2 GiB 分卷，按单文件分别上传至 Actions Artifacts（保留 14 天）。
 
 ### 7.4 GitHub Repository Variables / Secrets 清单
 

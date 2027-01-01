@@ -20,7 +20,7 @@ Based on upstream OrangeFox trees:
 
 ## Prebuilt Kernel
 
-CI extracts `Image.gz-dtb` from `base-assets`'s `boot.img` (Linux `4.19.325`) into:
+CI auto-resolves the newest ROM Release (`polaris-rom-*` or `rom-nightly-polaris`) `boot.img` (Linux `4.19.325`) via `scripts/github-release-helper.sh` and extracts `Image.gz-dtb` into:
 - `prebuilt/419/Image.gz-dtb` (used when `FOX_KERNEL=4.19`)
 - `prebuilt/Image.gz-dtb`
 

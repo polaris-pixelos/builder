@@ -42,10 +42,10 @@ on:
         type: boolean
         default: true
       kernel_release_tag:
-        description: 'GitHub Release tag containing boot.img to extract Linux 4.19.325 Image.gz-dtb'
+        description: 'ROM Release tag containing boot.img to extract Linux 4.19.325 kernel (auto = newest polaris-rom-* or rom-nightly-polaris)'
         required: false
         type: string
-        default: 'base-assets'
+        default: 'auto'
 
 permissions:
   contents: write
@@ -68,151 +68,22 @@ jobs:
       - name: Checkout Builder Repo
         uses: actions/checkout@v7
 
-      - name: Validate Required GCP Configuration
-        env:
-          RUNNER_ADMIN_TOKEN: ${{ secrets.RUNNER_ADMIN_TOKEN }}
-          GCP_PROJECT_ID: ${{ vars.GCP_PROJECT_ID }}
-          GCP_WIF_PROVIDER: ${{ vars.GCP_WIF_PROVIDER }}
-          GCP_SERVICE_ACCOUNT: ${{ vars.GCP_SERVICE_ACCOUNT }}
-        run: |
-          missing=0
-          for var_name in RUNNER_ADMIN_TOKEN GCP_PROJECT_ID GCP_WIF_PROVIDER GCP_SERVICE_ACCOUNT; do
-            if [ -z "${!var_name:-}" ]; then
-              echo "[-] Missing required GitHub secret/variable: $var_name"
-              missing=1
-            fi
-          done
-          if [ "$missing" -ne 0 ]; then
-            exit 1
-          fi
-
-      - name: Authenticate to Google Cloud (WIF)
-        uses: google-github-actions/auth@v3
-        with:
-          workload_identity_provider: ${{ vars.GCP_WIF_PROVIDER }}
-          service_account: ${{ vars.GCP_SERVICE_ACCOUNT }}
-
-      - name: Set Up gcloud CLI
-        uses: google-github-actions/setup-gcloud@v3
-
-      - name: Create Ephemeral GCP Build VM
+      - name: Provision Ephemeral GCP Build VM
         id: create
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          RUNNER_ADMIN_TOKEN: ${{ secrets.RUNNER_ADMIN_TOKEN }}
-          GCS_CACHE_BUCKET: ${{ vars.GCS_CACHE_BUCKET }}
-          GCS_CACHE_SA: ${{ vars.GCS_CACHE_SA }}
-        run: |
-          TARGET="${{ inputs.runner_target }}"
-          ZONE="${{ inputs.gcp_zone }}"
-          MAX_RUN_DURATION="4h"
-
-          case "$TARGET" in
-            gcp-n2-12-ondemand)
-              MACHINE_TYPE="n2-custom-12-81920"
-              PROV_MODEL="STANDARD"
-              EXTRA_LSSD=2
-              DEFAULT_ZONE="us-central1-a"
-              ;;
-            gcp-c3d-30-spot)
-              MACHINE_TYPE="c3d-standard-30-lssd"
-              PROV_MODEL="SPOT"
-              EXTRA_LSSD=0
-              DEFAULT_ZONE="us-central1-a"
-              ;;
-            gcp-c3d-30-ondemand)
-              MACHINE_TYPE="c3d-standard-30-lssd"
-              PROV_MODEL="STANDARD"
-              EXTRA_LSSD=0
-              DEFAULT_ZONE="us-central1-a"
-              ;;
-            gcp-n2d-16-spot)
-              MACHINE_TYPE="n2d-standard-16"
-              PROV_MODEL="SPOT"
-              EXTRA_LSSD=2
-              DEFAULT_ZONE="us-central1-a"
-              ;;
-            *)
-              echo "[-] Unsupported runner_target: $TARGET"
-              exit 1
-              ;;
-          esac
-
-          if [ -z "$ZONE" ]; then
-            ZONE="$DEFAULT_ZONE"
-          fi
-
-          INSTANCE_NAME="polaris-ofox-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
-          RUNNER_LABEL="gcp-ofox-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
-
-          RUNNER_VERSION="$(curl -fsSL \
-            -H "Accept: application/vnd.github+json" \
-            -H "Authorization: Bearer ${GH_TOKEN}" \
-            -H "X-GitHub-Api-Version: 2022-11-28" \
-            "https://api.github.com/repos/actions/runner/releases/latest" \
-            | jq -r '.tag_name // empty' | sed 's/^v//' | tr -d '[:space:]' || true)"
-
-          HTTP_CODE="$(curl -sS -o "$RUNNER_TEMP/reg_resp.json" -w '%{http_code}' -X POST \
-            -H "Accept: application/vnd.github+json" \
-            -H "Authorization: Bearer ${RUNNER_ADMIN_TOKEN}" \
-            -H "X-GitHub-Api-Version: 2022-11-28" \
-            "https://api.github.com/repos/${GITHUB_REPOSITORY}/actions/runners/registration-token")"
-
-          if [ "$HTTP_CODE" -lt 200 ] || [ "$HTTP_CODE" -ge 300 ]; then
-            echo "[-] Failed to obtain GitHub runner registration token (HTTP $HTTP_CODE)"
-            cat "$RUNNER_TEMP/reg_resp.json"
-            rm -f "$RUNNER_TEMP/reg_resp.json"
-            exit 1
-          fi
-
-          REG_TOKEN="$(jq -r '.token // empty' "$RUNNER_TEMP/reg_resp.json")"
-          rm -f "$RUNNER_TEMP/reg_resp.json"
-          if [ -z "$REG_TOKEN" ]; then
-            echo "[-] Runner registration token missing in GitHub API response"
-            exit 1
-          fi
-          printf '%s' "$REG_TOKEN" > "$RUNNER_TEMP/reg_token"
-          chmod 600 "$RUNNER_TEMP/reg_token"
-
-          GCLOUD_ARGS=(
-            compute instances create "$INSTANCE_NAME"
-            --project="${{ vars.GCP_PROJECT_ID }}"
-            --zone="$ZONE"
-            --machine-type="$MACHINE_TYPE"
-            --image-family=ubuntu-2404-lts-amd64
-            --image-project=ubuntu-os-cloud
-            --boot-disk-size=25GB
-            --boot-disk-type=pd-balanced
-            --network-tier=STANDARD
-            --provisioning-model="$PROV_MODEL"
-            --max-run-duration="$MAX_RUN_DURATION"
-            --instance-termination-action=DELETE
-            --metadata="^|^runner-repo=${GITHUB_REPOSITORY}|runner-name=${INSTANCE_NAME}|runner-labels=gcp-ephemeral,${RUNNER_LABEL}|runner-version=${RUNNER_VERSION}"
-            --metadata-from-file="startup-script=scripts/gcp-runner-startup.sh,runner-reg-token=${RUNNER_TEMP}/reg_token"
-            --quiet
-          )
-
-          if [ -n "${GCS_CACHE_BUCKET:-}" ] && [ -n "${GCS_CACHE_SA:-}" ]; then
-            echo "[+] Attaching least-privilege GCS cache SA (${GCS_CACHE_SA}) for gs://${GCS_CACHE_BUCKET}"
-            GCLOUD_ARGS+=(
-              --service-account="$GCS_CACHE_SA"
-              --scopes=https://www.googleapis.com/auth/devstorage.read_write
-            )
-          else
-            GCLOUD_ARGS+=(--no-service-account --no-scopes)
-          fi
-
-          for ((i=0; i<EXTRA_LSSD; i++)); do
-            GCLOUD_ARGS+=(--local-ssd=interface=NVME)
-          done
-
-          echo "[+] Creating ${MACHINE_TYPE} (${PROV_MODEL}) in ${ZONE} as ${INSTANCE_NAME}..."
-          gcloud "${GCLOUD_ARGS[@]}"
-          rm -f "$RUNNER_TEMP/reg_token"
-
-          echo "instance_name=$INSTANCE_NAME" >> "$GITHUB_OUTPUT"
-          echo "zone=$ZONE" >> "$GITHUB_OUTPUT"
-          echo "runner_label=$RUNNER_LABEL" >> "$GITHUB_OUTPUT"
+        uses: ./.github/actions/gcp-provision
+        with:
+          runner_target: ${{ inputs.runner_target }}
+          gcp_zone: ${{ inputs.gcp_zone }}
+          name_prefix: polaris-ofox
+          label_prefix: gcp-ofox
+          n2_max_run_duration: '4h'
+          gcp_project_id: ${{ vars.GCP_PROJECT_ID }}
+          gcp_wif_provider: ${{ vars.GCP_WIF_PROVIDER }}
+          gcp_service_account: ${{ vars.GCP_SERVICE_ACCOUNT }}
+          gcs_cache_bucket: ${{ vars.GCS_CACHE_BUCKET }}
+          gcs_cache_sa: ${{ vars.GCS_CACHE_SA }}
+          runner_admin_token: ${{ secrets.RUNNER_ADMIN_TOKEN }}
+          gh_token: ${{ secrets.GITHUB_TOKEN }}
 
   build:
     needs: [provision-gcp]
@@ -338,27 +209,17 @@ jobs:
           mkdir -p "$DEVICE_DIR"
           cp -a "${GITHUB_WORKSPACE}/trees/orangefox/device/xiaomi/polaris/." "$DEVICE_DIR/"
 
-          echo "[+] Downloading boot.img from release '${KERNEL_RELEASE_TAG}'..."
+          echo "[+] Resolving boot.img (kernel_release_tag='${KERNEL_RELEASE_TAG:-auto}')..."
           DL_DIR="$RUNNER_TEMP/kernel-boot"
           rm -rf "$DL_DIR"
           mkdir -p "$DL_DIR"
-          REL_JSON="$DL_DIR/release.json"
-          curl -fsSL \
-            -H "Accept: application/vnd.github+json" \
-            -H "Authorization: Bearer ${GH_TOKEN}" \
-            -H "X-GitHub-Api-Version: 2022-11-28" \
-            -o "$REL_JSON" \
-            "https://api.github.com/repos/${GITHUB_REPOSITORY}/releases/tags/${KERNEL_RELEASE_TAG}"
-          ASSET_URL="$(jq -r '.assets[] | select(.name == "boot.img") | .url' "$REL_JSON" | head -n 1)"
-          if [ -z "$ASSET_URL" ] || [ "$ASSET_URL" = "null" ]; then
-            echo "[-] Error: boot.img asset not found in release '${KERNEL_RELEASE_TAG}'" >&2
-            exit 1
-          fi
-          curl -fsSL \
-            -H "Accept: application/octet-stream" \
-            -H "Authorization: Bearer ${GH_TOKEN}" \
-            -o "$DL_DIR/boot.img" \
-            "$ASSET_URL"
+          "$GITHUB_WORKSPACE/scripts/github-release-helper.sh" download-rom-boot \
+            --channel newest \
+            --tag "${KERNEL_RELEASE_TAG:-auto}" \
+            --tag-out "$DL_DIR/resolved_tag.txt" \
+            "$DL_DIR/boot.img"
+          RESOLVED_BOOT_TAG="$(cat "$DL_DIR/resolved_tag.txt")"
+          echo "RESOLVED_BOOT_TAG=$RESOLVED_BOOT_TAG" >> "$GITHUB_ENV"
 
           mkdir -p "${DEVICE_DIR}/prebuilt/419"
           python3 - "$DL_DIR/boot.img" "${DEVICE_DIR}/prebuilt/419/Image.gz-dtb" "${DEVICE_DIR}/prebuilt/Image.gz-dtb" <<'PY'
@@ -479,52 +340,125 @@ jobs:
           rm -rf "$STAGE_DIR"
           mkdir -p "$STAGE_DIR"
 
-          cp -f "$REC_IMG" "$STAGE_DIR/recovery.img"
-          FOUND_OF_IMG=0
-          shopt -s nullglob
-          for f in "${OUT_DIR}"/OrangeFox-*.img; do
-            cp -f "$f" "$STAGE_DIR/"
-            FOUND_OF_IMG=1
-          done
-          FOUND_OF_ZIP=0
-          for f in "${OUT_DIR}"/OrangeFox-*.zip; do
-            cp -f "$f" "$STAGE_DIR/"
-            FOUND_OF_ZIP=1
-          done
-          shopt -u nullglob
-
-          if [ "$FOUND_OF_IMG" -eq 0 ]; then
+          LATEST_OF_IMG="$(ls -1t "${OUT_DIR}"/OrangeFox-*.img 2>/dev/null | head -n 1 || true)"
+          if [ -n "$LATEST_OF_IMG" ] && [ -f "$LATEST_OF_IMG" ]; then
+            OF_IMG_NAME="$(basename "$LATEST_OF_IMG")"
+            cp -f "$LATEST_OF_IMG" "${STAGE_DIR}/${OF_IMG_NAME}"
+          else
             OF_IMG_NAME="OrangeFox-R12.0-Unofficial-polaris-${FOX_BRANCH}.img"
             cp -f "$REC_IMG" "${STAGE_DIR}/${OF_IMG_NAME}"
-          else
-            OF_IMG_NAME="$(basename "$(ls -1t "${STAGE_DIR}"/OrangeFox-*.img | head -n 1)")"
           fi
+          OF_IMG_PATH="${STAGE_DIR}/${OF_IMG_NAME}"
 
-          if [ "$FOUND_OF_ZIP" -eq 1 ]; then
-            OF_ZIP_NAME="$(basename "$(ls -1t "${STAGE_DIR}"/OrangeFox-*.zip | head -n 1)")"
+          LATEST_OF_ZIP="$(ls -1t "${OUT_DIR}"/OrangeFox-*.zip 2>/dev/null | head -n 1 || true)"
+          if [ -n "$LATEST_OF_ZIP" ] && [ -f "$LATEST_OF_ZIP" ]; then
+            OF_ZIP_NAME="$(basename "$LATEST_OF_ZIP")"
+            OF_ZIP_PATH="${STAGE_DIR}/${OF_ZIP_NAME}"
+            cp -f "$LATEST_OF_ZIP" "$OF_ZIP_PATH"
           else
             OF_ZIP_NAME="none"
+            OF_ZIP_PATH=""
           fi
 
           (cd "$STAGE_DIR" && sha256sum * > SHA256SUMS.txt)
           ls -lh "$STAGE_DIR"
           cat "$STAGE_DIR/SHA256SUMS.txt"
 
-          REC_SHA256="$(sha256sum "$REC_IMG" | awk '{print $1}')"
+          REC_SHA256="$(sha256sum "$OF_IMG_PATH" | awk '{print $1}')"
+          OFOX_RELEASE_BODY="$RUNNER_TEMP/ofox-release-body.md"
+          if [ "${{ inputs.release_mode }}" = "nightly" ]; then
+            TARGET_TAG="orangefox-polaris"
+            {
+              echo "### [Nightly] OrangeFox Recovery R12.0 (\`${FOX_BRANCH}\` / \`polaris\`)"
+              echo ""
+              echo "- **Device**: \`Xiaomi Mi MIX 2S (polaris)\`"
+              echo "- **Build Tag**: \`${RELEASE_TAG}\`"
+              echo "- **Kernel**: Linux \`4.19.325\` (from \`${RESOLVED_BOOT_TAG}\` \`boot.img\`)"
+              echo "- **Recovery Image**: \`${OF_IMG_NAME}\` (\`${REC_SIZE}\` bytes)"
+              echo "- **Flashable Zip**: \`${OF_ZIP_NAME}\`"
+              echo "- **SHA256 (\`${OF_IMG_NAME}\`)**: \`${REC_SHA256}\`"
+              echo ""
+              echo "#### 使用说明"
+              echo "\`\`\`bash"
+              echo "fastboot boot ${OF_IMG_NAME}"
+              echo "\`\`\`"
+            } > "$OFOX_RELEASE_BODY"
+          else
+            TARGET_TAG="${RELEASE_TAG}"
+            {
+              echo "### OrangeFox Recovery R12.0 (\`${FOX_BRANCH}\` / \`polaris\`) Unofficial Build"
+              echo ""
+              echo "- **Device**: \`Xiaomi Mi MIX 2S (polaris)\`"
+              echo "- **Branch**: \`${FOX_BRANCH}\`"
+              echo "- **Kernel**: Linux \`4.19.325\` (from \`${RESOLVED_BOOT_TAG}\` \`boot.img\`)"
+              echo "- **Recovery Image**: \`${OF_IMG_NAME}\` (\`${REC_SIZE}\` bytes / 67,108,864 limit)"
+              echo "- **Flashable Zip**: \`${OF_ZIP_NAME}\`"
+              echo "- **SHA256 (\`${OF_IMG_NAME}\`)**: \`${REC_SHA256}\`"
+              echo ""
+              echo "#### 使用说明"
+              echo "- **临时启动抓日志（不覆盖分区，最安全）**："
+              echo "  \`\`\`bash"
+              echo "  fastboot boot ${OF_IMG_NAME}"
+              echo "  \`\`\`"
+              echo "  进入后默认开启 root \`adb shell\`，可直接拉取崩溃日志："
+              echo "  \`\`\`bash"
+              echo "  adb shell ls -la /sys/fs/pstore/"
+              echo "  adb pull /sys/fs/pstore/ ./pstore_logs/"
+              echo "  adb shell \"tail -n 150 /sys/fs/pstore/console-ramoops-0\""
+              echo "  \`\`\`"
+              echo "- **持久刷入**：在 Recovery 中直接刷入 \`.zip\` 包（若本次仅产出 \`.img\`，可 \`fastboot flash recovery ${OF_IMG_NAME}\`）。"
+            } > "$OFOX_RELEASE_BODY"
+          fi
+
+          {
+            echo "### OrangeFox Recovery Build Summary (\`polaris\` / \`${FOX_BRANCH}\`)"
+            echo "- **Publish Mode**: \`${{ inputs.release_mode }}\`"
+            echo "- **Base \`boot.img\`**: \`${RESOLVED_BOOT_TAG}\`"
+            echo "- **Recovery Image**: \`${OF_IMG_NAME}\` (\`${REC_SIZE}\` bytes, SHA256 \`${REC_SHA256}\`)"
+            echo "- **Flashable Zip**: \`${OF_ZIP_NAME}\`"
+            if [ "${{ inputs.release_mode }}" != "artifact" ]; then
+              echo "- **Release**: [\`${TARGET_TAG}\`](https://github.com/${GITHUB_REPOSITORY}/releases/tag/${TARGET_TAG})"
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+
           {
             echo "STAGE_DIR=$STAGE_DIR"
             echo "OF_IMG_NAME=$OF_IMG_NAME"
+            echo "OF_IMG_PATH=$OF_IMG_PATH"
             echo "OF_ZIP_NAME=$OF_ZIP_NAME"
+            echo "OF_ZIP_PATH=$OF_ZIP_PATH"
             echo "REC_SIZE=$REC_SIZE"
             echo "REC_SHA256=$REC_SHA256"
+            echo "OFOX_RELEASE_BODY=$OFOX_RELEASE_BODY"
           } >> "$GITHUB_ENV"
 
-      - name: Upload Actions Artifact
+      - name: Upload OrangeFox Image Artifact
+        if: ${{ inputs.release_mode == 'artifact' }}
         uses: actions/upload-artifact@v7
         with:
-          name: OrangeFox-polaris-${{ inputs.fox_branch }}-${{ env.RELEASE_TAG }}
-          path: ${{ env.STAGE_DIR }}/*
+          name: ${{ env.OF_IMG_NAME }}
+          path: ${{ env.OF_IMG_PATH }}
           retention-days: 14
+          if-no-files-found: error
+
+      - name: Upload OrangeFox Flashable Zip Artifact
+        if: ${{ inputs.release_mode == 'artifact' && env.OF_ZIP_PATH != '' }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: ${{ env.OF_ZIP_NAME }}
+          path: ${{ env.OF_ZIP_PATH }}
+          compression-level: 0
+          retention-days: 14
+          if-no-files-found: error
+
+      - name: Upload OrangeFox SHA256SUMS Artifact
+        if: ${{ inputs.release_mode == 'artifact' }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: SHA256SUMS.txt
+          path: ${{ env.STAGE_DIR }}/SHA256SUMS.txt
+          retention-days: 14
+          if-no-files-found: error
 
       - name: Publish Formal OrangeFox Release
         if: ${{ inputs.release_mode == 'release' }}
@@ -534,30 +468,15 @@ jobs:
           name: OrangeFox R12.0 (${{ inputs.fox_branch }}) for Xiaomi Mi MIX 2S (${{ env.RELEASE_TAG }})
           prerelease: false
           make_latest: false
-          body: |
-            ### OrangeFox Recovery R12.0 (`${{ inputs.fox_branch }}` / `polaris`) Unofficial Build
-
-            - **Device**: `Xiaomi Mi MIX 2S (polaris)`
-            - **Branch**: `${{ inputs.fox_branch }}`
-            - **Kernel**: Linux `4.19.325` (from `${{ inputs.kernel_release_tag }}` `boot.img`)
-            - **Recovery Image**: `${{ env.OF_IMG_NAME }}` (`${{ env.REC_SIZE }}` bytes / 67,108,864 limit)
-            - **Flashable Zip**: `${{ env.OF_ZIP_NAME }}`
-            - **SHA256 (`recovery.img`)**: `${{ env.REC_SHA256 }}`
-
-            #### 使用说明
-            - **临时启动抓日志（不覆盖分区，最安全）**：
-              ```bash
-              fastboot boot ${{ env.OF_IMG_NAME }}
-              ```
-              进入后默认开启 root `adb shell`，可直接拉取崩溃日志：
-              ```bash
-              adb shell ls -la /sys/fs/pstore/
-              adb pull /sys/fs/pstore/ ./pstore_logs/
-              adb shell "tail -n 150 /sys/fs/pstore/console-ramoops-0"
-              ```
-            - **持久刷入**：在 Recovery 中直接刷入 `.zip` 包（若本次仅产出 `.img`，可 `fastboot flash recovery ${{ env.OF_IMG_NAME }}`）。
+          body_path: ${{ env.OFOX_RELEASE_BODY }}
           files: |
             ${{ env.STAGE_DIR }}/*
+
+      - name: Prune Stale Assets on Rolling OrangeFox Prerelease
+        if: ${{ inputs.release_mode == 'nightly' }}
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: ./scripts/github-release-helper.sh prune-assets orangefox-polaris
 
       - name: Publish Rolling OrangeFox Nightly Prerelease
         if: ${{ inputs.release_mode == 'nightly' }}
@@ -567,20 +486,7 @@ jobs:
           name: '[Nightly] OrangeFox R12.0 (${{ inputs.fox_branch }}) for Xiaomi Mi MIX 2S'
           prerelease: true
           make_latest: false
-          body: |
-            ### [Nightly] OrangeFox Recovery R12.0 (`${{ inputs.fox_branch }}` / `polaris`)
-
-            - **Device**: `Xiaomi Mi MIX 2S (polaris)`
-            - **Build Tag**: `${{ env.RELEASE_TAG }}`
-            - **Kernel**: Linux `4.19.325` (from `${{ inputs.kernel_release_tag }}` `boot.img`)
-            - **Recovery Image**: `${{ env.OF_IMG_NAME }}` (`${{ env.REC_SIZE }}` bytes)
-            - **Flashable Zip**: `${{ env.OF_ZIP_NAME }}`
-            - **SHA256 (`recovery.img`)**: `${{ env.REC_SHA256 }}`
-
-            #### 使用说明
-            ```bash
-            fastboot boot ${{ env.OF_IMG_NAME }}
-            ```
+          body_path: ${{ env.OFOX_RELEASE_BODY }}
           files: |
             ${{ env.STAGE_DIR }}/*
 

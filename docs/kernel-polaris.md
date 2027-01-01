@@ -175,9 +175,9 @@ Android 16/17 将 eBPF 运行时要求提升到 5.10+ 对齐水平，原生 4.19
 - **ThinLTO 与 ccache 加速**：封装 `ld.lld` 注入 `--thinlto-cache-dir` 并缓存 AOSP Clang 编译对象。
 - **纯净版本号**：构建期自动创建空 `.scmversion` 并传参 `LOCALVERSION=""`，避免内核版本号末尾出现 `+`；内核 `uname -r` 统一采用全小写后缀（纯净版 `4.19.325-perf`，SU 版 `4.19.325-baka` / `4.19.325-suki` / `4.19.325-ksun`）。
 - **双产物输出**：
-  - Recovery 卡刷包：基于 AnyKernel3（`*-polaris-*.zip`）。
-  - Fastboot 独立 `boot.img`：自动拉取 `BASE_BOOT_URL` 并通过 `kernel/tools/magiskboot-x86_64` 重新打包为可直接 `fastboot flash boot` 的完整镜像。
-- **触发方式**：在 GitHub Actions 页面手动触发 `Build Kernel`（可选 `release` / `nightly` / `artifact`，以及 `su_type`、`enable_susfs`、`enable_docker`）。
+  - Recovery 卡刷包：原生 64 位 Baka-Flash 引擎（`*-polaris-*.zip`）。
+  - Fastboot 独立 `boot.img`：通过 [`scripts/github-release-helper.sh`](../scripts/github-release-helper.sh) 自动从 ROM Release（正式版优先 `polaris-rom-*`，每夜版/工件取最新 `polaris-rom-*` 或 `rom-nightly-polaris`）拉取 `boot.img`，并使用 `kernel/tools/magiskboot-x86_64` 重新打包为可直接 `fastboot flash boot` 的完整镜像。
+- **触发与发布渠道**：`push`（`kernel/polaris.env` / 工作流变更）→ 仅分开上传 Actions Artifacts；每夜定时 `schedule`（`0 20 * * *`）→ 滚动更新 `nightly-polaris` Prerelease；手动 `workflow_dispatch` → 默认发布正式版 `release`（`make_latest: false`，可切换 `nightly` / `artifact`，并支持 `base_boot_tag`、`su_type`、`enable_susfs`、`enable_docker`）。
 
 ---
 

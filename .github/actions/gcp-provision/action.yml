@@ -1,0 +1,235 @@
+name: Provision Ephemeral GCP Build VM
+description: Validate GCP configuration, authenticate via WIF, and create an ephemeral NVMe self-hosted runner VM.
+
+inputs:
+  runner_target:
+    description: 'GCP runner target profile (e.g. gcp-n2-12-ondemand)'
+    required: true
+  gcp_zone:
+    description: 'Optional GCP zone override'
+    required: false
+    default: ''
+  name_prefix:
+    description: 'Instance name prefix (e.g. polaris-rom or polaris-ofox)'
+    required: true
+  label_prefix:
+    description: 'Unique runner label prefix (e.g. gcp-run or gcp-ofox)'
+    required: true
+  n2_max_run_duration:
+    description: 'Max run duration for gcp-n2-12-ondemand'
+    required: false
+    default: '4h'
+  gcp_project_id:
+    description: 'GCP project ID'
+    required: false
+    default: ''
+  gcp_wif_provider:
+    description: 'GCP Workload Identity Federation provider resource name'
+    required: false
+    default: ''
+  gcp_service_account:
+    description: 'GCP deployer service account email'
+    required: false
+    default: ''
+  gcs_cache_bucket:
+    description: 'Optional GCS cache bucket name'
+    required: false
+    default: ''
+  gcs_cache_sa:
+    description: 'Optional least-privilege GCS cache service account email'
+    required: false
+    default: ''
+  runner_admin_token:
+    description: 'GitHub PAT with Administration: Read & write scope for runner registration'
+    required: false
+    default: ''
+  gh_token:
+    description: 'GitHub token for querying latest actions/runner version'
+    required: true
+
+outputs:
+  instance_name:
+    description: 'Created GCE instance name'
+    value: ${{ steps.create.outputs.instance_name }}
+  zone:
+    description: 'Selected GCE zone'
+    value: ${{ steps.create.outputs.zone }}
+  runner_label:
+    description: 'Unique ephemeral runner label'
+    value: ${{ steps.create.outputs.runner_label }}
+
+runs:
+  using: composite
+  steps:
+    - name: Validate Required GCP Configuration
+      shell: bash
+      env:
+        RUNNER_ADMIN_TOKEN: ${{ inputs.runner_admin_token }}
+        GCP_PROJECT_ID: ${{ inputs.gcp_project_id }}
+        GCP_WIF_PROVIDER: ${{ inputs.gcp_wif_provider }}
+        GCP_SERVICE_ACCOUNT: ${{ inputs.gcp_service_account }}
+      run: |
+        missing=0
+        for var_name in RUNNER_ADMIN_TOKEN GCP_PROJECT_ID GCP_WIF_PROVIDER GCP_SERVICE_ACCOUNT; do
+          if [ -z "${!var_name:-}" ]; then
+            echo "[-] Missing required GitHub secret/variable: $var_name"
+            missing=1
+          fi
+        done
+        if [ "$missing" -ne 0 ]; then
+          exit 1
+        fi
+
+    - name: Authenticate to Google Cloud (WIF)
+      uses: google-github-actions/auth@v3
+      with:
+        workload_identity_provider: ${{ inputs.gcp_wif_provider }}
+        service_account: ${{ inputs.gcp_service_account }}
+
+    - name: Set Up gcloud CLI
+      uses: google-github-actions/setup-gcloud@v3
+
+    - name: Create Ephemeral GCP Build VM
+      id: create
+      shell: bash
+      env:
+        TARGET: ${{ inputs.runner_target }}
+        ZONE_OVERRIDE: ${{ inputs.gcp_zone }}
+        NAME_PREFIX: ${{ inputs.name_prefix }}
+        LABEL_PREFIX: ${{ inputs.label_prefix }}
+        N2_MAX_RUN_DURATION: ${{ inputs.n2_max_run_duration }}
+        GCP_PROJECT_ID: ${{ inputs.gcp_project_id }}
+        GH_TOKEN: ${{ inputs.gh_token }}
+        RUNNER_ADMIN_TOKEN: ${{ inputs.runner_admin_token }}
+        GCS_CACHE_BUCKET: ${{ inputs.gcs_cache_bucket }}
+        GCS_CACHE_SA: ${{ inputs.gcs_cache_sa }}
+      run: |
+        set -euo pipefail
+        ZONE="${ZONE_OVERRIDE}"
+        MAX_RUN_DURATION="4h"
+
+        case "$TARGET" in
+          gcp-n2-12-ondemand)
+            MACHINE_TYPE="n2-custom-12-81920"
+            PROV_MODEL="STANDARD"
+            EXTRA_LSSD=2
+            DEFAULT_ZONE="us-central1-a"
+            MAX_RUN_DURATION="${N2_MAX_RUN_DURATION:-4h}"
+            ;;
+          gcp-c3d-30-highmem-spot)
+            MACHINE_TYPE="c3d-highmem-30-lssd"
+            PROV_MODEL="SPOT"
+            EXTRA_LSSD=0
+            DEFAULT_ZONE="europe-north2-a"
+            ;;
+          gcp-c2d-32-ondemand)
+            MACHINE_TYPE="c2d-standard-32"
+            PROV_MODEL="STANDARD"
+            EXTRA_LSSD=2
+            DEFAULT_ZONE="us-central1-a"
+            ;;
+          gcp-c3d-30-spot)
+            MACHINE_TYPE="c3d-standard-30-lssd"
+            PROV_MODEL="SPOT"
+            EXTRA_LSSD=0
+            DEFAULT_ZONE="us-central1-a"
+            ;;
+          gcp-c3d-30-ondemand)
+            MACHINE_TYPE="c3d-standard-30-lssd"
+            PROV_MODEL="STANDARD"
+            EXTRA_LSSD=0
+            DEFAULT_ZONE="us-central1-a"
+            ;;
+          gcp-n2d-16-spot)
+            MACHINE_TYPE="n2d-standard-16"
+            PROV_MODEL="SPOT"
+            EXTRA_LSSD=2
+            DEFAULT_ZONE="us-central1-a"
+            ;;
+          gcp-n2d-32-spot)
+            MACHINE_TYPE="n2d-standard-32"
+            PROV_MODEL="SPOT"
+            EXTRA_LSSD=2
+            DEFAULT_ZONE="us-central1-a"
+            ;;
+          *)
+            echo "[-] Unsupported runner_target: $TARGET"
+            exit 1
+            ;;
+        esac
+
+        if [ -z "$ZONE" ]; then
+          ZONE="$DEFAULT_ZONE"
+        fi
+
+        INSTANCE_NAME="${NAME_PREFIX}-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+        RUNNER_LABEL="${LABEL_PREFIX}-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+
+        RUNNER_VERSION="$(curl -fsSL \
+          -H "Accept: application/vnd.github+json" \
+          -H "Authorization: Bearer ${GH_TOKEN}" \
+          -H "X-GitHub-Api-Version: 2022-11-28" \
+          "https://api.github.com/repos/actions/runner/releases/latest" \
+          | jq -r '.tag_name // empty' | sed 's/^v//' | tr -d '[:space:]' || true)"
+
+        HTTP_CODE="$(curl -sS -o "$RUNNER_TEMP/reg_resp.json" -w '%{http_code}' -X POST \
+          -H "Accept: application/vnd.github+json" \
+          -H "Authorization: Bearer ${RUNNER_ADMIN_TOKEN}" \
+          -H "X-GitHub-Api-Version: 2022-11-28" \
+          "https://api.github.com/repos/${GITHUB_REPOSITORY}/actions/runners/registration-token")"
+
+        if [ "$HTTP_CODE" -lt 200 ] || [ "$HTTP_CODE" -ge 300 ]; then
+          echo "[-] Failed to obtain GitHub runner registration token (HTTP $HTTP_CODE)"
+          cat "$RUNNER_TEMP/reg_resp.json"
+          rm -f "$RUNNER_TEMP/reg_resp.json"
+          exit 1
+        fi
+
+        REG_TOKEN="$(jq -r '.token // empty' "$RUNNER_TEMP/reg_resp.json")"
+        rm -f "$RUNNER_TEMP/reg_resp.json"
+        if [ -z "$REG_TOKEN" ]; then
+          echo "[-] Runner registration token missing in GitHub API response"
+          exit 1
+        fi
+        printf '%s' "$REG_TOKEN" > "$RUNNER_TEMP/reg_token"
+        chmod 600 "$RUNNER_TEMP/reg_token"
+
+        GCLOUD_ARGS=(
+          compute instances create "$INSTANCE_NAME"
+          --project="${GCP_PROJECT_ID}"
+          --zone="$ZONE"
+          --machine-type="$MACHINE_TYPE"
+          --image-family=ubuntu-2404-lts-amd64
+          --image-project=ubuntu-os-cloud
+          --boot-disk-size=25GB
+          --boot-disk-type=pd-balanced
+          --network-tier=STANDARD
+          --provisioning-model="$PROV_MODEL"
+          --max-run-duration="$MAX_RUN_DURATION"
+          --instance-termination-action=DELETE
+          --metadata="^|^runner-repo=${GITHUB_REPOSITORY}|runner-name=${INSTANCE_NAME}|runner-labels=gcp-ephemeral,${RUNNER_LABEL}|runner-version=${RUNNER_VERSION}"
+          --metadata-from-file="startup-script=scripts/gcp-runner-startup.sh,runner-reg-token=${RUNNER_TEMP}/reg_token"
+          --quiet
+        )
+
+        if [ -n "${GCS_CACHE_BUCKET:-}" ] && [ -n "${GCS_CACHE_SA:-}" ]; then
+          echo "[+] Attaching least-privilege GCS cache SA (${GCS_CACHE_SA}) for gs://${GCS_CACHE_BUCKET}"
+          GCLOUD_ARGS+=(
+            --service-account="$GCS_CACHE_SA"
+            --scopes=https://www.googleapis.com/auth/devstorage.read_write
+          )
+        else
+          GCLOUD_ARGS+=(--no-service-account --no-scopes)
+        fi
+
+        for ((i=0; i<EXTRA_LSSD; i++)); do
+          GCLOUD_ARGS+=(--local-ssd=interface=NVME)
+        done
+
+        echo "[+] Creating ${MACHINE_TYPE} (${PROV_MODEL}) in ${ZONE} as ${INSTANCE_NAME}..."
+        gcloud "${GCLOUD_ARGS[@]}"
+        rm -f "$RUNNER_TEMP/reg_token"
+
+        echo "instance_name=$INSTANCE_NAME" >> "$GITHUB_OUTPUT"
+        echo "zone=$ZONE" >> "$GITHUB_OUTPUT"
+        echo "runner_label=$RUNNER_LABEL" >> "$GITHUB_OUTPUT"

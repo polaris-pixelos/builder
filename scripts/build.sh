@@ -254,7 +254,7 @@ echo "    SHA256   : ${ZIP_SHA256}"
 if [[ -f "${OUT_DIR_TARGET}/boot.img" ]]; then
   BOOT_IMG_SIZE="$(stat -c %s "${OUT_DIR_TARGET}/boot.img")"
   BOOT_IMG_SHA256="$(sha256sum "${OUT_DIR_TARGET}/boot.img" | awk '{print $1}')"
-  echo "    Clean boot.img (for base-assets): ${OUT_DIR_TARGET}/boot.img"
+  echo "    Clean boot.img: ${OUT_DIR_TARGET}/boot.img"
   echo "      Size   : ${BOOT_IMG_SIZE} bytes"
   echo "      SHA256 : ${BOOT_IMG_SHA256}"
 fi

@@ -42,13 +42,14 @@ on:
           - 'SystemUI'
           - 'XiaomiParts SystemUI'
       release_mode:
-        description: 'Publish Mode (nightly: rolling GitHub prerelease rom-nightly-polaris / release: formal tagged GitHub Release)'
+        description: 'Publish Mode (release: formal tagged GitHub Release / nightly: rolling prerelease rom-nightly-polaris / artifact: Actions artifacts only)'
         required: true
         type: choice
-        default: 'nightly'
+        default: 'release'
         options:
-          - 'nightly'
           - 'release'
+          - 'nightly'
+          - 'artifact'
       upload_hf:
         description: 'Host full ROM zip on Hugging Face Dataset (release only; GitHub Release links to HF URL instead of split parts)'
         required: false
@@ -111,31 +112,21 @@ jobs:
       - name: Checkout Builder Repo
         uses: actions/checkout@v7
 
-      - name: Validate Required GCP, Hugging Face & Signing Configuration
+      - name: Validate ROM Signing and Hugging Face Configuration
         env:
-          RUNNER_ADMIN_TOKEN: ${{ secrets.RUNNER_ADMIN_TOKEN }}
-          GCP_PROJECT_ID: ${{ vars.GCP_PROJECT_ID }}
-          GCP_WIF_PROVIDER: ${{ vars.GCP_WIF_PROVIDER }}
-          GCP_SERVICE_ACCOUNT: ${{ vars.GCP_SERVICE_ACCOUNT }}
           SIGNING_KEYS_TAR_B64: ${{ secrets.SIGNING_KEYS_TAR_B64 }}
           HF_TOKEN: ${{ secrets.HF_TOKEN }}
           HF_REPO: ${{ vars.HF_REPO }}
         run: |
           missing=0
-          for var_name in RUNNER_ADMIN_TOKEN GCP_PROJECT_ID GCP_WIF_PROVIDER GCP_SERVICE_ACCOUNT; do
-            if [ -z "${!var_name:-}" ]; then
-              echo "[-] Missing required GitHub secret/variable: $var_name"
-              missing=1
-            fi
-          done
           if [ -z "${SIGNING_KEYS_TAR_B64:-}" ]; then
             echo "[-] Missing required GitHub secret SIGNING_KEYS_TAR_B64 for publish mode '${{ inputs.release_mode }}' (refusing test-keys fallback)."
             missing=1
           fi
-          if [ "${{ inputs.release_mode }}" = "nightly" ] && [ "${{ inputs.upload_hf }}" = "true" ]; then
-            echo "[*] Note: upload_hf is ignored for release_mode=nightly (nightly always publishes to GitHub prerelease rom-nightly-polaris)."
+          if [ "${{ inputs.build_target }}" = "full" ] && [ "${{ inputs.release_mode }}" != "release" ] && [ "${{ inputs.upload_hf }}" = "true" ]; then
+            echo "[*] Note: upload_hf is ignored for release_mode=${{ inputs.release_mode }} (only formal releases upload to Hugging Face)."
           fi
-          if [ "${{ inputs.release_mode }}" = "release" ] && [ "${{ inputs.upload_hf }}" = "true" ]; then
+          if [ "${{ inputs.build_target }}" = "full" ] && [ "${{ inputs.release_mode }}" = "release" ] && [ "${{ inputs.upload_hf }}" = "true" ]; then
             for var_name in HF_TOKEN HF_REPO; do
               if [ -z "${!var_name:-}" ]; then
                 echo "[-] Missing required Hugging Face secret/variable for release_mode=release + upload_hf=true: $var_name"
@@ -147,152 +138,22 @@ jobs:
             exit 1
           fi
 
-      - name: Authenticate to Google Cloud (WIF)
-        uses: google-github-actions/auth@v3
-        with:
-          workload_identity_provider: ${{ vars.GCP_WIF_PROVIDER }}
-          service_account: ${{ vars.GCP_SERVICE_ACCOUNT }}
-
-      - name: Set Up gcloud CLI
-        uses: google-github-actions/setup-gcloud@v3
-
-      - name: Create Ephemeral GCP Build VM
+      - name: Provision Ephemeral GCP Build VM
         id: create
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          RUNNER_ADMIN_TOKEN: ${{ secrets.RUNNER_ADMIN_TOKEN }}
-          GCS_CACHE_BUCKET: ${{ vars.GCS_CACHE_BUCKET }}
-          GCS_CACHE_SA: ${{ vars.GCS_CACHE_SA }}
-        run: |
-          TARGET="${{ inputs.runner_target }}"
-          ZONE="${{ inputs.gcp_zone }}"
-          MAX_RUN_DURATION="4h"
-
-          case "$TARGET" in
-            gcp-n2-12-ondemand)
-              MACHINE_TYPE="n2-custom-12-81920"
-              PROV_MODEL="STANDARD"
-              EXTRA_LSSD=2
-              DEFAULT_ZONE="us-central1-a"
-              MAX_RUN_DURATION="12h"
-              ;;
-            gcp-c3d-30-highmem-spot)
-              MACHINE_TYPE="c3d-highmem-30-lssd"
-              PROV_MODEL="SPOT"
-              EXTRA_LSSD=0
-              DEFAULT_ZONE="europe-north2-a"
-              ;;
-            gcp-c2d-32-ondemand)
-              MACHINE_TYPE="c2d-standard-32"
-              PROV_MODEL="STANDARD"
-              EXTRA_LSSD=2
-              DEFAULT_ZONE="us-central1-a"
-              ;;
-            gcp-c3d-30-spot)
-              MACHINE_TYPE="c3d-standard-30-lssd"
-              PROV_MODEL="SPOT"
-              EXTRA_LSSD=0
-              DEFAULT_ZONE="us-central1-a"
-              ;;
-            gcp-c3d-30-ondemand)
-              MACHINE_TYPE="c3d-standard-30-lssd"
-              PROV_MODEL="STANDARD"
-              EXTRA_LSSD=0
-              DEFAULT_ZONE="us-central1-a"
-              ;;
-            gcp-n2d-16-spot)
-              MACHINE_TYPE="n2d-standard-16"
-              PROV_MODEL="SPOT"
-              EXTRA_LSSD=2
-              DEFAULT_ZONE="us-central1-a"
-              ;;
-            gcp-n2d-32-spot)
-              MACHINE_TYPE="n2d-standard-32"
-              PROV_MODEL="SPOT"
-              EXTRA_LSSD=2
-              DEFAULT_ZONE="us-central1-a"
-              ;;
-            *)
-              echo "[-] Unsupported runner_target: $TARGET"
-              exit 1
-              ;;
-          esac
-
-          if [ -z "$ZONE" ]; then
-            ZONE="$DEFAULT_ZONE"
-          fi
-
-          INSTANCE_NAME="polaris-rom-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
-          RUNNER_LABEL="gcp-run-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
-
-          RUNNER_VERSION="$(curl -fsSL \
-            -H "Accept: application/vnd.github+json" \
-            -H "Authorization: Bearer ${GH_TOKEN}" \
-            -H "X-GitHub-Api-Version: 2022-11-28" \
-            "https://api.github.com/repos/actions/runner/releases/latest" \
-            | jq -r '.tag_name // empty' | sed 's/^v//' | tr -d '[:space:]' || true)"
-
-          HTTP_CODE="$(curl -sS -o "$RUNNER_TEMP/reg_resp.json" -w '%{http_code}' -X POST \
-            -H "Accept: application/vnd.github+json" \
-            -H "Authorization: Bearer ${RUNNER_ADMIN_TOKEN}" \
-            -H "X-GitHub-Api-Version: 2022-11-28" \
-            "https://api.github.com/repos/${GITHUB_REPOSITORY}/actions/runners/registration-token")"
-
-          if [ "$HTTP_CODE" -lt 200 ] || [ "$HTTP_CODE" -ge 300 ]; then
-            echo "[-] Failed to obtain GitHub runner registration token (HTTP $HTTP_CODE)"
-            cat "$RUNNER_TEMP/reg_resp.json"
-            rm -f "$RUNNER_TEMP/reg_resp.json"
-            exit 1
-          fi
-
-          REG_TOKEN="$(jq -r '.token // empty' "$RUNNER_TEMP/reg_resp.json")"
-          rm -f "$RUNNER_TEMP/reg_resp.json"
-          if [ -z "$REG_TOKEN" ]; then
-            echo "[-] Runner registration token missing in GitHub API response"
-            exit 1
-          fi
-          printf '%s' "$REG_TOKEN" > "$RUNNER_TEMP/reg_token"
-          chmod 600 "$RUNNER_TEMP/reg_token"
-
-          GCLOUD_ARGS=(
-            compute instances create "$INSTANCE_NAME"
-            --project="${{ vars.GCP_PROJECT_ID }}"
-            --zone="$ZONE"
-            --machine-type="$MACHINE_TYPE"
-            --image-family=ubuntu-2404-lts-amd64
-            --image-project=ubuntu-os-cloud
-            --boot-disk-size=25GB
-            --boot-disk-type=pd-balanced
-            --network-tier=STANDARD
-            --provisioning-model="$PROV_MODEL"
-            --max-run-duration="$MAX_RUN_DURATION"
-            --instance-termination-action=DELETE
-            --metadata="^|^runner-repo=${GITHUB_REPOSITORY}|runner-name=${INSTANCE_NAME}|runner-labels=gcp-ephemeral,${RUNNER_LABEL}|runner-version=${RUNNER_VERSION}"
-            --metadata-from-file="startup-script=scripts/gcp-runner-startup.sh,runner-reg-token=${RUNNER_TEMP}/reg_token"
-            --quiet
-          )
-
-          if [ -n "${GCS_CACHE_BUCKET:-}" ] && [ -n "${GCS_CACHE_SA:-}" ]; then
-            echo "[+] Attaching least-privilege GCS cache SA (${GCS_CACHE_SA}) for gs://${GCS_CACHE_BUCKET}"
-            GCLOUD_ARGS+=(
-              --service-account="$GCS_CACHE_SA"
-              --scopes=https://www.googleapis.com/auth/devstorage.read_write
-            )
-          else
-            GCLOUD_ARGS+=(--no-service-account --no-scopes)
-          fi
-
-          for ((i=0; i<EXTRA_LSSD; i++)); do
-            GCLOUD_ARGS+=(--local-ssd=interface=NVME)
-          done
-
-          echo "[+] Creating ${MACHINE_TYPE} (${PROV_MODEL}) in ${ZONE} as ${INSTANCE_NAME}..."
-          gcloud "${GCLOUD_ARGS[@]}"
-          rm -f "$RUNNER_TEMP/reg_token"
-
-          echo "instance_name=$INSTANCE_NAME" >> "$GITHUB_OUTPUT"
-          echo "zone=$ZONE" >> "$GITHUB_OUTPUT"
-          echo "runner_label=$RUNNER_LABEL" >> "$GITHUB_OUTPUT"
+        uses: ./.github/actions/gcp-provision
+        with:
+          runner_target: ${{ inputs.runner_target }}
+          gcp_zone: ${{ inputs.gcp_zone }}
+          name_prefix: polaris-rom
+          label_prefix: gcp-run
+          n2_max_run_duration: '12h'
+          gcp_project_id: ${{ vars.GCP_PROJECT_ID }}
+          gcp_wif_provider: ${{ vars.GCP_WIF_PROVIDER }}
+          gcp_service_account: ${{ vars.GCP_SERVICE_ACCOUNT }}
+          gcs_cache_bucket: ${{ vars.GCS_CACHE_BUCKET }}
+          gcs_cache_sa: ${{ vars.GCS_CACHE_SA }}
+          runner_admin_token: ${{ secrets.RUNNER_ADMIN_TOKEN }}
+          gh_token: ${{ secrets.GITHUB_TOKEN }}
 
   build:
     needs: [provision-gcp]
@@ -782,9 +643,9 @@ jobs:
             if [ "${{ inputs.preflight }}" = "true" ]; then
               BUILD_ARGS+=(--preflight)
             fi
-            if [ "${{ inputs.update_ota }}" = "true" ]; then
+            if [ "${{ inputs.release_mode }}" = "release" ] && [ "${{ inputs.update_ota }}" = "true" ]; then
               BUILD_ARGS+=(--update-ota)
-              if [ "${{ inputs.release_mode }}" = "release" ] && [ "${{ inputs.upload_hf }}" = "true" ] && [ -n "${HF_REPO:-}" ]; then
+              if [ "${{ inputs.upload_hf }}" = "true" ] && [ -n "${HF_REPO:-}" ]; then
                 BUILD_ARGS+=(--ota-base-url "https://huggingface.co/datasets/${HF_REPO}/resolve/main/${RELEASE_TAG}")
               fi
             fi
@@ -857,12 +718,32 @@ jobs:
             echo "- **Clean boot.img SHA256**: \`${BOOT_SHA256}\`"
           } >> "$GITHUB_STEP_SUMMARY"
 
-      - name: Upload Fast Module APKs Artifact
-        if: ${{ inputs.build_target != 'full' }}
-        uses: actions/upload-artifact@v4
+      - name: Upload XiaomiParts.apk Artifact
+        if: ${{ inputs.build_target != 'full' && contains(inputs.build_target, 'XiaomiParts') }}
+        uses: actions/upload-artifact@v7
         with:
-          name: polaris-modules-${{ github.run_id }}
-          path: ${{ env.MODULE_STAGE }}/*
+          name: XiaomiParts.apk
+          path: ${{ env.MODULE_STAGE }}/XiaomiParts.apk
+          compression-level: 0
+          retention-days: 14
+          if-no-files-found: error
+
+      - name: Upload SystemUI.apk Artifact
+        if: ${{ inputs.build_target != 'full' && contains(inputs.build_target, 'SystemUI') }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: SystemUI.apk
+          path: ${{ env.MODULE_STAGE }}/SystemUI.apk
+          compression-level: 0
+          retention-days: 14
+          if-no-files-found: error
+
+      - name: Upload Module SHA256SUMS Artifact
+        if: ${{ inputs.build_target != 'full' }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: SHA256SUMS.txt
+          path: ${{ env.MODULE_STAGE }}/SHA256SUMS.txt
           retention-days: 14
           if-no-files-found: error
 
@@ -951,62 +832,30 @@ jobs:
             echo "- **Hugging Face SHA256SUMS**: ${SHA256_URL}"
           } >> "$GITHUB_STEP_SUMMARY"
 
-      - name: Update base-assets Clean boot.img Release
-        if: ${{ inputs.build_target == 'full' }}
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          echo "[+] Updating base-assets/boot.img on GitHub Releases..."
-          RESP_JSON="$RUNNER_TEMP/base_assets.json"
-          HTTP_CODE="$(curl -sS -o "$RESP_JSON" -w '%{http_code}' \
-            -H "Accept: application/vnd.github+json" \
-            -H "Authorization: Bearer ${GH_TOKEN}" \
-            "https://api.github.com/repos/${GITHUB_REPOSITORY}/releases/tags/base-assets")"
-
-          if [ "$HTTP_CODE" = "404" ]; then
-            echo "[+] Creating base-assets release..."
-            curl -fsS -o "$RESP_JSON" -X POST \
-              -H "Accept: application/vnd.github+json" \
-              -H "Authorization: Bearer ${GH_TOKEN}" \
-              -d '{"tag_name":"base-assets","name":"Base Assets","body":"Clean ROM boot.img base for standalone kernel builds."}' \
-              "https://api.github.com/repos/${GITHUB_REPOSITORY}/releases"
-          elif [ "$HTTP_CODE" -lt 200 ] || [ "$HTTP_CODE" -ge 300 ]; then
-            echo "[-] Failed to query base-assets release (HTTP $HTTP_CODE)"
-            cat "$RESP_JSON"
-            exit 1
-          fi
-
-          OLD_ASSET_IDS="$(jq -r '.assets[]? | select(.name == "boot.img") | .id' "$RESP_JSON")"
-          for asset_id in $OLD_ASSET_IDS; do
-            [ -n "$asset_id" ] || continue
-            echo "[*] Deleting previous base-assets boot.img asset id=$asset_id..."
-            curl -fsS -X DELETE \
-              -H "Accept: application/vnd.github+json" \
-              -H "Authorization: Bearer ${GH_TOKEN}" \
-              "https://api.github.com/repos/${GITHUB_REPOSITORY}/releases/assets/${asset_id}"
-          done
-
-          UPLOAD_URL="$(jq -r '.upload_url' "$RESP_JSON" | sed 's/{?name,label}$//')"
-          curl -fsS -X POST \
-            -H "Authorization: Bearer ${GH_TOKEN}" \
-            -H "Content-Type: application/octet-stream" \
-            --data-binary "@${BOOT_IMG_PATH}" \
-            "${UPLOAD_URL}?name=boot.img" >/dev/null
-          rm -f "$RESP_JSON"
-          echo "[+] Updated https://github.com/${GITHUB_REPOSITORY}/releases/download/base-assets/boot.img (SHA256: ${BOOT_SHA256})"
-
       - name: Stage Release Files (Handle 2 GiB GitHub Asset Limit)
         if: ${{ inputs.build_target == 'full' }}
+        env:
+          HF_ROM_URL: ${{ env.HF_ROM_URL }}
+          HF_SHA256_URL: ${{ env.HF_SHA256_URL }}
         run: |
+          set -euo pipefail
           RELEASE_STAGE="$RUNNER_TEMP/release-stage"
           rm -rf "$RELEASE_STAGE"
           mkdir -p "$RELEASE_STAGE"
 
-          cp -f "$BOOT_IMG_PATH" "$RELEASE_STAGE/boot.img"
           {
             echo "$ROM_SHA256  $ROM_ZIP_NAME"
             echo "$BOOT_SHA256  boot.img"
           } > "$RELEASE_STAGE/SHA256SUMS.txt"
+
+          if [ "${{ inputs.release_mode }}" = "artifact" ]; then
+            echo "[+] Artifact-only mode enabled; skipping GitHub Release staging and >2 GiB splitting."
+            echo "SPLIT_UPLOAD=false" >> "$GITHUB_ENV"
+            echo "RELEASE_STAGE=$RELEASE_STAGE" >> "$GITHUB_ENV"
+            exit 0
+          fi
+
+          cp -f "$BOOT_IMG_PATH" "$RELEASE_STAGE/boot.img"
 
           if [ "${{ inputs.release_mode }}" = "release" ] && [ "${{ inputs.upload_hf }}" = "true" ]; then
             echo "[+] Hugging Face hosting enabled for official release; skipping ROM zip upload to GitHub Release assets."
@@ -1023,39 +872,103 @@ jobs:
               SPLIT_UPLOAD="true"
             fi
           fi
-          if [ "${{ inputs.update_ota }}" = "true" ] && [ "$SPLIT_UPLOAD" = "false" ] && [ -f "ota/polaris.json" ]; then
+          if [ "${{ inputs.release_mode }}" = "release" ] && [ "${{ inputs.update_ota }}" = "true" ] && [ "$SPLIT_UPLOAD" = "false" ] && [ -f "ota/polaris.json" ]; then
             cp -f "ota/polaris.json" "$RELEASE_STAGE/polaris.json"
           fi
+
+          RELEASE_BODY="$RUNNER_TEMP/rom-release-body.md"
+          if [ "${{ inputs.release_mode }}" = "nightly" ]; then
+            TARGET_TAG="rom-nightly-polaris"
+            {
+              echo "### [Nightly] PixelOS \`seventeen-qpr2\` (17.2 / \`polaris\`) Rolling ROM Build"
+              echo "*自动滚动覆写的测试版 ROM（Prerelease），始终保留最新一次构建产物。*"
+              echo ""
+              echo "- **Device**: \`Xiaomi Mi MIX 2S (polaris)\`"
+              echo "- **Build Tag**: \`${RELEASE_TAG}\`"
+              echo "- **Variant**: \`${{ inputs.variant }}\`"
+              echo "- **ROM File**: \`${ROM_ZIP_NAME}\` (\`${ROM_ZIP_SIZE}\` bytes)"
+              echo "- **ROM SHA256**: \`${ROM_SHA256}\`"
+              echo "- **Clean \`boot.img\` SHA256**: \`${BOOT_SHA256}\`"
+              echo "- **Split Upload (>2 GiB)**: \`${SPLIT_UPLOAD}\`"
+            } > "$RELEASE_BODY"
+          else
+            TARGET_TAG="${RELEASE_TAG}"
+            {
+              echo "### PixelOS \`seventeen-qpr2\` (17.2 / \`polaris\`) Official ROM Release"
+              echo ""
+              echo "- **Device**: \`Xiaomi Mi MIX 2S (polaris)\`"
+              echo "- **Build Tag**: \`${RELEASE_TAG}\`"
+              echo "- **Variant**: \`${{ inputs.variant }}\`"
+              echo "- **ROM File**: \`${ROM_ZIP_NAME}\` (\`${ROM_ZIP_SIZE}\` bytes)"
+              echo "- **ROM SHA256**: \`${ROM_SHA256}\`"
+              echo "- **Clean \`boot.img\` SHA256**: \`${BOOT_SHA256}\`"
+            } > "$RELEASE_BODY"
+            if [ "${{ inputs.upload_hf }}" = "true" ]; then
+              {
+                echo ""
+                echo "#### Direct Download (Hugging Face Dataset)"
+                echo "- **Complete ROM Zip (Unsplit)**: [Download \`${ROM_ZIP_NAME}\`](${HF_ROM_URL:-})"
+                echo "- **SHA256SUMS**: [Download \`SHA256SUMS.txt\`](${HF_SHA256_URL:-})"
+                echo "- **OTA Metadata**: \`https://raw.githubusercontent.com/${GITHUB_REPOSITORY}/${GITHUB_REF_NAME}/ota/polaris.json\`"
+                echo ""
+                echo "> 完整未分片 ROM 包托管于 Hugging Face Dataset，可直接 \`adb sideload\` 或由系统 OTA 拉取；本 Release 附件保留 \`boot.img\`、\`polaris.json\` 与 \`SHA256SUMS.txt\` 以便校验和快刷。"
+              } >> "$RELEASE_BODY"
+            else
+              echo "- **Split Upload (>2 GiB)**: \`${SPLIT_UPLOAD}\`" >> "$RELEASE_BODY"
+            fi
+          fi
+
+          if [ "$SPLIT_UPLOAD" = "true" ]; then
+            {
+              echo ""
+              echo "> 若包体大于 2 GiB 被拆分为 \`.part00\` / \`.part01\`："
+              echo "> 下载全部片段后合并并校验："
+              echo "> \`\`\`bash"
+              echo "> cat ${ROM_ZIP_NAME}.part* > ${ROM_ZIP_NAME}"
+              echo "> sha256sum -c SHA256SUMS.txt"
+              echo "> \`\`\`"
+            } >> "$RELEASE_BODY"
+          fi
+
+          echo "- **Release**: [\`${TARGET_TAG}\`](https://github.com/${GITHUB_REPOSITORY}/releases/tag/${TARGET_TAG})" >> "$GITHUB_STEP_SUMMARY"
+
           echo "SPLIT_UPLOAD=$SPLIT_UPLOAD" >> "$GITHUB_ENV"
           echo "RELEASE_STAGE=$RELEASE_STAGE" >> "$GITHUB_ENV"
+          echo "RELEASE_BODY_PATH=$RELEASE_BODY" >> "$GITHUB_ENV"
+
+      - name: Upload Full ROM Zip Artifact
+        if: ${{ inputs.build_target == 'full' && inputs.release_mode == 'artifact' }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: ${{ env.ROM_ZIP_NAME }}
+          path: ${{ env.ROM_ZIP_PATH }}
+          compression-level: 0
+          retention-days: 14
+          if-no-files-found: error
+
+      - name: Upload Clean boot.img Artifact
+        if: ${{ inputs.build_target == 'full' && inputs.release_mode == 'artifact' }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: boot.img
+          path: ${{ env.BOOT_IMG_PATH }}
+          retention-days: 14
+          if-no-files-found: error
+
+      - name: Upload ROM SHA256SUMS Artifact
+        if: ${{ inputs.build_target == 'full' && inputs.release_mode == 'artifact' }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: SHA256SUMS.txt
+          path: ${{ env.RELEASE_STAGE }}/SHA256SUMS.txt
+          retention-days: 14
+          if-no-files-found: error
 
       - name: Prune Stale Assets on Rolling ROM Prerelease
         if: ${{ inputs.build_target == 'full' && inputs.release_mode == 'nightly' }}
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          RESP_JSON="$RUNNER_TEMP/rom_nightly.json"
-          HTTP_CODE="$(curl -sS -o "$RESP_JSON" -w '%{http_code}' \
-            -H "Authorization: Bearer ${GH_TOKEN}" \
-            -H "Accept: application/vnd.github+json" \
-            "https://api.github.com/repos/${GITHUB_REPOSITORY}/releases/tags/rom-nightly-polaris")"
-          if [ "$HTTP_CODE" = "200" ]; then
-            OLD_IDS="$(python3 - "$RESP_JSON" <<'PY'
-          import json, sys
-          data = json.load(open(sys.argv[1]))
-          for a in data.get("assets", []):
-              print(a["id"])
-          PY
-          )"
-            for asset_id in $OLD_IDS; do
-              curl -fsSL -X DELETE \
-                -H "Authorization: Bearer ${GH_TOKEN}" \
-                -H "Accept: application/vnd.github+json" \
-                "https://api.github.com/repos/${GITHUB_REPOSITORY}/releases/assets/${asset_id}" >/dev/null
-            done
-            echo "[+] Pruned stale assets from rom-nightly-polaris before overwrite."
-          fi
-          rm -f "$RESP_JSON"
+        run: ./scripts/github-release-helper.sh prune-assets rom-nightly-polaris
 
       - name: Publish Rolling PixelOS ROM Prerelease
         if: ${{ inputs.build_target == 'full' && inputs.release_mode == 'nightly' }}
@@ -1065,79 +978,19 @@ jobs:
           name: '[Nightly] PixelOS 17.2 ROM for Xiaomi Mi MIX 2S'
           prerelease: true
           make_latest: false
-          body: |
-            ### [Nightly] PixelOS `seventeen-qpr2` (17.2 / `polaris`) Rolling ROM Build
-            *自动滚动覆写的测试版 ROM（Prerelease），始终保留最新一次构建产物。*
-
-            - **Device**: `Xiaomi Mi MIX 2S (polaris)`
-            - **Build Tag**: `${{ env.RELEASE_TAG }}`
-            - **Variant**: `${{ inputs.variant }}`
-            - **ROM File**: `${{ env.ROM_ZIP_NAME }}` (`${{ env.ROM_ZIP_SIZE }}` bytes)
-            - **ROM SHA256**: `${{ env.ROM_SHA256 }}`
-            - **Clean `boot.img` SHA256**: `${{ env.BOOT_SHA256 }}`
-            - **Split Upload (>2 GiB)**: `${{ env.SPLIT_UPLOAD }}`
-
-            > 若包体大于 2 GiB 被拆分为 `.part00` / `.part01`：
-            > 下载全部片段后合并并校验：
-            > ```bash
-            > cat ${{ env.ROM_ZIP_NAME }}.part* > ${{ env.ROM_ZIP_NAME }}
-            > sha256sum -c SHA256SUMS.txt
-            > ```
+          body_path: ${{ env.RELEASE_BODY_PATH }}
           files: |
             ${{ env.RELEASE_STAGE }}/*
 
-      - name: Publish Official PixelOS ROM Release (GitHub Assets)
-        if: ${{ inputs.build_target == 'full' && inputs.release_mode == 'release' && !inputs.upload_hf }}
+      - name: Publish Official PixelOS ROM Release
+        if: ${{ inputs.build_target == 'full' && inputs.release_mode == 'release' }}
         uses: softprops/action-gh-release@v3
         with:
           tag_name: ${{ env.RELEASE_TAG }}
           name: PixelOS 17.2 for Xiaomi Mi MIX 2S (${{ env.RELEASE_TAG }})
           prerelease: false
           make_latest: true
-          body: |
-            ### PixelOS `seventeen-qpr2` (17.2 / `polaris`) Official ROM Release
-
-            - **Device**: `Xiaomi Mi MIX 2S (polaris)`
-            - **Build Tag**: `${{ env.RELEASE_TAG }}`
-            - **Variant**: `${{ inputs.variant }}`
-            - **ROM File**: `${{ env.ROM_ZIP_NAME }}` (`${{ env.ROM_ZIP_SIZE }}` bytes)
-            - **ROM SHA256**: `${{ env.ROM_SHA256 }}`
-            - **Clean `boot.img` SHA256**: `${{ env.BOOT_SHA256 }}`
-            - **Split Upload (>2 GiB)**: `${{ env.SPLIT_UPLOAD }}`
-
-            > 若包体大于 2 GiB 被拆分为 `.part00` / `.part01`：
-            > 下载全部片段后合并并校验：
-            > ```bash
-            > cat ${{ env.ROM_ZIP_NAME }}.part* > ${{ env.ROM_ZIP_NAME }}
-            > sha256sum -c SHA256SUMS.txt
-            > ```
-          files: |
-            ${{ env.RELEASE_STAGE }}/*
-
-      - name: Publish Official PixelOS ROM Release (Hugging Face Link)
-        if: ${{ inputs.build_target == 'full' && inputs.release_mode == 'release' && inputs.upload_hf }}
-        uses: softprops/action-gh-release@v3
-        with:
-          tag_name: ${{ env.RELEASE_TAG }}
-          name: PixelOS 17.2 for Xiaomi Mi MIX 2S (${{ env.RELEASE_TAG }})
-          prerelease: false
-          make_latest: true
-          body: |
-            ### PixelOS `seventeen-qpr2` (17.2 / `polaris`) Official ROM Release
-
-            - **Device**: `Xiaomi Mi MIX 2S (polaris)`
-            - **Build Tag**: `${{ env.RELEASE_TAG }}`
-            - **Variant**: `${{ inputs.variant }}`
-            - **ROM File**: `${{ env.ROM_ZIP_NAME }}` (`${{ env.ROM_ZIP_SIZE }}` bytes)
-            - **ROM SHA256**: `${{ env.ROM_SHA256 }}`
-            - **Clean `boot.img` SHA256**: `${{ env.BOOT_SHA256 }}`
-
-            #### Direct Download (Hugging Face Dataset)
-            - **Complete ROM Zip (Unsplit)**: [Download `${{ env.ROM_ZIP_NAME }}`](${{ env.HF_ROM_URL }})
-            - **SHA256SUMS**: [Download `SHA256SUMS.txt`](${{ env.HF_SHA256_URL }})
-            - **OTA Metadata**: `https://raw.githubusercontent.com/${{ github.repository }}/${{ github.ref_name }}/ota/polaris.json`
-
-            > 完整未分片 ROM 包托管于 Hugging Face Dataset，可直接 `adb sideload` 或由系统 OTA 拉取；本 Release 附件保留 `boot.img`、`polaris.json` 与 `SHA256SUMS.txt` 以便校验和快刷。
+          body_path: ${{ env.RELEASE_BODY_PATH }}
           files: |
             ${{ env.RELEASE_STAGE }}/*
 
@@ -1237,7 +1090,7 @@ jobs:
             fi
             rm -rf "${TEMP_KEYS_ROOT:-$STAGED_KEYS_DIR}"
           fi
-          rm -rf "$RUNNER_TEMP/release-stage" "$RUNNER_TEMP/hf-stage" "$RUNNER_TEMP/base_assets.json" "$RUNNER_TEMP/module-apks"
+          rm -rf "$RUNNER_TEMP/release-stage" "$RUNNER_TEMP/hf-stage" "$RUNNER_TEMP/rom-release-body.md" "$RUNNER_TEMP/module-apks"
 
   teardown-gcp:
     needs: [provision-gcp, build]

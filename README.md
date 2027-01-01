@@ -31,11 +31,14 @@
 builder/
 ├── .github/
 │   ├── dependabot.yml                 # 每月分组检查 GitHub Actions 版本更新
+│   ├── actions/
+│   │   └── gcp-provision/             # 共享 GCP 按需 NVMe VM 临时 Runner 创建动作
 │   └── workflows/
 │       ├── build-rom.yml              # 整包云端/自建 Runner CI（GCP + GCS 缓存 + HF/Release）
-│       └── build-kernel.yml           # polaris 独立内核 CI（AnyKernel3 + Fastboot boot.img）
+│       ├── build-kernel.yml           # polaris 独立内核 CI（Baka-Flash 卡刷包 + Fastboot boot.img）
+│       └── build-orangefox.yml        # OrangeFox Recovery CI（GCP + 自动拉取 ROM boot.img 内核）
 ├── kernel/
-│   ├── polaris.env                    # 内核仓、Pinned SHA、Clang 工具链与 base-assets 配置
+│   ├── polaris.env                    # 内核仓、Pinned SHA 与 Clang 工具链配置
 │   └── tools/                         # magiskboot（x86_64 与 arm64）
 ├── manifests/
 │   └── polaris-17.xml                 # PixelOS seventeen-qpr2 补充 local_manifest
@@ -48,6 +51,7 @@ builder/
 │   ├── sync-trees.sh                  # 按校验和同步设备树（保留未改文件时间戳以利增量编译）
 │   ├── apply-patches.sh               # 幂等打入 / 检查 / 回退 patches/
 │   ├── build.sh                       # 内存/Swap 体检、ccache、breakfast polaris && m pixelos
+│   ├── github-release-helper.sh       # 自动解析 ROM Release boot.img 与清理滚动 Prerelease 旧附件
 │   └── gcp-runner-startup.sh          # GCP Ephemeral VM 初始化（NVMe RAID-0、依赖、自毁退出）
 ├── ota/
 │   └── polaris.json                   # OTA 元数据模板
