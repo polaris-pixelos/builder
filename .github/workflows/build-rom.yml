@@ -722,9 +722,8 @@ jobs:
         if: ${{ inputs.build_target != 'full' && contains(inputs.build_target, 'XiaomiParts') }}
         uses: actions/upload-artifact@v7
         with:
-          name: XiaomiParts.apk
           path: ${{ env.MODULE_STAGE }}/XiaomiParts.apk
-          compression-level: 0
+          archive: false
           retention-days: 14
           if-no-files-found: error
 
@@ -732,9 +731,8 @@ jobs:
         if: ${{ inputs.build_target != 'full' && contains(inputs.build_target, 'SystemUI') }}
         uses: actions/upload-artifact@v7
         with:
-          name: SystemUI.apk
           path: ${{ env.MODULE_STAGE }}/SystemUI.apk
-          compression-level: 0
+          archive: false
           retention-days: 14
           if-no-files-found: error
 
@@ -742,8 +740,8 @@ jobs:
         if: ${{ inputs.build_target != 'full' }}
         uses: actions/upload-artifact@v7
         with:
-          name: SHA256SUMS.txt
           path: ${{ env.MODULE_STAGE }}/SHA256SUMS.txt
+          archive: false
           retention-days: 14
           if-no-files-found: error
 
@@ -940,9 +938,8 @@ jobs:
         if: ${{ inputs.build_target == 'full' && inputs.release_mode == 'artifact' }}
         uses: actions/upload-artifact@v7
         with:
-          name: ${{ env.ROM_ZIP_NAME }}
           path: ${{ env.ROM_ZIP_PATH }}
-          compression-level: 0
+          archive: false
           retention-days: 14
           if-no-files-found: error
 
@@ -950,8 +947,8 @@ jobs:
         if: ${{ inputs.build_target == 'full' && inputs.release_mode == 'artifact' }}
         uses: actions/upload-artifact@v7
         with:
-          name: boot.img
           path: ${{ env.BOOT_IMG_PATH }}
+          archive: false
           retention-days: 14
           if-no-files-found: error
 
@@ -959,8 +956,8 @@ jobs:
         if: ${{ inputs.build_target == 'full' && inputs.release_mode == 'artifact' }}
         uses: actions/upload-artifact@v7
         with:
-          name: SHA256SUMS.txt
           path: ${{ env.RELEASE_STAGE }}/SHA256SUMS.txt
+          archive: false
           retention-days: 14
           if-no-files-found: error
 

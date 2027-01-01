@@ -711,9 +711,8 @@ jobs:
         if: env.RELEASE_MODE == 'artifact'
         uses: actions/upload-artifact@v7
         with:
-          name: ${{ env.RELEASE_ZIP_NAME }}
           path: ${{ env.RELEASE_ZIP_PATH }}
-          compression-level: 0
+          archive: false
           retention-days: 14
           if-no-files-found: error
 
@@ -721,8 +720,8 @@ jobs:
         if: env.RELEASE_MODE == 'artifact' && env.BOOT_IMG_PATH != ''
         uses: actions/upload-artifact@v7
         with:
-          name: ${{ env.BOOT_IMG_NAME }}
           path: ${{ env.BOOT_IMG_PATH }}
+          archive: false
           retention-days: 14
           if-no-files-found: error
 
@@ -730,9 +729,8 @@ jobs:
         if: env.RELEASE_MODE == 'artifact'
         uses: actions/upload-artifact@v7
         with:
-          name: ${{ env.KERNEL_IMAGE_NAME }}
           path: ${{ env.KERNEL_OUTPUT_BIN }}
-          compression-level: 0
+          archive: false
           retention-days: 14
           if-no-files-found: error
 

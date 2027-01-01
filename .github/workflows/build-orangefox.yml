@@ -436,8 +436,8 @@ jobs:
         if: ${{ inputs.release_mode == 'artifact' }}
         uses: actions/upload-artifact@v7
         with:
-          name: ${{ env.OF_IMG_NAME }}
           path: ${{ env.OF_IMG_PATH }}
+          archive: false
           retention-days: 14
           if-no-files-found: error
 
@@ -445,9 +445,8 @@ jobs:
         if: ${{ inputs.release_mode == 'artifact' && env.OF_ZIP_PATH != '' }}
         uses: actions/upload-artifact@v7
         with:
-          name: ${{ env.OF_ZIP_NAME }}
           path: ${{ env.OF_ZIP_PATH }}
-          compression-level: 0
+          archive: false
           retention-days: 14
           if-no-files-found: error
 
@@ -455,8 +454,8 @@ jobs:
         if: ${{ inputs.release_mode == 'artifact' }}
         uses: actions/upload-artifact@v7
         with:
-          name: SHA256SUMS.txt
           path: ${{ env.STAGE_DIR }}/SHA256SUMS.txt
+          archive: false
           retention-days: 14
           if-no-files-found: error
 
