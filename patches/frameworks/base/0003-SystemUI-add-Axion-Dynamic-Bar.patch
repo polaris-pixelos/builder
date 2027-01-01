@@ -6647,8 +6647,8 @@ index 00000000..a6206f14
 +            val pillBg = if (centered) IslandObsidian else accent
 +            val maxPillWidth =
 +                when {
-+                    centered && secondaryEvent != null -> 160.dp
-+                    centered -> 192.dp
++                    centered && secondaryEvent != null -> 128.dp
++                    centered -> 152.dp
 +                    else -> 144.dp
 +                }
 +            val pillBorderModifier =
@@ -16139,19 +16139,91 @@ index 22f7d946..164842ae 100644
          if (NewStatusBarIcons.isEnabled() && !SystemStatusIconsInCompose.isEnabled()) {
              if (!SceneContainerFlag.isEnabled()) {
                  mBatteryComposeView = createAndBindComposeBattery();
+diff --git a/packages/SystemUI/src/com/android/systemui/statusbar/phone/PhoneStatusBarView.java b/packages/SystemUI/src/com/android/systemui/statusbar/phone/PhoneStatusBarView.java
+index c4d92df..e73c3e9 100644
+--- a/packages/SystemUI/src/com/android/systemui/statusbar/phone/PhoneStatusBarView.java
++++ b/packages/SystemUI/src/com/android/systemui/statusbar/phone/PhoneStatusBarView.java
+@@ -80,11 +80,22 @@ public class PhoneStatusBarView extends FrameLayout {
+      * Draw this many pixels into the left/right side of the cutout to optimally use the space
+      */
+     private int mCutoutSideNudge = 0;
++    private int mDynamicIslandCutoutWidthPx = 0;
+ 
+     public PhoneStatusBarView(Context context, AttributeSet attrs) {
+         super(context, attrs);
+     }
+ 
++    public void setDynamicIslandCutoutWidth(int widthPx) {
++        int clamped = Math.max(0, widthPx);
++        if (mDynamicIslandCutoutWidthPx == clamped) {
++            return;
++        }
++        mDynamicIslandCutoutWidthPx = clamped;
++        updateCutoutLocation();
++        requestLayout();
++    }
++
+     void setLongPressGestureDetector(
+             StatusBarLongPressGestureDetector statusBarLongPressGestureDetector) {
+         mStatusBarLongPressGestureDetector = statusBarLongPressGestureDetector;
+@@ -365,7 +376,8 @@ public class PhoneStatusBarView extends FrameLayout {
+             hasCornerCutout = true;
+         }
+ 
+-        if (mDisplayCutout == null || mDisplayCutout.isEmpty() || hasCornerCutout) {
++        boolean noRealCutout = mDisplayCutout == null || mDisplayCutout.isEmpty() || hasCornerCutout;
++        if (noRealCutout && mDynamicIslandCutoutWidthPx <= 0) {
+             mCutoutSpace.setVisibility(View.GONE);
+             return;
+         }
+@@ -373,12 +385,18 @@ public class PhoneStatusBarView extends FrameLayout {
+         mCutoutSpace.setVisibility(View.VISIBLE);
+         LinearLayout.LayoutParams lp = (LinearLayout.LayoutParams) mCutoutSpace.getLayoutParams();
+ 
+-        Rect bounds = mDisplayCutout.getBoundingRectTop();
++        if (noRealCutout) {
++            lp.width = mDynamicIslandCutoutWidthPx;
++            lp.height = ViewGroup.LayoutParams.MATCH_PARENT;
++        } else {
++            Rect bounds = mDisplayCutout.getBoundingRectTop();
+ 
+-        bounds.left = bounds.left + mCutoutSideNudge;
+-        bounds.right = bounds.right - mCutoutSideNudge;
+-        lp.width = bounds.width();
+-        lp.height = bounds.height();
++            bounds.left = bounds.left + mCutoutSideNudge;
++            bounds.right = bounds.right - mCutoutSideNudge;
++            lp.width = Math.max(bounds.width(), mDynamicIslandCutoutWidthPx);
++            lp.height = bounds.height();
++        }
++        mCutoutSpace.setLayoutParams(lp);
+     }
+ 
+     private void updateSafeInsets() {
 diff --git a/packages/SystemUI/src/com/android/systemui/statusbar/pipeline/shared/ui/composable/StatusBarRoot.kt b/packages/SystemUI/src/com/android/systemui/statusbar/pipeline/shared/ui/composable/StatusBarRoot.kt
-index 73919f65..453eb006 100644
+index 73919f6..01d98f9 100644
 --- a/packages/SystemUI/src/com/android/systemui/statusbar/pipeline/shared/ui/composable/StatusBarRoot.kt
 +++ b/packages/SystemUI/src/com/android/systemui/statusbar/pipeline/shared/ui/composable/StatusBarRoot.kt
-@@ -52,6 +52,7 @@ import androidx.compose.runtime.CompositionLocalProvider
+@@ -50,8 +50,10 @@ import androidx.compose.foundation.layout.wrapContentWidth
+ import androidx.compose.runtime.Composable
+ import androidx.compose.runtime.CompositionLocalProvider
  import androidx.compose.runtime.DisposableEffect
++import androidx.compose.runtime.LaunchedEffect
  import androidx.compose.runtime.MutableIntState
  import androidx.compose.runtime.SideEffect
 +import androidx.compose.runtime.collectAsState
  import androidx.compose.runtime.getValue
  import androidx.compose.runtime.mutableFloatStateOf
  import androidx.compose.runtime.mutableIntStateOf
-@@ -122,6 +123,9 @@ import com.android.systemui.plugins.DarkIconDispatcher
+@@ -72,6 +74,7 @@ import androidx.compose.ui.layout.boundsInWindow
+ import androidx.compose.ui.layout.layout
+ import androidx.compose.ui.layout.onLayoutRectChanged
+ import androidx.compose.ui.layout.onPlaced
++import androidx.compose.ui.layout.onSizeChanged
+ import androidx.compose.ui.layout.positionInParent
+ import androidx.compose.ui.layout.positionInRoot
+ import androidx.compose.ui.platform.ComposeView
+@@ -122,6 +125,9 @@ import com.android.systemui.plugins.DarkIconDispatcher
  import com.android.systemui.res.R
  import com.android.systemui.scene.ui.view.WindowRootView
  import com.android.systemui.shade.TouchLogger
@@ -16161,7 +16233,7 @@ index 73919f65..453eb006 100644
  import com.android.systemui.statusbar.chips.ui.compose.OngoingActivityChips
  import com.android.systemui.statusbar.core.NewStatusBarIcons
  import com.android.systemui.statusbar.core.StatusBarEventForwardingModernization
-@@ -191,6 +195,7 @@ constructor(
+@@ -191,6 +197,7 @@ constructor(
      private val statusBarRegionSamplingViewModelFactory: StatusBarRegionSamplingViewModel.Factory,
      @DisplayAware private val statusBarContentInsetsViewModel: StatusBarContentInsetsViewModel,
      private val shadeWindowRootView: WindowRootView,
@@ -16169,7 +16241,7 @@ index 73919f65..453eb006 100644
  ) {
      fun create(root: ViewGroup, andThen: (ViewGroup) -> Unit): ComposeView {
          val composeView = ComposeView(root.context)
-@@ -234,6 +239,7 @@ constructor(
+@@ -234,6 +241,7 @@ constructor(
                                  eventAnimationInteractor = eventAnimationInteractor,
                                  statusBarRegionSamplingViewModelFactory =
                                      statusBarRegionSamplingViewModelFactory,
@@ -16177,7 +16249,7 @@ index 73919f65..453eb006 100644
                                  onViewCreated = andThen,
                                  modifier = Modifier.sysUiResTagContainer(),
                              )
-@@ -287,6 +293,7 @@ fun StatusBarRoot(
+@@ -287,6 +295,7 @@ fun StatusBarRoot(
      darkIconDispatcher: DarkIconDispatcher,
      eventAnimationInteractor: SystemStatusEventAnimationInteractor,
      statusBarRegionSamplingViewModelFactory: StatusBarRegionSamplingViewModel.Factory,
@@ -16185,7 +16257,23 @@ index 73919f65..453eb006 100644
      onViewCreated: (ViewGroup) -> Unit,
      modifier: Modifier = Modifier,
  ) {
-@@ -390,6 +397,7 @@ fun StatusBarRoot(
+@@ -319,6 +328,7 @@ fun StatusBarRoot(
+         }
+     var touchableExclusionRegionDisposableHandle: DisposableHandle? = null
+     var statusBarPositionInRoot by remember { mutableStateOf(Offset.Zero) }
++    var phoneStatusBarViewRef by remember { mutableStateOf<PhoneStatusBarView?>(null) }
+ 
+     val touchSlop = LocalViewConfiguration.current.touchSlop
+ 
+@@ -378,6 +388,7 @@ fun StatusBarRoot(
+                 val inflater = LayoutInflater.from(context)
+                 val phoneStatusBarView =
+                     inflater.inflate(R.layout.status_bar, parent, false) as PhoneStatusBarView
++                phoneStatusBarViewRef = phoneStatusBarView
+ 
+                 addStartSideComposable(
+                     phoneStatusBarView = phoneStatusBarView,
+@@ -390,6 +401,7 @@ fun StatusBarRoot(
                      headlineComposer = headlineComposer,
                      headlineViewModel = headlineViewModel,
                      agentIconViewModel = agentIconViewModel,
@@ -16193,24 +16281,58 @@ index 73919f65..453eb006 100644
                  )
  
                  touchableExclusionRegionDisposableHandle =
-@@ -563,6 +571,16 @@ fun StatusBarRoot(
+@@ -547,7 +559,11 @@ fun StatusBarRoot(
+                         }
+                     }
+                     .drawWithHeadlineScrim(headlineViewModel),
+-            onRelease = { touchableExclusionRegionDisposableHandle?.dispose() },
++            onRelease = {
++                touchableExclusionRegionDisposableHandle?.dispose()
++                phoneStatusBarViewRef?.setDynamicIslandCutoutWidth(0)
++                phoneStatusBarViewRef = null
++            },
+         )
+ 
+         // TODO: b/514310130 - Integrate agenticon as part of a nested STL with headline.
+@@ -563,6 +579,37 @@ fun StatusBarRoot(
          if (StatusBarHeadline.isEnabled && headlineViewModel != null) {
              CarouselHeadlineContent(headlineComposer, headlineViewModel)
          }
 +
 +        val axEnabled by axDynamicBarChipViewModel.isEnabled.collectAsState()
 +        val axLayoutMode by axDynamicBarChipViewModel.layoutMode.collectAsState()
++        val axChipState by axDynamicBarChipViewModel.chipState.collectAsStateWithLifecycle()
++        val axIsOnKeyguard by axDynamicBarChipViewModel.isOnKeyguard.collectAsStateWithLifecycle()
++        val axCenterActive =
++            axEnabled &&
++                axLayoutMode == AxDynamicBarSettings.LAYOUT_MODE_CENTER &&
++                axChipState != null &&
++                !axIsOnKeyguard
++        var axCenterWidthPx by remember { mutableIntStateOf(0) }
++        val axSpacerMarginPx = with(LocalDensity.current) { 12.dp.roundToPx() }
++        val effectiveCutoutWidthPx =
++            if (axCenterActive && axCenterWidthPx > 0) {
++                axCenterWidthPx + axSpacerMarginPx
++            } else {
++                0
++            }
++        LaunchedEffect(phoneStatusBarViewRef, effectiveCutoutWidthPx) {
++            phoneStatusBarViewRef?.setDynamicIslandCutoutWidth(effectiveCutoutWidthPx)
++        }
 +        if (axEnabled && axLayoutMode == AxDynamicBarSettings.LAYOUT_MODE_CENTER) {
 +            AxDynamicBarChip(
 +                viewModel = axDynamicBarChipViewModel,
 +                centered = true,
-+                modifier = Modifier.align(Alignment.Center).widthIn(max = 204.dp),
++                modifier =
++                    Modifier.align(Alignment.Center)
++                        .widthIn(max = 168.dp)
++                        .onSizeChanged { size -> axCenterWidthPx = size.width },
 +            )
 +        }
      }
  }
  
-@@ -578,6 +596,7 @@ private fun addStartSideComposable(
+@@ -578,6 +625,7 @@ private fun addStartSideComposable(
      headlineComposer: Headline,
      headlineViewModel: HeadlineViewModel?,
      agentIconViewModel: AgentIconViewModel?,
@@ -16218,7 +16340,7 @@ index 73919f65..453eb006 100644
  ) {
      val startSideExceptHeadsUp =
          phoneStatusBarView.requireViewById<LinearLayout>(R.id.status_bar_start_side_except_heads_up)
-@@ -637,6 +656,16 @@ private fun addStartSideComposable(
+@@ -637,6 +685,16 @@ private fun addStartSideComposable(
                                  )
                              }
  
@@ -16237,4 +16359,3 @@ index 73919f65..453eb006 100644
                              AnimatedVisibility(
 -- 
 2.56.1.windows.2
-

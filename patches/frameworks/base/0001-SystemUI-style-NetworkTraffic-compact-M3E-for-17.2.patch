@@ -1,0 +1,221 @@
+From 5a7bcc14debe92cc96fad0520d10bb9dfb40e7be Mon Sep 17 00:00:00 2001
+From: arisvia <160387885+arisvia@users.noreply.github.com>
+Date: Fri, 1 Jan 2027 13:22:37 +0000
+Subject: [PATCH] SystemUI: style NetworkTraffic compact M3E for 17.2
+
+---
+ .../res/values/network_traffic_dimens.xml     |  4 +-
+ .../shared/NetworkTrafficBindableIcon.kt      | 24 ++---
+ .../ui/compose/SystemStatusIcons.kt           | 89 +++++++++++++++----
+ 3 files changed, 87 insertions(+), 30 deletions(-)
+
+diff --git a/packages/SystemUI/res/values/network_traffic_dimens.xml b/packages/SystemUI/res/values/network_traffic_dimens.xml
+index b1b9377..3157f43 100644
+--- a/packages/SystemUI/res/values/network_traffic_dimens.xml
++++ b/packages/SystemUI/res/values/network_traffic_dimens.xml
+@@ -16,6 +16,6 @@
+ -->
+ <resources>
+     <!-- Network traffic -->
+-    <dimen name="network_traffic_width">25sp</dimen>
+-    <dimen name="network_traffic_text_size">10sp</dimen>
++    <dimen name="network_traffic_width">28sp</dimen>
++    <dimen name="network_traffic_text_size">9sp</dimen>
+ </resources>
+diff --git a/packages/SystemUI/src/com/android/systemui/statusbar/pipeline/icons/shared/NetworkTrafficBindableIcon.kt b/packages/SystemUI/src/com/android/systemui/statusbar/pipeline/icons/shared/NetworkTrafficBindableIcon.kt
+index 4de555d..87754a5 100644
+--- a/packages/SystemUI/src/com/android/systemui/statusbar/pipeline/icons/shared/NetworkTrafficBindableIcon.kt
++++ b/packages/SystemUI/src/com/android/systemui/statusbar/pipeline/icons/shared/NetworkTrafficBindableIcon.kt
+@@ -15,6 +15,7 @@ import android.util.TypedValue
+ import android.view.Gravity
+ import android.view.View
+ import android.view.ViewGroup.LayoutParams.MATCH_PARENT
++import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
+ import android.widget.FrameLayout
+ import android.widget.TextView
+ import androidx.lifecycle.Lifecycle
+@@ -91,7 +92,8 @@ constructor(
+         val view = ModernStatusBarView(context, null)
+         val label = createNetworkTrafficLabel(context)
+         val width = context.resources.getDimensionPixelSize(R.dimen.network_traffic_width)
+-        view.addView(label, FrameLayout.LayoutParams(width, MATCH_PARENT))
++        label.minWidth = width
++        view.addView(label, FrameLayout.LayoutParams(WRAP_CONTENT, MATCH_PARENT))
+         view.visibility = View.GONE
+         view.initView(slot) { bind(view, label) }
+         view
+@@ -136,18 +138,14 @@ constructor(
+     private fun formatSpeed(bytesPerSecond: Double): CharSequence {
+         val (value, unit) =
+             when {
+-                bytesPerSecond >= 1000 * MB -> bytesPerSecond / GB to "GB/S"
+-                bytesPerSecond >= 1000 * KB -> bytesPerSecond / MB to "MB/S"
+-                else -> bytesPerSecond / KB to "KB/S"
++                bytesPerSecond >= 1000 * MB -> bytesPerSecond / GB to "GB/s"
++                bytesPerSecond >= 1000 * KB -> bytesPerSecond / MB to "MB/s"
++                else -> bytesPerSecond / KB to "KB/s"
+             }
+-        val pattern = when {
+-            value >= 100 -> "0"
+-            value >= 10 -> "0.0"
+-            else -> "0.00"
+-        }
++        val pattern = if (value >= 100) "0" else "0.0"
+         return SpannableStringBuilder(DecimalFormat(pattern).format(value))
+             .append('\n')
+-            .append(unit, RelativeSizeSpan(0.6f), SPAN_EXCLUSIVE_EXCLUSIVE)
++            .append(unit, RelativeSizeSpan(0.67f), SPAN_EXCLUSIVE_EXCLUSIVE)
+     }
+ 
+     private companion object {
+@@ -159,13 +157,15 @@ constructor(
+ 
+ internal fun createNetworkTrafficLabel(context: Context) =
+     TextView(context).apply {
+-        setTextAppearance(R.style.TextAppearance_QS_Status)
++        setTextAppearance(R.style.TextAppearance_StatusBar_Default)
+         setTextSize(
+             TypedValue.COMPLEX_UNIT_PX,
+             resources.getDimension(R.dimen.network_traffic_text_size),
+         )
++        fontFeatureSettings = "tnum"
++        setLineSpacing(0f, 0.85f)
+         gravity = Gravity.CENTER
+         includeFontPadding = false
+         maxLines = 2
+-        setPadding(2, 0, 2, 0)
++        setPadding(0, 0, 0, 0)
+     }
+diff --git a/packages/SystemUI/src/com/android/systemui/statusbar/systemstatusicons/ui/compose/SystemStatusIcons.kt b/packages/SystemUI/src/com/android/systemui/statusbar/systemstatusicons/ui/compose/SystemStatusIcons.kt
+index 038dfb3..bdc4d09 100644
+--- a/packages/SystemUI/src/com/android/systemui/statusbar/systemstatusicons/ui/compose/SystemStatusIcons.kt
++++ b/packages/SystemUI/src/com/android/systemui/statusbar/systemstatusicons/ui/compose/SystemStatusIcons.kt
+@@ -19,18 +19,28 @@ package com.android.systemui.statusbar.systemstatusicons.ui.compose
+ import android.content.Context
+ import android.graphics.drawable.Drawable
+ import android.os.UserHandle
+-import androidx.compose.foundation.layout.size
++import androidx.compose.foundation.layout.Arrangement
++import androidx.compose.foundation.layout.Column
++import androidx.compose.foundation.layout.height
++import androidx.compose.foundation.layout.widthIn
++import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+ import androidx.compose.material3.LocalContentColor
++import androidx.compose.material3.LocalTextStyle
++import androidx.compose.material3.MaterialTheme
++import androidx.compose.material3.Text
+ import androidx.compose.runtime.Composable
+ import androidx.compose.runtime.CompositionLocalProvider
++import androidx.compose.ui.Alignment
+ import androidx.compose.ui.Modifier
+ import androidx.compose.ui.graphics.Color
+-import androidx.compose.ui.graphics.toArgb
+ import androidx.compose.ui.platform.LocalContext
+ import androidx.compose.ui.res.dimensionResource
+ import androidx.compose.ui.semantics.isTraversalGroup
+ import androidx.compose.ui.semantics.semantics
+-import androidx.compose.ui.viewinterop.AndroidView
++import androidx.compose.ui.text.PlatformTextStyle
++import androidx.compose.ui.text.font.FontWeight
++import androidx.compose.ui.text.style.LineHeightStyle
++import androidx.compose.ui.unit.sp
+ import com.android.internal.statusbar.StatusBarIcon
+ import com.android.systemui.common.shared.model.ContentDescription
+ import com.android.systemui.common.shared.model.Icon as IconModel
+@@ -38,7 +48,6 @@ import com.android.systemui.common.ui.compose.EllipsizingRow
+ import com.android.systemui.compose.modifiers.sysuiResTag
+ import com.android.systemui.lifecycle.rememberViewModel
+ import com.android.systemui.res.R
+-import com.android.systemui.statusbar.pipeline.icons.shared.createNetworkTrafficLabel
+ import com.android.systemui.statusbar.pipeline.mobile.ui.compose.MobileIcons
+ import com.android.systemui.statusbar.pipeline.wifi.ui.compose.WifiIcon
+ import com.android.systemui.statusbar.shared.ui.compose.StatusBarIcon
+@@ -89,18 +98,7 @@ fun SystemStatusIcons(
+                                 ExternalSystemStatusIcon(iconViewModel)
+                             is SystemStatusIconViewModel.Wifi -> WifiIcon(iconViewModel)
+                             is SystemStatusIconViewModel.NetworkTraffic ->
+-                                AndroidView(
+-                                    factory = ::createNetworkTrafficLabel,
+-                                    modifier =
+-                                        Modifier.size(
+-                                            dimensionResource(R.dimen.network_traffic_width),
+-                                            dimensionResource(R.dimen.status_bar_icon_container_height),
+-                                        ),
+-                                    update = {
+-                                        it.text = iconViewModel.label
+-                                        it.setTextColor(tint.toArgb())
+-                                    },
+-                                )
++                                NetworkTrafficIcon(label = iconViewModel.label, tint = tint)
+                             is SystemStatusIconViewModel.MobileIcons ->
+                                 MobileIcons(
+                                     state = iconViewModel.mobileIcons,
+@@ -117,6 +115,65 @@ fun SystemStatusIcons(
+     }
+ }
+ 
++@OptIn(ExperimentalMaterial3ExpressiveApi::class)
++@Composable
++private fun NetworkTrafficIcon(
++    label: CharSequence?,
++    tint: Color,
++    modifier: Modifier = Modifier,
++) {
++    val raw = label?.toString().orEmpty()
++    if (raw.isEmpty()) return
++    val newlineIndex = raw.indexOf('\n')
++    val valueText = if (newlineIndex >= 0) raw.substring(0, newlineIndex) else raw
++    val unitText = if (newlineIndex >= 0) raw.substring(newlineIndex + 1) else ""
++    val emphasized = MaterialTheme.typography.displayLargeEmphasized
++    val baseStyle =
++        LocalTextStyle.current.copy(
++            fontFamily = emphasized.fontFamily,
++            fontStyle = emphasized.fontStyle,
++            fontWeight = FontWeight(650),
++            letterSpacing = 0.sp,
++            platformStyle = PlatformTextStyle(includeFontPadding = false),
++            lineHeightStyle =
++                LineHeightStyle(
++                    alignment = LineHeightStyle.Alignment.Center,
++                    trim = LineHeightStyle.Trim.Both,
++                    mode = LineHeightStyle.Mode.Tight,
++                ),
++        )
++    Column(
++        horizontalAlignment = Alignment.CenterHorizontally,
++        verticalArrangement = Arrangement.Center,
++        modifier =
++            modifier
++                .height(dimensionResource(R.dimen.status_bar_composable_battery_icon_height))
++                .widthIn(min = dimensionResource(R.dimen.network_traffic_width)),
++    ) {
++        Text(
++            text = valueText,
++            color = tint,
++            maxLines = 1,
++            softWrap = false,
++            style =
++                baseStyle.copy(
++                    fontSize = 9.sp,
++                    lineHeight = 9.sp,
++                    fontFeatureSettings = "tnum",
++                ),
++        )
++        if (unitText.isNotEmpty()) {
++            Text(
++                text = unitText,
++                color = tint,
++                maxLines = 1,
++                softWrap = false,
++                style = baseStyle.copy(fontSize = 6.sp, lineHeight = 6.sp),
++            )
++        }
++    }
++}
++
+ /** Renders an icon that came from an external process. */
+ @Composable
+ private fun ExternalSystemStatusIcon(
+-- 
+2.56.1
+
