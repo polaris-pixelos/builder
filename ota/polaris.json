@@ -1,16 +1,1 @@
-[
-  {
-    "datetime": 1798795753,
-    "version": "17.2",
-    "files": [
-      {
-        "filename": "PixelOS_polaris-17.2-20270101-0929.zip",
-        "os_patch_level": "2026-12-05",
-        "os_sdk_level": 37,
-        "sha256": "ef4ac493cc851c42fc470f32759fd2fbdb02124831bd95ac697a5e73c781cbbe",
-        "size": 2963070770,
-        "url": "https://huggingface.co/datasets/arisvia/polaris-pixelos-releases/resolve/main/polaris-rom-20270101-0900/PixelOS_polaris-17.2-20270101-0929.zip"
-      }
-    ]
-  }
-]
+[]
