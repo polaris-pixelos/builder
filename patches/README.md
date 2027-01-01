@@ -1,8 +1,8 @@
 # Android 17 QPR2 (`PixelOS seventeen-qpr2` / 17.2) + Linux 4.19 补丁说明
 
-本目录按 AOSP 相对路径组织（共 **16** 枚：14 枚基础兼容/汉化与原生 UI 补丁 + 2 枚可选体验增强补丁），由 [`scripts/apply-patches.sh`](../scripts/apply-patches.sh) 自动幂等合入。
+本目录按 AOSP 相对路径组织（共 **17** 枚：15 枚基础兼容/汉化与原生 UI 补丁 + 2 枚可选体验增强补丁），由 [`scripts/apply-patches.sh`](../scripts/apply-patches.sh) 自动幂等合入。
 
-## 基础兼容与本地化补丁（14 枚）
+## 基础兼容与本地化补丁（15 枚）
 
 | 目标仓库 | 补丁文件 | 上游来源 | 原因与作用 |
 | :--- | :--- | :--- | :--- |
@@ -11,6 +11,7 @@
 | `hardware/xiaomi` | `0001-RemoteButtons-drop-Android.bp-referencing-missing-line.patch` | 本地 (`polaris-pixelos`) | 移除上游新增 ATV 遥控器模块 `packages/RemoteButtons/Android.bp`，避免在无 `device/lineage/atv` 的 PixelOS 17 源码树触发 Soong 命名空间报错。 |
 | `hardware/xiaomi` | `0002-IFAAService-drop-android-persistent-for-on-demand-la.patch` | 本地 (`polaris-pixelos`) | 移除 `IFAAService` 不必要的 `android:persistent="true"`，使其改为支付宝按需拉起，消除关闭/闲置时的常驻进程占用。 |
 | `build/soong` | `0001-ui-forward-SOONG_GOGC-and-SOONG_GOMEMLIMIT-to-soong_.patch` | 本地 (`polaris-pixelos`) | 针对 `seventeen-qpr2` 变基：上游已支持从 `config.Environment()` 透传 `GOMEMLIMIT`，本补丁继续透传 `SOONG_GOGC` / `SOONG_GOMEMLIMIT` 环境变量覆盖，配合 `scripts/build.sh` 控制内存峰值防 OOM。 |
+| `system/core` | `0001-libprocessgroup-retry-cgroup2-mount-without-memory_rec.patch` | 本地 (`polaris-pixelos`，revert `599aaf056f`) | 恢复 `libprocessgroup/setup/cgroup_map_write.cpp` 中挂载 `cgroup2` 携带 `memory_recursiveprot`（需 Linux 5.7+）失败后去掉该选项重试的回退逻辑，修复 `4.19.325` 内核在 `seventeen-qpr2` 启动阶段因 `/sys/fs/cgroup` 挂载失败导致 `apexd-bootstrap` 触发 `bootloader,bootstrap-apexd-failed` 重启进 fastboot 的问题。 |
 | `system/vold` | `0001-vold-guard-missing-metadata-fstab-entry.patch` | 本地 (`polaris-pixelos`) | 为无 `/metadata` 分区的 Oreo 出厂机型在 `is_metadata_wrapped_key_supported()` 补充空指针保护，防 `SIGSEGV`。 |
 | `external/libbpf` | `0001-libbpf-probe-BPF_PROG_LOAD-func_info-support-separat.patch` | 本地 (`polaris-pixelos`) | 分离探测 `BPF_PROG_LOAD` 的 `FEAT_PROG_BTF_INFO`，避免 `4.19.325` 内核在带新 BTF 字段时触发 `-E2BIG`。 |
 | `packages/modules/Connectivity` | `0001-bpf-adapt-Connectivity-25Q2-26Q2-loading-for-Linux-4.patch` | 本地 (`polaris-pixelos`) | 针对 `seventeen-qpr2` 变基：将 `NetBpfLoad` 的 `25Q2` / `25Q4` / `26Q3` / `27Q2` 与 `BpfHandler` 门槛统一放宽至 `4.19`，为 `BpfHandler.cpp` 中 `isAtLeast26Q4` 的 `CGROUP_SOCKOPS` attach/query 补充 `isAtLeastKernelVersion(5, 15)` 保护（防止 4.19 无 `prog_netd_sockops_prog` 触发 `netd1shot-fail` 重启），并适配 `bpf_helpers.h` / `netd.c` 中已回移植 `BPF_MAP_TYPE_RINGBUF` 的 `4.19.325` 分支。 |
@@ -34,7 +35,8 @@
 2. **`packages/apps/Settings/0003-Settings-move-Spoofing-to-Security-and-Privacy.patch`**：上游已将 `Spoofing` 移出开发者选项，迁至「设置 → 系统」（`com.android.settings.system.spoof.*`，带 `ic_settings_spoofing` 图标），且已移除 `DeveloperOptionAwareMixin` / `DevelopmentSettingsEnabler` 限制。
 3. **`packages/apps/Settings/0005-Settings-add-icon-to-wireless-emergency-alerts.patch`**：上游 `emergency_settings.xml` 已为 `app_and_notif_cell_broadcast_settings` 添加 `android:icon="@drawable/ic_warning_tinted_24dp"`。
 
-## 为什么没有沿用 `<4.14` 时代的 `system/bpf` / `system/core` 补丁？
+## 为什么没有沿用 `<4.14` 时代的旧版 `system/bpf` / `system/core` 补丁？
 
 1. **eBPF 无需 `ro.bpf.kver_override`**：`kernel_xiaomi_sdm845@seventeen`（`4.19.325`）已完整回移植 `BPF_MAP_TYPE_SK_STORAGE`、`BPF_MAP_TYPE_RINGBUF`、`BPF_F_MMAPABLE` 及 `PTR_TO_MEM` verifier 支持；配合 `external/libbpf` 与 `Connectivity` 两枚最小补丁即可直接以 `bpf.progs_loaded=1` 原生通过加载。
 2. **FBE 加密**：`4.19.325` 已具备 `fs/crypto/keyring.c` 与 `FS_IOC_ADD_ENCRYPTION_KEY`，仅在无 `/metadata` 设备上需要 `system/vold` 的空指针判空修复，搭配 `fstab.qcom` 中的 `fileencryption=...:v2` 即可正常通过用户存储初始化。
+3. **`system/core` 仅保留最小回退**：当前唯一合入的 `system/core` 补丁仅精准回退 `599aaf056f` 以恢复 `<5.7` 内核的 `cgroup2` 挂载回退逻辑，不涉及旧版 `ro.bpf.kver_override` 或 FBE hack。

@@ -1,0 +1,41 @@
+From 9c5a318e70c6e8926426bf4041a94b858bedbe58 Mon Sep 17 00:00:00 2001
+From: arisvia <160387885+arisvia@users.noreply.github.com>
+Date: Fri, 1 Jan 2027 08:57:48 +0000
+Subject: [PATCH] libprocessgroup: restore cgroup2 mount fallback without
+ memory_recursiveprot
+
+PixelOS seventeen-qpr2 merged upstream commit 599aaf056f which removed the pre-5.7 fallback when mounting cgroup v2 with memory_recursiveprot. On Linux 4.19.325 (polaris) that mount returns -EINVAL, leaving /sys/fs/cgroup unmounted so apexd-bootstrap immediately fails createProcessGroup() and triggers reboot,bootloader,bootstrap-apexd-failed.
+
+Revert 599aaf056f while keeping controller->path().c_str() and descriptor.set_mounted(true) from seventeen-qpr2.
+---
+ libprocessgroup/setup/cgroup_map_write.cpp | 12 ++++++++++--
+ 1 file changed, 10 insertions(+), 2 deletions(-)
+
+diff --git a/libprocessgroup/setup/cgroup_map_write.cpp b/libprocessgroup/setup/cgroup_map_write.cpp
+index e757e01..bccb905 100644
+--- a/libprocessgroup/setup/cgroup_map_write.cpp
++++ b/libprocessgroup/setup/cgroup_map_write.cpp
+@@ -142,10 +142,18 @@ static bool MountV2CgroupController(CgroupDescriptor& descriptor) {
+         return false;
+     }
+ 
++    // The memory_recursiveprot mount option has been introduced by kernel commit
++    // 8a931f801340 ("mm: memcontrol: recursive memory.low protection"; v5.7). Try first to
++    // mount with that option enabled. If mounting fails because the kernel is too old,
++    // retry without that mount option.
+     if (mount("none", controller->path().c_str(), "cgroup2", MS_NODEV | MS_NOEXEC | MS_NOSUID,
+               "memory_recursiveprot") < 0) {
+-        PLOG(ERROR) << "Failed to mount cgroup v2";
+-        return IsOptionalController(controller);
++        LOG(INFO) << "Mounting memcg with memory_recursiveprot failed. Retrying without.";
++        if (mount("none", controller->path().c_str(), "cgroup2", MS_NODEV | MS_NOEXEC | MS_NOSUID,
++                  nullptr) < 0) {
++            PLOG(ERROR) << "Failed to mount cgroup v2";
++            return IsOptionalController(controller);
++        }
+     }
+ 
+     // selinux permissions change after mounting, so it's ok to change mode and owner now
+-- 
+2.56.1
+
