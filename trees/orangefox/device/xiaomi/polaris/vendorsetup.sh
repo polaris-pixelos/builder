@@ -53,6 +53,9 @@ if [ "${1:-}" = "$FDEVICE" ] || [ "${FOX_BUILD_DEVICE:-}" = "$FDEVICE" ]; then
 	# pull in the common vendorsetupcommon.sh
 	source device/xiaomi/sdm845-common/vendorsetupcommon.sh
 
+	# fox_16.0 orangefox.mk treats FOX_USE_NANO_EDITOR=1 as fatal (nano is built from source by default)
+	unset FOX_USE_NANO_EDITOR
+
 	# Guard upstream hardcoded ~/Magisk/Magisk-v30.7.zip if absent on runner
 	if [ -n "${FOX_USE_SPECIFIC_MAGISK_ZIP:-}" ] && [ ! -f "${FOX_USE_SPECIFIC_MAGISK_ZIP}" ]; then
 		echo "I: Unsetting missing FOX_USE_SPECIFIC_MAGISK_ZIP=${FOX_USE_SPECIFIC_MAGISK_ZIP}"

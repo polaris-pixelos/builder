@@ -585,7 +585,7 @@ jobs:
             ${{ env.STAGE_DIR }}/*
 
       - name: Save OrangeFox Source Cache to GCS
-        if: ${{ success() && steps.sync_source.outcome == 'success' && inputs.runner_target != 'local-self-hosted' && vars.GCS_CACHE_BUCKET != '' }}
+        if: ${{ !cancelled() && steps.sync_source.outcome == 'success' && inputs.runner_target != 'local-self-hosted' && vars.GCS_CACHE_BUCKET != '' }}
         env:
           GCS_CACHE_BUCKET: ${{ vars.GCS_CACHE_BUCKET }}
         run: |
