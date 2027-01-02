@@ -1,8 +1,8 @@
 # Android 17 QPR2 (`PixelOS seventeen-qpr2` / 17.2) + Linux 4.19 补丁说明
 
-本目录按 AOSP 相对路径组织（共 **16** 枚：14 枚基础兼容/汉化与原生 UI 补丁 + 2 枚可选体验增强补丁），由 [`scripts/apply-patches.sh`](../scripts/apply-patches.sh) 自动幂等合入。
+本目录按 AOSP 相对路径组织（共 **17** 枚：15 枚基础兼容/汉化与原生 UI 补丁 + 2 枚可选体验增强补丁），由 [`scripts/apply-patches.sh`](../scripts/apply-patches.sh) 自动幂等合入。
 
-## 基础兼容与本地化补丁（14 枚）
+## 基础兼容与本地化补丁（15 枚）
 
 | 目标仓库 | 补丁文件 | 上游来源 | 原因与作用 |
 | :--- | :--- | :--- | :--- |
@@ -16,10 +16,11 @@
 | `packages/modules/Connectivity` | `0001-bpf-adapt-Connectivity-25Q2-26Q2-loading-for-Linux-4.patch` | 本地 (`polaris-pixelos`) | 针对 `seventeen-qpr2` 变基：将 `NetBpfLoad` 的 `25Q2` / `25Q4` / `26Q3` / `27Q2` 与 `BpfHandler` 门槛统一放宽至 `4.19`，为 `BpfHandler.cpp` 中 `isAtLeast26Q4` 的 `CGROUP_SOCKOPS` attach/query 补充 `isAtLeastKernelVersion(5, 15)` 保护（防止 4.19 无 `prog_netd_sockops_prog` 触发 `netd1shot-fail` 重启），并适配 `bpf_helpers.h` / `netd.c` 中已回移植 `BPF_MAP_TYPE_RINGBUF` 的 `4.19.325` 分支。 |
 | `system/media/audio_route` | `0001-libaudioroute-add-Soong-option-for-legacy-struct-ctl.patch` | 本地 (`polaris-pixelos`) | 新增 `libaudioroute:legacy_ctl_values` Soong 开关保留旧版 `struct ctl_values` ABI，兼容预编译 `libaudioroute_ext.so`。 |
 | `vendor/qcom/opensource/dataservices` | `0001-librmnetctl-add-Soong-option-for-legacy-UL-agg-7-arg.patch` | 本地 (`polaris-pixelos`) | 新增 `rmnetctl:legacy_ul_agg_abi` Soong 开关保留 `rtrmnet_set_uplink_aggregation_params` 旧版 7 参数 ABI（`features = 0`），兼容预编译 MIUI Q `netmgrd` 并避免启机 `SIGSEGV`。 |
-| `frameworks/base` | `0001-SystemUI-style-NetworkTraffic-compact-M3E-for-17.2.patch` | 本地 (`polaris-pixelos`) | 适配 `seventeen-qpr2` 新架构（`NetworkTrafficBindableIcon.kt` + `network_traffic_dimens.xml` + `SystemStatusIcons.kt`）：改用纯 Compose 双行紧凑渲染（`9sp` `tnum` 数值 + `6sp` 单位，宽度 `28sp`），对齐 17.2 `TextIcon.kt` 的 `displayLargeEmphasized` `FontWeight(650)` 与 `LineHeightStyle.Trim.Both`，消除 `AndroidView` 基线与粗细失配。 |
+| `frameworks/base` | `0001-SystemUI-style-NetworkTraffic-compact-M3E-for-17.2.patch` | 本地 (`polaris-pixelos`) | 适配 `seventeen-qpr2`（View + Compose 双端同步）：改用 M3E 加粗 `FontWeight(700)`（View 端 `Typeface.create(..., 700, false)`）与 `tnum` 等宽数字，移除 `minWidth` 虚胖留白并将 View 端右侧间距收紧为 `2.5sp`（对齐信号与 Wi-Fi 间距）；默认单行 `12.5sp`，支持单/双行切换、方向模式（合并/仅下行/仅上行/上行和下行）及 5 种单位格式（`KB/s`、`K/s`、`KB/S`、`K/S`、`K`）。 |
 | `packages/apps/Settings` | `0001-ChargingControl-add-bypass-charging-toggle.patch` | 本地 (`polaris-pixelos`) | 适配 `seventeen-qpr2` Pixel 风格 `ChargingControlSettings`，以独立 M3 `UntitledPreferenceCategory` 卡片集成与 `HealthInterface` 互斥的旁路供电开关。 |
 | `packages/apps/Settings` | `0002-Settings-add-Simplified-Chinese-translations-for-cus.patch` | 本地 (`polaris-pixelos`) | 同步 `seventeen-qpr2` 全部 358 项可翻译 `custom_strings.xml`（移除已废弃 `icon_manager` 与旧版网速词条，新增 `status_bar_icon_*`、`cert_overlay_*`、`charging_optimization_*` 与新版 `network_traffic_*`）及 `custom_plurals.xml`。 |
 | `packages/apps/Settings` | `0003-Settings-polish-M3-card-grouping-for-sound-and-spoofing.patch` | 本地 (`polaris-pixelos`) | 为「声音与振动」底部新增「音效」分类独立承载杜比全景声，并将「伪装」页底部「恢复默认设置」收入无标题独立卡片组。 |
+| `packages/apps/Settings` | `0004-Settings-add-NetworkTraffic-layout-direction-and-unit.patch` | 本地 (`polaris-pixelos`) | 为「网络速率指示器」设置页新增显示样式（单行/双行）、显示方向（合并/仅下行/仅上行/上行和下行）与单位格式（5 种）选项及中英文词条。 |
 
 ## 可选体验增强补丁（2 枚，源自 AxionOS）
 

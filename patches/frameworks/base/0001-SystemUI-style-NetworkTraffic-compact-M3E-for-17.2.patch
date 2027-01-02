@@ -1,32 +1,45 @@
-From 5a7bcc14debe92cc96fad0520d10bb9dfb40e7be Mon Sep 17 00:00:00 2001
+From 471773ea7eb280cab47679e50cd96ec411fe2002 Mon Sep 17 00:00:00 2001
 From: arisvia <160387885+arisvia@users.noreply.github.com>
-Date: Fri, 1 Jan 2027 13:22:37 +0000
-Subject: [PATCH] SystemUI: style NetworkTraffic compact M3E for 17.2
+Date: Sat, 2 Jan 2027 08:09:43 +0000
+Subject: [PATCH] SystemUI: enhance NetworkTraffic M3E single/double-line and
+ unit options
 
 ---
- .../res/values/network_traffic_dimens.xml     |  4 +-
- .../shared/NetworkTrafficBindableIcon.kt      | 24 ++---
- .../ui/compose/SystemStatusIcons.kt           | 89 +++++++++++++++----
- 3 files changed, 87 insertions(+), 30 deletions(-)
+ .../res/values/network_traffic_dimens.xml     |   6 +-
+ .../shared/NetworkTrafficBindableIcon.kt      | 220 +++++++++++++++---
+ .../ui/compose/SystemStatusIcons.kt           | 118 ++++++++--
+ .../ui/viewmodel/SystemStatusIconViewModel.kt |  11 +-
+ .../viewmodel/SystemStatusIconsViewModel.kt   |   2 +-
+ 5 files changed, 305 insertions(+), 52 deletions(-)
 
 diff --git a/packages/SystemUI/res/values/network_traffic_dimens.xml b/packages/SystemUI/res/values/network_traffic_dimens.xml
-index b1b9377..3157f43 100644
+index b1b9377..659376c 100644
 --- a/packages/SystemUI/res/values/network_traffic_dimens.xml
 +++ b/packages/SystemUI/res/values/network_traffic_dimens.xml
-@@ -16,6 +16,6 @@
- -->
+@@ -17,5 +17,9 @@
  <resources>
      <!-- Network traffic -->
--    <dimen name="network_traffic_width">25sp</dimen>
+     <dimen name="network_traffic_width">25sp</dimen>
 -    <dimen name="network_traffic_text_size">10sp</dimen>
-+    <dimen name="network_traffic_width">28sp</dimen>
-+    <dimen name="network_traffic_text_size">9sp</dimen>
++    <dimen name="network_traffic_text_size">12.5sp</dimen>
++    <dimen name="network_traffic_double_value_text_size">9sp</dimen>
++    <dimen name="network_traffic_double_unit_text_size">6sp</dimen>
++    <dimen name="network_traffic_dual_text_size">7.5sp</dimen>
++    <dimen name="network_traffic_end_padding">2.5sp</dimen>
  </resources>
 diff --git a/packages/SystemUI/src/com/android/systemui/statusbar/pipeline/icons/shared/NetworkTrafficBindableIcon.kt b/packages/SystemUI/src/com/android/systemui/statusbar/pipeline/icons/shared/NetworkTrafficBindableIcon.kt
-index 4de555d..87754a5 100644
+index 4de555d..825c439 100644
 --- a/packages/SystemUI/src/com/android/systemui/statusbar/pipeline/icons/shared/NetworkTrafficBindableIcon.kt
 +++ b/packages/SystemUI/src/com/android/systemui/statusbar/pipeline/icons/shared/NetworkTrafficBindableIcon.kt
-@@ -15,6 +15,7 @@ import android.util.TypedValue
+@@ -5,6 +5,7 @@
+ package com.android.systemui.statusbar.pipeline.icons.shared
+ 
+ import android.content.Context
++import android.graphics.Typeface
+ import android.net.TrafficStats
+ import android.os.SystemClock
+ import android.provider.Settings
+@@ -15,6 +16,7 @@ import android.util.TypedValue
  import android.view.Gravity
  import android.view.View
  import android.view.ViewGroup.LayoutParams.MATCH_PARENT
@@ -34,60 +47,305 @@ index 4de555d..87754a5 100644
  import android.widget.FrameLayout
  import android.widget.TextView
  import androidx.lifecycle.Lifecycle
-@@ -91,7 +92,8 @@ constructor(
+@@ -37,11 +39,19 @@ import javax.inject.Inject
+ import kotlinx.coroutines.CoroutineScope
+ import kotlinx.coroutines.delay
+ import kotlinx.coroutines.flow.SharingStarted
++import kotlinx.coroutines.flow.StateFlow
+ import kotlinx.coroutines.flow.combine
+ import kotlinx.coroutines.flow.distinctUntilChanged
+ import kotlinx.coroutines.flow.stateIn
+ import kotlinx.coroutines.flow.transformLatest
+ 
++internal data class NetworkTrafficDisplay(
++    val topLine: String,
++    val bottomLine: String? = null,
++    val isSingleLine: Boolean = true,
++    val isDualRow: Boolean = false,
++)
++
+ @SysUISingleton
+ class NetworkTrafficBindableIcon
+ @Inject
+@@ -54,20 +64,40 @@ constructor(
+     override val slot = "networktraffic"
+     override val shouldBindIcon = true
+ 
++    private data class TrafficConfig(
++        val autoHide: Boolean,
++        val layout: Int,
++        val type: Int,
++        val unitStyle: Int,
++    )
++
++    private val styleConfig =
++        combine(
++            settings.boolSetting(Settings.Secure.NETWORK_TRAFFIC_AUTOHIDE),
++            settings.intSetting(KEY_LAYOUT, LAYOUT_SINGLE),
++            settings.intSetting(KEY_TYPE, TYPE_COMBINED),
++            settings.intSetting(KEY_UNIT_STYLE, UNIT_KB_LOWER),
++        ) { autoHide, layout, type, unitStyle ->
++            TrafficConfig(autoHide, layout, type, unitStyle)
++        }
++
+     // Share one sampler across the status bar, keyguard and shade.
+-    internal val speed =
++    internal val display: StateFlow<NetworkTrafficDisplay?> =
+         combine(
+                 settings.intSetting(Settings.Secure.NETWORK_TRAFFIC_MODE),
+-                settings.boolSetting(Settings.Secure.NETWORK_TRAFFIC_AUTOHIDE),
++                styleConfig,
+                 power.isInteractive,
+                 connectivity.defaultNetworkCapabilities,
+-            ) { mode, autoHide, interactive, network ->
+-                if (mode != 0 && interactive && network != null) autoHide else null
++            ) { mode, config, interactive, network ->
++                if (mode != 0 && interactive && network != null) config else null
+             }
+             .distinctUntilChanged()
+-            .transformLatest<Boolean?, CharSequence?> { autoHide ->
+-                emit(if (autoHide == false) formatSpeed(0.0) else null)
+-                if (autoHide == null) return@transformLatest
++            .transformLatest { config ->
++                if (config == null) {
++                    emit(null)
++                    return@transformLatest
++                }
++                emit(if (!config.autoHide) formatDisplay(0.0, 0.0, config) else null)
+ 
+                 var rx = TrafficStats.getTotalRxBytes()
+                 var tx = TrafficStats.getTotalTxBytes()
+@@ -77,12 +107,21 @@ constructor(
+                     val nextRx = TrafficStats.getTotalRxBytes()
+                     val nextTx = TrafficStats.getTotalTxBytes()
+                     val now = SystemClock.elapsedRealtime()
+-                    val bytes = maxOf(0L, nextRx - rx, nextTx - tx)
+-                    val rate = bytes * 1000.0 / (now - time).coerceAtLeast(1)
++                    val rxDelta = if (rx >= 0 && nextRx >= rx) nextRx - rx else 0L
++                    val txDelta = if (tx >= 0 && nextTx >= tx) nextTx - tx else 0L
++                    val elapsedMs = (now - time).coerceAtLeast(1)
++                    val rxRate = rxDelta * 1000.0 / elapsedMs
++                    val txRate = txDelta * 1000.0 / elapsedMs
+                     rx = nextRx
+                     tx = nextTx
+                     time = now
+-                    emit(if (autoHide && rate < KB) null else formatSpeed(rate))
++                    val inactive =
++                        when (config.type) {
++                            TYPE_DOWNLOAD -> rxRate < KB
++                            TYPE_UPLOAD -> txRate < KB
++                            else -> rxRate < KB && txRate < KB
++                        }
++                    emit(if (config.autoHide && inactive) null else formatDisplay(rxRate, txRate, config))
+                 }
+             }
+             .stateIn(backgroundScope, SharingStarted.WhileSubscribed(replayExpirationMillis = 0), null)
+@@ -90,8 +129,7 @@ constructor(
+     override val initializer = ModernStatusBarViewCreator { context ->
          val view = ModernStatusBarView(context, null)
          val label = createNetworkTrafficLabel(context)
-         val width = context.resources.getDimensionPixelSize(R.dimen.network_traffic_width)
+-        val width = context.resources.getDimensionPixelSize(R.dimen.network_traffic_width)
 -        view.addView(label, FrameLayout.LayoutParams(width, MATCH_PARENT))
-+        label.minWidth = width
 +        view.addView(label, FrameLayout.LayoutParams(WRAP_CONTENT, MATCH_PARENT))
          view.visibility = View.GONE
          view.initView(slot) { bind(view, label) }
          view
-@@ -136,18 +138,14 @@ constructor(
-     private fun formatSpeed(bytesPerSecond: Double): CharSequence {
+@@ -101,13 +139,58 @@ constructor(
+         val dot = view.requireViewById<StatusBarIconView>(R.id.status_bar_dot)
+         ModernStatusBarViewVisibilityHelper.setVisibilityState(view.visibleState, label, dot)
+         var collecting = false
++        var lastStyleMode = -1
+         view.repeatWhenAttached {
+             repeatOnLifecycle(Lifecycle.State.STARTED) {
+                 collecting = true
+                 try {
+-                    speed.collect {
+-                        label.text = it
+-                        view.visibility = if (it == null) View.GONE else View.VISIBLE
++                    display.collect { item ->
++                        if (item == null) {
++                            label.text = null
++                            view.visibility = View.GONE
++                        } else {
++                            val styleMode =
++                                when {
++                                    item.isSingleLine -> 0
++                                    item.isDualRow -> 2
++                                    else -> 1
++                                }
++                            if (styleMode != lastStyleMode) {
++                                val textSizeRes =
++                                    when (styleMode) {
++                                        0 -> R.dimen.network_traffic_text_size
++                                        2 -> R.dimen.network_traffic_dual_text_size
++                                        else -> R.dimen.network_traffic_double_value_text_size
++                                    }
++                                label.setTextSize(
++                                    TypedValue.COMPLEX_UNIT_PX,
++                                    label.resources.getDimension(textSizeRes),
++                                )
++                                label.maxLines = if (styleMode == 0) 1 else 2
++                                label.setLineSpacing(0f, if (styleMode == 0) 1.0f else 0.85f)
++                                label.gravity =
++                                    if (styleMode == 1) {
++                                        Gravity.CENTER
++                                    } else {
++                                        Gravity.END or Gravity.CENTER_VERTICAL
++                                    }
++                                lastStyleMode = styleMode
++                            }
++                            label.text =
++                                when (styleMode) {
++                                    0 -> item.topLine
++                                    1 ->
++                                        SpannableStringBuilder(item.topLine)
++                                            .append('\n')
++                                            .append(
++                                                item.bottomLine.orEmpty(),
++                                                RelativeSizeSpan(0.67f),
++                                                SPAN_EXCLUSIVE_EXCLUSIVE,
++                                            )
++                                    else -> "${item.topLine}\n${item.bottomLine.orEmpty()}"
++                                }
++                            view.visibility = View.VISIBLE
++                        }
+                     }
+                 } finally {
+                     collecting = false
+@@ -133,39 +216,116 @@ constructor(
+         }
+     }
+ 
+-    private fun formatSpeed(bytesPerSecond: Double): CharSequence {
++    private fun unitLabels(unitStyle: Int): Triple<String, String, String> =
++        when (unitStyle) {
++            UNIT_K_LOWER -> Triple("K/s", "M/s", "G/s")
++            UNIT_KB_UPPER -> Triple("KB/S", "MB/S", "GB/S")
++            UNIT_K_UPPER -> Triple("K/S", "M/S", "G/S")
++            UNIT_COMPACT -> Triple("K", "M", "G")
++            else -> Triple("KB/s", "MB/s", "GB/s")
++        }
++
++    private fun splitRate(
++        bytesPerSecond: Double,
++        unitStyle: Int,
++        compact: Boolean = false,
++    ): Pair<String, String> {
++        val (kUnit, mUnit, gUnit) = unitLabels(unitStyle)
          val (value, unit) =
              when {
 -                bytesPerSecond >= 1000 * MB -> bytesPerSecond / GB to "GB/S"
 -                bytesPerSecond >= 1000 * KB -> bytesPerSecond / MB to "MB/S"
 -                else -> bytesPerSecond / KB to "KB/S"
-+                bytesPerSecond >= 1000 * MB -> bytesPerSecond / GB to "GB/s"
-+                bytesPerSecond >= 1000 * KB -> bytesPerSecond / MB to "MB/s"
-+                else -> bytesPerSecond / KB to "KB/s"
++                bytesPerSecond >= 999.5 * MB -> bytesPerSecond / GB to gUnit
++                bytesPerSecond >= 999.5 * KB -> bytesPerSecond / MB to mUnit
++                else -> bytesPerSecond / KB to kUnit
              }
 -        val pattern = when {
 -            value >= 100 -> "0"
 -            value >= 10 -> "0.0"
 -            else -> "0.00"
--        }
-+        val pattern = if (value >= 100) "0" else "0.0"
-         return SpannableStringBuilder(DecimalFormat(pattern).format(value))
-             .append('\n')
++        val pattern = if (value >= 100 || (compact && value >= 10)) "0" else "0.0"
++        return DecimalFormat(pattern).format(value) to unit
++    }
++
++    private fun formatDisplay(
++        rxRate: Double,
++        txRate: Double,
++        config: TrafficConfig,
++    ): NetworkTrafficDisplay {
++        if (config.type == TYPE_BOTH) {
++            val (txVal, txUnit) = splitRate(txRate, config.unitStyle, compact = true)
++            val (rxVal, rxUnit) = splitRate(rxRate, config.unitStyle, compact = true)
++            return if (config.layout == LAYOUT_DOUBLE) {
++                NetworkTrafficDisplay(
++                    topLine = "↑$txVal$txUnit",
++                    bottomLine = "↓$rxVal$rxUnit",
++                    isSingleLine = false,
++                    isDualRow = true,
++                )
++            } else {
++                NetworkTrafficDisplay(
++                    topLine = "↑$txVal$txUnit ↓$rxVal$rxUnit",
++                    isSingleLine = true,
++                )
++            }
++        }
++        val (rate, prefix) =
++            when (config.type) {
++                TYPE_DOWNLOAD -> rxRate to "↓"
++                TYPE_UPLOAD -> txRate to "↑"
++                else -> (rxRate + txRate) to ""
++            }
++        val (num, unit) = splitRate(rate, config.unitStyle)
++        return if (config.layout == LAYOUT_DOUBLE) {
++            NetworkTrafficDisplay(
++                topLine = "$prefix$num",
++                bottomLine = unit,
++                isSingleLine = false,
++                isDualRow = false,
++            )
++        } else {
++            NetworkTrafficDisplay(
++                topLine = "$prefix$num$unit",
++                isSingleLine = true,
++            )
+         }
+-        return SpannableStringBuilder(DecimalFormat(pattern).format(value))
+-            .append('\n')
 -            .append(unit, RelativeSizeSpan(0.6f), SPAN_EXCLUSIVE_EXCLUSIVE)
-+            .append(unit, RelativeSizeSpan(0.67f), SPAN_EXCLUSIVE_EXCLUSIVE)
      }
  
      private companion object {
-@@ -159,13 +157,15 @@ constructor(
+         const val KB = 1024
+         const val MB = KB * 1024
+         const val GB = MB * 1024
++
++        const val KEY_LAYOUT = "network_traffic_layout"
++        const val LAYOUT_SINGLE = 0
++        const val LAYOUT_DOUBLE = 1
++
++        const val KEY_TYPE = "network_traffic_type"
++        const val TYPE_COMBINED = 0
++        const val TYPE_DOWNLOAD = 1
++        const val TYPE_UPLOAD = 2
++        const val TYPE_BOTH = 3
++
++        const val KEY_UNIT_STYLE = "network_traffic_unit_style"
++        const val UNIT_KB_LOWER = 0
++        const val UNIT_K_LOWER = 1
++        const val UNIT_KB_UPPER = 2
++        const val UNIT_K_UPPER = 3
++        const val UNIT_COMPACT = 4
+     }
+ }
  
  internal fun createNetworkTrafficLabel(context: Context) =
      TextView(context).apply {
 -        setTextAppearance(R.style.TextAppearance_QS_Status)
 +        setTextAppearance(R.style.TextAppearance_StatusBar_Default)
++        typeface = Typeface.create(typeface, 700, false)
          setTextSize(
              TypedValue.COMPLEX_UNIT_PX,
              resources.getDimension(R.dimen.network_traffic_text_size),
          )
+-        gravity = Gravity.CENTER
 +        fontFeatureSettings = "tnum"
-+        setLineSpacing(0f, 0.85f)
-         gravity = Gravity.CENTER
++        letterSpacing = 0f
++        gravity = Gravity.END or Gravity.CENTER_VERTICAL
          includeFontPadding = false
-         maxLines = 2
+-        maxLines = 2
 -        setPadding(2, 0, 2, 0)
-+        setPadding(0, 0, 0, 0)
++        maxLines = 1
++        setPaddingRelative(
++            0,
++            0,
++            resources.getDimensionPixelSize(R.dimen.network_traffic_end_padding),
++            0,
++        )
      }
 diff --git a/packages/SystemUI/src/com/android/systemui/statusbar/systemstatusicons/ui/compose/SystemStatusIcons.kt b/packages/SystemUI/src/com/android/systemui/statusbar/systemstatusicons/ui/compose/SystemStatusIcons.kt
-index 038dfb3..bdc4d09 100644
+index 038dfb3..a7c722b 100644
 --- a/packages/SystemUI/src/com/android/systemui/statusbar/systemstatusicons/ui/compose/SystemStatusIcons.kt
 +++ b/packages/SystemUI/src/com/android/systemui/statusbar/systemstatusicons/ui/compose/SystemStatusIcons.kt
 @@ -19,18 +19,28 @@ package com.android.systemui.statusbar.systemstatusicons.ui.compose
@@ -96,9 +354,9 @@ index 038dfb3..bdc4d09 100644
  import android.os.UserHandle
 -import androidx.compose.foundation.layout.size
 +import androidx.compose.foundation.layout.Arrangement
++import androidx.compose.foundation.layout.Box
 +import androidx.compose.foundation.layout.Column
 +import androidx.compose.foundation.layout.height
-+import androidx.compose.foundation.layout.widthIn
 +import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
  import androidx.compose.material3.LocalContentColor
 +import androidx.compose.material3.LocalTextStyle
@@ -122,15 +380,16 @@ index 038dfb3..bdc4d09 100644
  import com.android.internal.statusbar.StatusBarIcon
  import com.android.systemui.common.shared.model.ContentDescription
  import com.android.systemui.common.shared.model.Icon as IconModel
-@@ -38,7 +48,6 @@ import com.android.systemui.common.ui.compose.EllipsizingRow
+@@ -38,7 +48,7 @@ import com.android.systemui.common.ui.compose.EllipsizingRow
  import com.android.systemui.compose.modifiers.sysuiResTag
  import com.android.systemui.lifecycle.rememberViewModel
  import com.android.systemui.res.R
 -import com.android.systemui.statusbar.pipeline.icons.shared.createNetworkTrafficLabel
++import com.android.systemui.statusbar.pipeline.icons.shared.NetworkTrafficDisplay
  import com.android.systemui.statusbar.pipeline.mobile.ui.compose.MobileIcons
  import com.android.systemui.statusbar.pipeline.wifi.ui.compose.WifiIcon
  import com.android.systemui.statusbar.shared.ui.compose.StatusBarIcon
-@@ -89,18 +98,7 @@ fun SystemStatusIcons(
+@@ -89,18 +99,7 @@ fun SystemStatusIcons(
                                  ExternalSystemStatusIcon(iconViewModel)
                              is SystemStatusIconViewModel.Wifi -> WifiIcon(iconViewModel)
                              is SystemStatusIconViewModel.NetworkTraffic ->
@@ -146,32 +405,29 @@ index 038dfb3..bdc4d09 100644
 -                                        it.setTextColor(tint.toArgb())
 -                                    },
 -                                )
-+                                NetworkTrafficIcon(label = iconViewModel.label, tint = tint)
++                                NetworkTrafficIcon(display = iconViewModel.display, tint = tint)
                              is SystemStatusIconViewModel.MobileIcons ->
                                  MobileIcons(
                                      state = iconViewModel.mobileIcons,
-@@ -117,6 +115,65 @@ fun SystemStatusIcons(
+@@ -117,6 +116,93 @@ fun SystemStatusIcons(
      }
  }
  
 +@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 +@Composable
 +private fun NetworkTrafficIcon(
-+    label: CharSequence?,
++    display: NetworkTrafficDisplay?,
 +    tint: Color,
 +    modifier: Modifier = Modifier,
 +) {
-+    val raw = label?.toString().orEmpty()
-+    if (raw.isEmpty()) return
-+    val newlineIndex = raw.indexOf('\n')
-+    val valueText = if (newlineIndex >= 0) raw.substring(0, newlineIndex) else raw
-+    val unitText = if (newlineIndex >= 0) raw.substring(newlineIndex + 1) else ""
++    if (display == null || display.topLine.isEmpty()) return
 +    val emphasized = MaterialTheme.typography.displayLargeEmphasized
 +    val baseStyle =
 +        LocalTextStyle.current.copy(
 +            fontFamily = emphasized.fontFamily,
 +            fontStyle = emphasized.fontStyle,
-+            fontWeight = FontWeight(650),
++            fontWeight = FontWeight(700),
++            fontFeatureSettings = "tnum",
 +            letterSpacing = 0.sp,
 +            platformStyle = PlatformTextStyle(includeFontPadding = false),
 +            lineHeightStyle =
@@ -181,34 +437,65 @@ index 038dfb3..bdc4d09 100644
 +                    mode = LineHeightStyle.Mode.Tight,
 +                ),
 +        )
-+    Column(
-+        horizontalAlignment = Alignment.CenterHorizontally,
-+        verticalArrangement = Arrangement.Center,
-+        modifier =
-+            modifier
-+                .height(dimensionResource(R.dimen.status_bar_composable_battery_icon_height))
-+                .widthIn(min = dimensionResource(R.dimen.network_traffic_width)),
-+    ) {
-+        Text(
-+            text = valueText,
-+            color = tint,
-+            maxLines = 1,
-+            softWrap = false,
-+            style =
-+                baseStyle.copy(
-+                    fontSize = 9.sp,
-+                    lineHeight = 9.sp,
-+                    fontFeatureSettings = "tnum",
-+                ),
-+        )
-+        if (unitText.isNotEmpty()) {
++    val containerHeight = dimensionResource(R.dimen.status_bar_composable_battery_icon_height)
++    if (display.isSingleLine) {
++        Box(
++            contentAlignment = Alignment.Center,
++            modifier = modifier.height(containerHeight),
++        ) {
 +            Text(
-+                text = unitText,
++                text = display.topLine,
 +                color = tint,
 +                maxLines = 1,
 +                softWrap = false,
-+                style = baseStyle.copy(fontSize = 6.sp, lineHeight = 6.sp),
++                style = baseStyle.copy(fontSize = 12.5.sp, lineHeight = 12.5.sp),
 +            )
++        }
++    } else if (display.isDualRow) {
++        Column(
++            horizontalAlignment = Alignment.End,
++            verticalArrangement = Arrangement.Center,
++            modifier = modifier.height(containerHeight),
++        ) {
++            Text(
++                text = display.topLine,
++                color = tint,
++                maxLines = 1,
++                softWrap = false,
++                style = baseStyle.copy(fontSize = 7.5.sp, lineHeight = 7.5.sp),
++            )
++            display.bottomLine?.let { bottom ->
++                Text(
++                    text = bottom,
++                    color = tint,
++                    maxLines = 1,
++                    softWrap = false,
++                    style = baseStyle.copy(fontSize = 7.5.sp, lineHeight = 7.5.sp),
++                )
++            }
++        }
++    } else {
++        Column(
++            horizontalAlignment = Alignment.CenterHorizontally,
++            verticalArrangement = Arrangement.Center,
++            modifier = modifier.height(containerHeight),
++        ) {
++            Text(
++                text = display.topLine,
++                color = tint,
++                maxLines = 1,
++                softWrap = false,
++                style = baseStyle.copy(fontSize = 9.sp, lineHeight = 9.sp),
++            )
++            display.bottomLine?.let { bottom ->
++                Text(
++                    text = bottom,
++                    color = tint,
++                    maxLines = 1,
++                    softWrap = false,
++                    style = baseStyle.copy(fontSize = 6.sp, lineHeight = 6.sp),
++                )
++            }
 +        }
 +    }
 +}
@@ -216,6 +503,49 @@ index 038dfb3..bdc4d09 100644
  /** Renders an icon that came from an external process. */
  @Composable
  private fun ExternalSystemStatusIcon(
+diff --git a/packages/SystemUI/src/com/android/systemui/statusbar/systemstatusicons/ui/viewmodel/SystemStatusIconViewModel.kt b/packages/SystemUI/src/com/android/systemui/statusbar/systemstatusicons/ui/viewmodel/SystemStatusIconViewModel.kt
+index f3c832f..cd60c9b 100644
+--- a/packages/SystemUI/src/com/android/systemui/statusbar/systemstatusicons/ui/viewmodel/SystemStatusIconViewModel.kt
++++ b/packages/SystemUI/src/com/android/systemui/statusbar/systemstatusicons/ui/viewmodel/SystemStatusIconViewModel.kt
+@@ -23,6 +23,7 @@ import com.android.internal.statusbar.StatusBarIcon
+ import com.android.systemui.common.shared.model.Icon
+ import com.android.systemui.lifecycle.Activatable
+ import com.android.systemui.res.R
++import com.android.systemui.statusbar.pipeline.icons.shared.NetworkTrafficDisplay
+ import com.android.systemui.statusbar.pipeline.mobile.ui.viewmodel.MobileIconsState
+ import com.android.systemui.statusbar.pipeline.mobile.ui.viewmodel.StackedMobileIconViewModel
+ 
+@@ -63,11 +64,13 @@ sealed interface SystemStatusIconViewModel {
+         val isActivityOutVisible: Boolean
+     }
+ 
+-    class NetworkTraffic(override val slotName: String, speed: State<CharSequence?>) :
+-        SystemStatusIconViewModel {
+-        val label by speed
++    class NetworkTraffic(
++        override val slotName: String,
++        displayState: State<NetworkTrafficDisplay?>,
++    ) : SystemStatusIconViewModel {
++        val display by displayState
+         override val visible: Boolean
+-            get() = label != null
++            get() = display != null
+     }
+ 
+     interface MobileIcons : SystemStatusIconViewModel, Activatable {
+diff --git a/packages/SystemUI/src/com/android/systemui/statusbar/systemstatusicons/ui/viewmodel/SystemStatusIconsViewModel.kt b/packages/SystemUI/src/com/android/systemui/statusbar/systemstatusicons/ui/viewmodel/SystemStatusIconsViewModel.kt
+index c3fa2d6..82552df 100644
+--- a/packages/SystemUI/src/com/android/systemui/statusbar/systemstatusicons/ui/viewmodel/SystemStatusIconsViewModel.kt
++++ b/packages/SystemUI/src/com/android/systemui/statusbar/systemstatusicons/ui/viewmodel/SystemStatusIconsViewModel.kt
+@@ -151,7 +151,7 @@ constructor(
+             networkTraffic?.let {
+                 SystemStatusIconViewModel.NetworkTraffic(
+                     it.slot,
+-                    it.speed.hydratedStateOf(traceName = "networkTraffic"),
++                    it.display.hydratedStateOf(traceName = "networkTraffic"),
+                 )
+             },
+             airplaneModeIconViewModel,
 -- 
 2.56.1
 

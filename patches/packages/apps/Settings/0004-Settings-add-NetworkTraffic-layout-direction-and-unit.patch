@@ -1,0 +1,144 @@
+From 8ebbbc5638308bf370cf7f81a7f855c4de9d4c7e Mon Sep 17 00:00:00 2001
+From: arisvia <160387885+arisvia@users.noreply.github.com>
+Date: Sat, 2 Jan 2027 08:09:59 +0000
+Subject: [PATCH] Settings: add NetworkTraffic layout, direction, and unit
+ options
+
+---
+ res/values-zh-rCN/custom_strings.xml |  9 ++++++
+ res/values/custom_arrays.xml         | 41 ++++++++++++++++++++++++++++
+ res/values/custom_strings.xml        |  9 ++++++
+ res/xml/network_traffic_settings.xml | 27 ++++++++++++++++++
+ 4 files changed, 86 insertions(+)
+
+diff --git a/res/values-zh-rCN/custom_strings.xml b/res/values-zh-rCN/custom_strings.xml
+index b9e512a..a2593bc 100644
+--- a/res/values-zh-rCN/custom_strings.xml
++++ b/res/values-zh-rCN/custom_strings.xml
+@@ -494,6 +494,15 @@
+     <string name="network_options_title">选项</string>
+     <string name="network_traffic_autohide_title">无活动时隐藏</string>
+     <string name="network_traffic_autohide_summary">当上传和下载速率均低于 1 KB/s 时自动隐藏</string>
++    <string name="network_traffic_layout_title">显示样式</string>
++    <string name="network_traffic_layout_single">单行</string>
++    <string name="network_traffic_layout_double">双行</string>
++    <string name="network_traffic_type_title">显示方向</string>
++    <string name="network_traffic_type_combined">合并速率（上行 + 下行）</string>
++    <string name="network_traffic_type_download">仅下行</string>
++    <string name="network_traffic_type_upload">仅上行</string>
++    <string name="network_traffic_type_both">上行和下行</string>
++    <string name="network_traffic_unit_style_title">单位格式</string>
+ 
+     <!-- Audio effects -->
+     <string name="sound_effects_category_title">音效</string>
+diff --git a/res/values/custom_arrays.xml b/res/values/custom_arrays.xml
+index 0f81e8c..4f4b66b 100644
+--- a/res/values/custom_arrays.xml
++++ b/res/values/custom_arrays.xml
+@@ -52,4 +52,45 @@
+         <item>es-US</item>
+     </array>
+ 
++    <!-- Network traffic -->
++    <string-array name="network_traffic_layout_entries" translatable="false">
++        <item>@string/network_traffic_layout_single</item>
++        <item>@string/network_traffic_layout_double</item>
++    </string-array>
++
++    <string-array name="network_traffic_layout_values" translatable="false">
++        <item>0</item>
++        <item>1</item>
++    </string-array>
++
++    <string-array name="network_traffic_type_entries" translatable="false">
++        <item>@string/network_traffic_type_combined</item>
++        <item>@string/network_traffic_type_download</item>
++        <item>@string/network_traffic_type_upload</item>
++        <item>@string/network_traffic_type_both</item>
++    </string-array>
++
++    <string-array name="network_traffic_type_values" translatable="false">
++        <item>0</item>
++        <item>1</item>
++        <item>2</item>
++        <item>3</item>
++    </string-array>
++
++    <string-array name="network_traffic_unit_style_entries" translatable="false">
++        <item>KB/s · MB/s · GB/s</item>
++        <item>K/s · M/s · G/s</item>
++        <item>KB/S · MB/S · GB/S</item>
++        <item>K/S · M/S · G/S</item>
++        <item>K · M · G</item>
++    </string-array>
++
++    <string-array name="network_traffic_unit_style_values" translatable="false">
++        <item>0</item>
++        <item>1</item>
++        <item>2</item>
++        <item>3</item>
++        <item>4</item>
++    </string-array>
++
+ </resources>
+diff --git a/res/values/custom_strings.xml b/res/values/custom_strings.xml
+index e8e5963..166d147 100644
+--- a/res/values/custom_strings.xml
++++ b/res/values/custom_strings.xml
+@@ -511,6 +511,15 @@
+     <string name="network_options_title">Options</string>
+     <string name="network_traffic_autohide_title">Hide when inactive</string>
+     <string name="network_traffic_autohide_summary">Hide when both upload and download speeds are below 1 KB/s</string>
++    <string name="network_traffic_layout_title">Display style</string>
++    <string name="network_traffic_layout_single">Single line</string>
++    <string name="network_traffic_layout_double">Double line</string>
++    <string name="network_traffic_type_title">Traffic direction</string>
++    <string name="network_traffic_type_combined">Combined (upload + download)</string>
++    <string name="network_traffic_type_download">Download only</string>
++    <string name="network_traffic_type_upload">Upload only</string>
++    <string name="network_traffic_type_both">Upload and download</string>
++    <string name="network_traffic_unit_style_title">Unit format</string>
+ 
+     <!-- Audio effects -->
+     <string name="sound_effects_category_title">Audio effects</string>
+diff --git a/res/xml/network_traffic_settings.xml b/res/xml/network_traffic_settings.xml
+index 3766764..93a9533 100644
+--- a/res/xml/network_traffic_settings.xml
++++ b/res/xml/network_traffic_settings.xml
+@@ -11,6 +11,33 @@
+     <PreferenceCategory
+         android:title="@string/network_options_title">
+ 
++        <com.android.settings.custom.preference.SecureSettingListPreference
++            android:key="network_traffic_layout"
++            android:title="@string/network_traffic_layout_title"
++            android:entries="@array/network_traffic_layout_entries"
++            android:entryValues="@array/network_traffic_layout_values"
++            android:summary="%s"
++            android:dependency="network_traffic_mode"
++            android:defaultValue="0" />
++
++        <com.android.settings.custom.preference.SecureSettingListPreference
++            android:key="network_traffic_type"
++            android:title="@string/network_traffic_type_title"
++            android:entries="@array/network_traffic_type_entries"
++            android:entryValues="@array/network_traffic_type_values"
++            android:summary="%s"
++            android:dependency="network_traffic_mode"
++            android:defaultValue="0" />
++
++        <com.android.settings.custom.preference.SecureSettingListPreference
++            android:key="network_traffic_unit_style"
++            android:title="@string/network_traffic_unit_style_title"
++            android:entries="@array/network_traffic_unit_style_entries"
++            android:entryValues="@array/network_traffic_unit_style_values"
++            android:summary="%s"
++            android:dependency="network_traffic_mode"
++            android:defaultValue="0" />
++
+         <com.android.settings.custom.preference.SecureSettingSwitchPreference
+             android:key="network_traffic_autohide"
+             android:title="@string/network_traffic_autohide_title"
+-- 
+2.56.1
+
