@@ -57,7 +57,7 @@ index 4de555d..825c439 100644
  import kotlinx.coroutines.flow.stateIn
  import kotlinx.coroutines.flow.transformLatest
  
-+internal data class NetworkTrafficDisplay(
++data class NetworkTrafficDisplay(
 +    val topLine: String,
 +    val bottomLine: String? = null,
 +    val isSingleLine: Boolean = true,

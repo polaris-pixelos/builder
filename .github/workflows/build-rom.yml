@@ -26,7 +26,7 @@ on:
         description: 'Build Variant (userdebug: daily testing / user: release build / eng)'
         required: true
         type: choice
-        default: 'userdebug'
+        default: 'user'
         options:
           - 'userdebug'
           - 'user'
